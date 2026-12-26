@@ -8,10 +8,15 @@ A standalone Spotify client built with Rust and Tauri and Svelte.
 ![macOS 14+](https://img.shields.io/badge/macOS-14%2B-1ed760?style=flat-square&logo=apple&logoColor=white&labelColor=121212)
 ![Last commit](https://img.shields.io/github/last-commit/jinbao4/Marble/macos?style=flat-square&color=1ed760&labelColor=121212)
 
+<img width="100%" src="docs/marble.png" alt="Marble's Home page with example playlists and a song playing">
+
 </div>
 
 > [!IMPORTANT]
 > Marble is unofficial and has no connection to Spotify. It uses the private endpoints behind Spotify's web player. That likely goes against their Terms of Service. It can break at any time and your account could be restricted. Use it at your own risk.
+
+> [!NOTE]
+> There is a known issue with Spotify's 429 rate limit right now. Spotify seems to stop unlocking new songs after roughly 30 to 40 songs in a few hours. If it happens then leave it a while and try again.
 
 ## What works
 
@@ -35,7 +40,7 @@ A standalone Spotify client built with Rust and Tauri and Svelte.
 - [x] Podcasts
 - [ ] Picking which device plays
 - [ ] A Windows version that plays music
-- [ ] A download so you don't have to build it yourself
+- [x] [A download](https://github.com/jinbao4/Marble/releases/latest) for Macs with Apple silicon
 
 ## Run it
 
