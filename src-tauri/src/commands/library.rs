@@ -4,15 +4,58 @@ use tauri::State;
 
 use crate::{
     error::{Error, Result},
-    models::{Playlist, Track},
+    models::{Link, Playlist, Track},
     state::AppState,
 };
 
+// Far more than anyone needs. Keeps a broken answer from asking forever.
+const MAX_FOLDERS: usize = 100;
+
 #[tauri::command]
 pub async fn library(state: State<'_, AppState>) -> Result<Vec<Playlist>> {
+    let mut entries = folder_entries(&state, &[]).await?;
+    // Swap each folder for what's inside it, which can include more folders.
+    let mut opened = std::collections::HashSet::new();
+    while let Some(at) = entries
+        .iter()
+        .position(|entry| matches!(entry, Entry::Folder(_)))
+    {
+        let Entry::Folder(path) = entries.remove(at) else {
+            continue;
+        };
+        let new = path
+            .last()
+            .is_some_and(|folder| opened.insert(folder.uri.clone()));
+        if new && opened.len() <= MAX_FOLDERS {
+            let inside = folder_entries(&state, &path).await?;
+            entries.splice(at..at, inside);
+        }
+    }
     // Collection URIs are excluded by playlist(), so this card appears exactly once.
     let mut playlists = vec![liked::playlist()];
     let mut seen = std::collections::HashSet::new();
+    playlists.extend(entries.into_iter().filter_map(|entry| match entry {
+        Entry::Playlist(pl) if seen.insert(pl.uri.clone()) => Some(pl),
+        _ => None,
+    }));
+    crate::debug::log(&format!(
+        "Saved playlists loaded: {} (folders: {})",
+        playlists.len(),
+        opened.len()
+    ));
+    Ok(playlists)
+}
+
+enum Entry {
+    Playlist(Playlist),
+    /// Where the folder is, ending with the folder itself.
+    Folder(Vec<Link>),
+}
+
+/// Everything directly inside a folder, or the top of the library when `path` is empty.
+async fn folder_entries(state: &AppState, path: &[Link]) -> Result<Vec<Entry>> {
+    let folder = path.last().map(|folder| folder.uri.as_str());
+    let mut entries = Vec::new();
     let mut offset = 0;
     loop {
         let response = state
@@ -21,24 +64,34 @@ pub async fn library(state: State<'_, AppState>) -> Result<Vec<Playlist>> {
                 "390c78e5b951029bad359785e69b07b536a509c581cbcd0aded5e5067f187455",
                 json!({
                     "filters": [], "order": null, "textFilter": "", "features": ["LIKED_SONGS"],
-                    "limit": 50, "offset": offset, "flatten": true, "expandedFolders": [],
-                    "folderUri": null, "includeFoldersWhenFlattening": false
+                    "limit": 50, "offset": offset, "flatten": false, "expandedFolders": [],
+                    "folderUri": folder, "includeFoldersWhenFlattening": false
                 }),
             )
             .await?;
-        let page = &response["data"]["me"]["libraryV3"];
-        let (items, next) = page_items(page, offset)?;
-        playlists.extend(
-            items
-                .iter()
-                .filter_map(|item| playlist(&item["item"]["data"]))
-                .filter(|pl| seen.insert(pl.uri.clone())),
-        );
+        let (items, next) = page_items(&response["data"]["me"]["libraryV3"], offset)?;
+        entries.extend(items.iter().filter_map(|item| entry(item, path)));
         let Some(next) = next else { break };
         offset = next;
     }
-    crate::debug::log(&format!("Saved playlists loaded: {}", playlists.len()));
-    Ok(playlists)
+    Ok(entries)
+}
+
+fn entry(item: &Value, path: &[Link]) -> Option<Entry> {
+    let data = &item["item"]["data"];
+    if data["__typename"] == "Folder" {
+        let uri = data["uri"].as_str().filter(|uri| !uri.is_empty())?;
+        let name = data["name"].as_str().unwrap_or_default().trim();
+        let mut path = path.to_vec();
+        path.push(Link {
+            uri: uri.to_owned(),
+            name: if name.is_empty() { "Folder" } else { name }.to_owned(),
+        });
+        return Some(Entry::Folder(path));
+    }
+    let mut playlist = playlist(data)?;
+    playlist.folders = path.to_vec();
+    Some(Entry::Playlist(playlist))
 }
 
 // Advance by source positions, including unavailable songs and non-track items.
@@ -198,6 +251,7 @@ fn playlist(data: &Value) -> Option<Playlist> {
         name: name.trim().to_owned(),
         description: data["description"].as_str().unwrap_or_default().to_owned(),
         image,
+        folders: Vec::new(),
     })
 }
 
@@ -267,6 +321,42 @@ mod tests {
         assert!(cover(&[Some(60), Some(120)]).ends_with('1'));
         assert!(cover(&[Some(1000), Some(320), Some(640)]).ends_with('1'));
         assert!(cover(&[None]).ends_with('0'));
+    }
+
+    #[test]
+    fn library_entries_remember_their_folders() {
+        let outer = Link {
+            uri: "spotify:user:me:folder:1".into(),
+            name: "Gym".into(),
+        };
+        let item = |data: Value| json!({"item":{"data":data}});
+        let song_list =
+            item(json!({"__typename":"Playlist","uri":"spotify:playlist:abc","name":"Mix"}));
+        let Some(Entry::Playlist(pl)) = entry(&song_list, std::slice::from_ref(&outer)) else {
+            panic!("expected a playlist")
+        };
+        assert_eq!(pl.folders[0].name, "Gym");
+        let inner =
+            item(json!({"__typename":"Folder","uri":"spotify:user:me:folder:2","name":" "}));
+        let Some(Entry::Folder(path)) = entry(&inner, &[outer]) else {
+            panic!("expected a folder")
+        };
+        assert_eq!(path.len(), 2);
+        assert_eq!(path[1].name, "Folder");
+        // Saved artists, albums and removed items aren't playlists.
+        assert!(
+            entry(
+                &item(json!({"__typename":"Artist","uri":"spotify:artist:abc","name":"A"})),
+                &[]
+            )
+            .is_none()
+        );
+        assert!(entry(&item(json!({"__typename":"NotFound"})), &[]).is_none());
+        // Playlists outside folders look the same as before to the rest of the app.
+        let Some(Entry::Playlist(top)) = entry(&song_list, &[]) else {
+            panic!("expected a playlist")
+        };
+        assert!(serde_json::to_value(top).unwrap().get("folders").is_none());
     }
 
     #[test]

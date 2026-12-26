@@ -44,6 +44,8 @@ export interface Playlist {
 	name: string;
 	description: string;
 	image: string | null;
+	/** The folders it's in, outermost first. */
+	folders?: Link[];
 }
 
 export interface NowPlaying {

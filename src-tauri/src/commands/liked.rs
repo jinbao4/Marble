@@ -20,6 +20,7 @@ pub fn playlist() -> Playlist {
         name: "Liked Songs".into(),
         description: String::new(),
         image: Some("/liked-songs.svg".into()),
+        folders: Vec::new(),
     }
 }
 

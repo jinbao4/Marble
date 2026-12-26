@@ -3,12 +3,15 @@
 	import { page } from "$app/state";
 	import Library from "@lucide/svelte/icons/library";
 	import Trash2 from "@lucide/svelte/icons/trash-2";
+	import ChevronRight from "@lucide/svelte/icons/chevron-right";
+	import Folder from "@lucide/svelte/icons/folder";
 	import FolderOpen from "@lucide/svelte/icons/folder-open";
 	import { playTrack, prepareTrack } from "$lib/actions";
 	import Artwork from "$lib/components/Artwork.svelte";
 	import IconButton from "$lib/components/IconButton.svelte";
 	import { Button } from "$lib/components/ui/button";
 	import { Skeleton } from "$lib/components/ui/skeleton";
+	import { libraryRows, savedOpenFolders, toggleFolder } from "$lib/folders";
 	import { localFiles } from "$lib/localFiles.svelte";
 	import { player } from "$lib/player.svelte";
 	import { preferences } from "$lib/preferences.svelte";
@@ -21,6 +24,9 @@
 	// Slim is a strip of covers; compact is a list of names. Slim wins.
 	const slim = $derived(preferences.values.slimLibrary);
 	const compact = $derived(preferences.values.compactLibrary && !slim);
+	let openFolders = $state.raw(savedOpenFolders());
+	const rows = $derived(libraryRows(spotifyData.library, openFolders));
+	const indent = (depth: number) => (depth && !slim ? `padding-left: ${0.5 + Math.min(depth, 4) * 0.75}rem` : undefined);
 </script>
 
 {#snippet item(image: string | null, title: string, subtitle: string, active: boolean)}
@@ -29,6 +35,10 @@
 		<span class="block truncate text-sm font-medium {active ? 'text-primary' : ''}">{title}</span>
 		{#if !compact}<span class="text-muted-foreground block truncate text-xs">{subtitle}</span>{/if}
 	</span>
+{/snippet}
+
+{#snippet folderIcon(open: boolean, size: string)}
+	{#if open}<FolderOpen class={size} />{:else}<Folder class={size} />{/if}
 {/snippet}
 
 <nav aria-label="Your Library" data-part="library" class="bg-background mr-(--gap) flex shrink-0 flex-col overflow-hidden rounded-(--panel-radius) transition-[width] duration-200 {slim ? 'w-19' : 'w-60'}">
@@ -71,15 +81,40 @@
 			</div>
 		{/if}
 		{#if spotifyData.library.length}
-			{#each spotifyData.library as pl (pl.uri)}
-				<a
-					href={`/playlist?uri=${encodeURIComponent(pl.uri)}`}
-					aria-current={openUri === pl.uri ? "page" : undefined}
-					title={pl.name}
-					class={row}
-				>
-					{@render item(pl.image, pl.name, "Playlist", player.playlistUri === pl.uri)}
-				</a>
+			{#each rows as entry (entry.uri)}
+				{#if entry.kind === "folder"}
+					<button
+						type="button"
+						aria-expanded={entry.open}
+						title={entry.name}
+						class={row}
+						style={indent(entry.depth)}
+						onclick={() => (openFolders = toggleFolder(openFolders, entry.uri))}
+					>
+						{#if compact}
+							{@render folderIcon(entry.open, "text-muted-foreground size-4 shrink-0")}
+						{:else}
+							<span class="bg-muted text-muted-foreground grid size-11 shrink-0 place-items-center rounded-md">{@render folderIcon(entry.open, "size-5")}</span>
+						{/if}
+						<span class={slim ? "sr-only" : "min-w-0 flex-1"}>
+							<span class="block truncate text-sm font-medium {!entry.open && entry.playlists.some((pl) => pl.uri === player.playlistUri) ? 'text-primary' : ''}">{entry.name}</span>
+							{#if !compact}
+								<span class="text-muted-foreground block truncate text-xs">{entry.playlists.length} {entry.playlists.length === 1 ? "playlist" : "playlists"}</span>
+							{/if}
+						</span>
+						{#if !slim}<ChevronRight class="text-muted-foreground size-4 shrink-0 transition-transform duration-200 {entry.open ? 'rotate-90' : ''}" />{/if}
+					</button>
+				{:else}
+					<a
+						href={`/playlist?uri=${encodeURIComponent(entry.uri)}`}
+						aria-current={openUri === entry.uri ? "page" : undefined}
+						title={entry.playlist.name}
+						class={row}
+						style={indent(entry.depth)}
+					>
+						{@render item(entry.playlist.image, entry.playlist.name, "Playlist", player.playlistUri === entry.uri)}
+					</a>
+				{/if}
 			{/each}
 		{:else if spotifyData.loading}
 			{#each { length: 7 }, i (i)}

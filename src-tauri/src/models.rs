@@ -83,6 +83,9 @@ pub struct Playlist {
     pub name: String,
     pub description: String,
     pub image: Option<String>,
+    /// The library folders it's in, outermost first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub folders: Vec<Link>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
