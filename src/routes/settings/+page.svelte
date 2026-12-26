@@ -160,7 +160,7 @@
 				</span>
 			</SettingRow>
 			<SettingRow setting={{ preference: "autoAdvance", label: "Play next song", detail: "Continue through a playlist when the current song ends." }} />
-			<SettingRow setting={{ preference: "preload", label: "Prepare tracks in advance", detail: "Prepare songs when you point at or press them, and the next song in the last five seconds of playback." }} />
+			<SettingRow setting={{ preference: "preload", label: "Prepare tracks in advance", detail: "Prepare songs when you point at or press them, and the next song while this one plays." }} />
 			<SettingRow setting={{ preference: "rememberQueue", label: "Remember my queue", detail: "Reopen paused at the last Spotify song and position on this computer. Private sessions and local files stay out. Turning this off clears the saved queue." }} />
 		</section>
 		<h2 class="mt-7 mb-3 text-lg font-semibold">Updates</h2>
@@ -177,6 +177,9 @@
 				{/if}
 			</SettingRow>
 			<SettingRow setting={{ preference: "autoUpdate", label: "Update automatically", detail: "Get new versions in the background. Marble only restarts when you press Restart." }} />
+			<SettingRow setting={{ label: "What’s new", detail: "What changed in this version." }}>
+				<Button variant="secondary" onclick={() => updates.openNews()}>Show</Button>
+			</SettingRow>
 		</section>
 		<h2 class="mt-7 mb-3 text-lg font-semibold">History</h2>
 		<section class={card}>

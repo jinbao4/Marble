@@ -1,12 +1,11 @@
 #!/bin/zsh
 # Publishes the version in package.json, so every Marble updates itself to it.
-#   1. Raise "version" in package.json, commit and push.
-#   2. bun run release "What's new"
+#   1. Raise "version" in package.json and say what changed in src/lib/whatsNew.ts. Commit and push.
+#   2. bun run release
 # Needs the GitHub CLI and the signing key. Without that exact key, installed copies refuse the update.
 set -euo pipefail
 cd "${0:a:h}/.."
 
-notes=${1:?Say what is new, like: bun run release \"Faster search\"}
 key=${MARBLE_UPDATE_KEY:-$HOME/.tauri/marble-updates.key}
 repo=jinbao4/Marble
 [[ -f $key ]] || { print -u2 "The signing key is missing: $key"; exit 1 }
@@ -22,6 +21,10 @@ git archive HEAD | tar -x -C "$work"
 cd "$work"
 version=$(bun -e 'console.log((await Bun.file("package.json").json()).version)')
 tag=v$version
+# The same notes people see inside Marble after updating.
+notes=$(VERSION=$version bun -e 'const { releases } = await import(process.cwd() + "/src/lib/whatsNew.ts");
+console.log(releases.find(({ version }) => version === process.env.VERSION)?.points.map(({ name, text }) => `${name}. ${text}`).join("\n") ?? "");')
+[[ -n $notes ]] || { print -u2 "Say what changed in $version in src/lib/whatsNew.ts first."; exit 1 }
 if gh release view "$tag" -R $repo >/dev/null 2>&1; then print -u2 "$tag is already out. Raise the version in package.json."; exit 1; fi
 
 bun install --frozen-lockfile

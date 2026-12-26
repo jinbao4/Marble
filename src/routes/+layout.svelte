@@ -14,6 +14,7 @@
 	import Ambience from "$lib/components/Ambience.svelte";
 	import { page } from "$app/state";
 	import TopBar from "$lib/components/TopBar.svelte";
+	import WhatsNew from "$lib/components/WhatsNew.svelte";
 	import { Toaster } from "$lib/components/ui/sonner";
 	import * as Tooltip from "$lib/components/ui/tooltip";
 	import { errorText } from "$lib/api";
@@ -44,7 +45,7 @@
 	function key(event: KeyboardEvent) {
 		if (event.key.toLowerCase() !== "f" || event.metaKey || event.ctrlKey || event.altKey || event.repeat || event.defaultPrevented) return;
 		if (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable], [role=menu], [role=listbox], [role=dialog]")) return;
-		if (player.now && !ui.stage && !ui.finder) ui.stage = "open";
+		if (player.now && !ui.stage && !ui.finder && !ui.news) ui.stage = "open";
 	}
 	onMount(() => updates.start());
 	$effect(() => void applyZoom(preferences.values.zoom).catch((error) => toast.error(errorText(error))));
@@ -187,5 +188,6 @@
 	</div>
 	{#if ui.stage}<Stage />{/if}
 	<QuickFind />
+	<WhatsNew />
 	<Toaster position="bottom-right" offset={{ bottom: 104, right: 16 }} closeButton />
 </Tooltip.Provider>

@@ -46,6 +46,8 @@ class Ui {
 	stage = $state<"open" | "saver" | null>(null);
 	/** Full screen has finished fading in, so nothing behind it needs drawing. */
 	covered = $state(false);
+	/** Whether What’s new is open. */
+	news = $state(false);
 	/** Whether Quick Find is open. */
 	finder = $state(false);
 }

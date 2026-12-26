@@ -2,9 +2,18 @@ import { getVersion } from "@tauri-apps/api/app";
 import { checkUpdate, desktop, errorText, installUpdate, restartApp } from "./api";
 import { player } from "./player.svelte";
 import { preferences } from "./preferences.svelte";
+import { ui } from "./ui.svelte";
+import { newsSince, releases, type News } from "./whatsNew";
 
 const FIRST_MS = 10_000;
 const EVERY_MS = 6 * 60 * 60 * 1000;
+const SEEN = "ssc:seen-version";
+
+// Marble saves these on its very first launch, so they don't mean it was used before.
+const FROM_START = ["ssc:themes", "ssc:greeting", "ssc:home"];
+const usedBefore = (() => {
+	try { return Object.keys(localStorage).some((key) => key.startsWith("ssc:") && !FROM_START.includes(key)); } catch { return false; }
+})();
 
 /** Looks for new versions on GitHub. Marble never restarts by itself. */
 class Updates {
@@ -15,6 +24,8 @@ class Updates {
 	version = $state("");
 	notes = $state("");
 	error = $state("");
+	/** What the What’s new pop-up shows. */
+	news = $state<News[]>([]);
 
 	get busy() { return this.status === "checking" || this.status === "installing"; }
 
@@ -56,9 +67,33 @@ class Updates {
 		return restartApp();
 	}
 
+	/** Opens What's new the first time a new version runs. Someone new to Marble doesn't need it. */
+	welcome(version: string, used = usedBefore) {
+		this.current = version;
+		try {
+			const seen = localStorage.getItem(SEEN);
+			if (seen === version) return;
+			this.news = seen || used ? newsSince(seen, version) : [];
+			if (this.news.length) ui.news = true;
+			else localStorage.setItem(SEEN, version);
+		} catch { /* Without storage it would open on every launch. */ }
+	}
+
+	/** The latest changes again, from Settings. */
+	openNews() {
+		this.news = newsSince(null, this.current);
+		if (!this.news.length) this.news = releases.slice(0, 1);
+		ui.news = true;
+	}
+
+	closeNews() {
+		ui.news = false;
+		try { localStorage.setItem(SEEN, this.current); } catch { /* Session only. */ }
+	}
+
 	start() {
 		if (!desktop()) return;
-		void getVersion().then((version) => (this.current = version), () => {});
+		void getVersion().then((version) => this.welcome(version), () => {});
 		// A development build isn't an app that can be swapped.
 		if (import.meta.env.DEV) return;
 		const first = window.setTimeout(() => void this.check(true), FIRST_MS);
