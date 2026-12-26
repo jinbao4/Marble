@@ -19,9 +19,12 @@ A standalone Spotify client built with Rust and Tauri and Svelte.
 - Playlists and Daily Mixes and search
 - Liked Songs that you can add to and remove from
 - Podcasts that have public audio
+- Quick Find. Press ⌘K to find any song in any of your playlists
+- Your playlist folders and your most played playlists first
 - Synced lyrics that you can click to jump around the song
 - 100+ Spicetify themes
 - A glow that matches the album cover
+- Updates itself when a new version is on GitHub
 
 ## Hopes and dreams
 
