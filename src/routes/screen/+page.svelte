@@ -54,7 +54,7 @@
 	}
 </script>
 
-<svelte:window onkeydown={key} onstorage={changed} />
+<svelte:window oncontextmenu={(event) => event.preventDefault()} onkeydown={key} onstorage={changed} />
 
 <div
 	role="application"

@@ -6,6 +6,7 @@
 	import { toast } from "svelte-sonner";
 	import PlayerBar from "$lib/components/PlayerBar.svelte";
 	import QuickFind from "$lib/components/QuickFind.svelte";
+	import RightClick from "$lib/components/RightClick.svelte";
 	import Stage from "$lib/components/Stage.svelte";
 	import SidePanel from "$lib/components/SidePanel.svelte";
 	import Sidebar from "$lib/components/Sidebar.svelte";
@@ -232,6 +233,7 @@
 	</div>
 	{#if ui.stage}<Stage />{/if}
 	<QuickFind />
+	<RightClick />
 	<WhatsNew />
 	<CreditsDialog />
 	<Toaster position="bottom-right" offset={{ bottom: 104, right: 16 }} closeButton />

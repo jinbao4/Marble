@@ -2,7 +2,6 @@
 	import { onMount, untrack } from "svelte";
 	import ChevronDown from "@lucide/svelte/icons/chevron-down";
 	import ChevronUp from "@lucide/svelte/icons/chevron-up";
-	import Link from "@lucide/svelte/icons/link";
 	import Pause from "@lucide/svelte/icons/pause";
 	import Play from "@lucide/svelte/icons/play";
 	import { playTrack } from "$lib/actions";
@@ -12,7 +11,7 @@
 	import LikeButton from "$lib/components/LikeButton.svelte";
 	import { Button } from "$lib/components/ui/button";
 	import { player } from "$lib/player.svelte";
-	import { copyLink } from "$lib/share";
+	import { songMenu } from "$lib/rightClick";
 	import type { Preview } from "$lib/types";
 
 	let list = $state.raw<Preview[] | null>(null);
@@ -114,7 +113,7 @@
 					{#if Math.abs(i - at) <= 1}
 						{#if track.artwork}<img src={track.artwork} alt="" class="absolute inset-0 -z-10 size-full scale-125 object-cover opacity-50 blur-3xl" />{/if}
 						<div class="from-background/80 absolute inset-0 -z-10 bg-gradient-to-t to-transparent"></div>
-						<div class="w-[min(24rem,60%,55vh)]">
+						<div class="w-[min(24rem,60%,55vh)]" {@attach songMenu(() => ({ track }))}>
 							<button onclick={toggle} aria-label={playing && i === at ? "Pause clip" : "Play clip"} class="group focus-visible:ring-ring/50 relative block w-full rounded-2xl shadow-2xl outline-none focus-visible:ring-3">
 								<Artwork src={track.artwork} class="w-full rounded-2xl" />
 								<span class="absolute inset-0 grid place-items-center rounded-2xl bg-black/40 text-white transition-opacity duration-200 {playing && i === at ? 'opacity-0 group-hover:opacity-100' : ''}">
@@ -128,7 +127,6 @@
 									<p class="text-foreground/75 truncate"><ArtistLinks {track} /></p>
 								</div>
 								<LikeButton {track} />
-								<Button variant="ghost" size="icon" aria-label="Copy link" onclick={() => void copyLink(track.uri, track.title)}><Link /></Button>
 							</div>
 							<Button class="mt-4 w-full" size="lg" onclick={() => { clip.pause(); playTrack(track); }}>Play the full song</Button>
 						</div>

@@ -1,23 +1,9 @@
 <script lang="ts">
-	import ArrowDown from "@lucide/svelte/icons/arrow-down";
-	import ArrowUp from "@lucide/svelte/icons/arrow-up";
 	import Ellipsis from "@lucide/svelte/icons/ellipsis";
-	import ListEnd from "@lucide/svelte/icons/list-end";
-	import ListPlus from "@lucide/svelte/icons/list-plus";
-	import Link from "@lucide/svelte/icons/link";
-	import ListStart from "@lucide/svelte/icons/list-start";
-	import Radio from "@lucide/svelte/icons/radio";
-	import ScrollText from "@lucide/svelte/icons/scroll-text";
-	import Trash2 from "@lucide/svelte/icons/trash-2";
-	import { goto } from "$app/navigation";
-	import { toast } from "svelte-sonner";
+	import SongItems from "$lib/components/SongItems.svelte";
 	import * as Menu from "$lib/components/ui/dropdown-menu";
-	import { player } from "$lib/player.svelte";
-	import { ready } from "$lib/ready";
-	import { copyLink } from "$lib/share";
-	import { spotifyLink } from "$lib/spotifyLink";
+	import { songMenu } from "$lib/rightClick";
 	import type { Track } from "$lib/types";
-	import { ui } from "$lib/ui.svelte";
 
 	let { track, at, class: className = "" }: { track: Track; at?: number; class?: string } = $props();
 
@@ -26,15 +12,11 @@
 	let open = $state(false);
 	const look = $derived(`text-muted-foreground hover:bg-foreground/10 hover:text-foreground focus-visible:ring-ring/50 data-[state=open]:bg-foreground/10 grid size-8 shrink-0 place-items-center rounded-lg outline-none focus-visible:ring-3 ${className}`);
 
-	function add(next: boolean) {
-		player.enqueue(track, next);
-		toast.success(next ? "Playing next" : "Added to queue", {
-			id: "ssc-enqueued", description: track.title, duration: 2800,
-			action: { label: "View queue", onClick: () => { ui.queueOpen = true; } },
-		});
-	}
+	/** The row around this button opens the same menu when it's right-clicked. */
+	const row = (node: HTMLElement) => (node.parentElement ? songMenu(() => ({ track, at }))(node.parentElement) : undefined);
 </script>
 
+<span hidden {@attach row}></span>
 {#if !used}
 	<button
 		type="button"
@@ -57,27 +39,7 @@
 		<Ellipsis class="size-4.5" />
 	</Menu.Trigger>
 	<Menu.Content align="end" class="min-w-44">
-		{#if at === undefined}
-			{#if player.queue.current}
-				<Menu.Item onSelect={() => add(true)}><ListStart />Play next</Menu.Item>
-			{/if}
-			<Menu.Item onSelect={() => add(false)}><ListPlus />Add to queue</Menu.Item>
-		{:else}
-			<Menu.Item disabled={at <= player.queue.cursor + 1} onSelect={() => player.moveQueued(at!, player.queue.cursor + 1)}><ListStart />Play next</Menu.Item>
-			<Menu.Item disabled={at <= player.queue.cursor + 1} onSelect={() => player.moveQueued(at!, at! - 1)}><ArrowUp />Move up</Menu.Item>
-			<Menu.Item disabled={at >= player.queue.items.length - 1} onSelect={() => player.moveQueued(at!, at! + 1)}><ArrowDown />Move down</Menu.Item>
-			<Menu.Item disabled={at >= player.queue.items.length - 1} onSelect={() => player.moveQueued(at!, player.queue.items.length - 1)}><ListEnd />Move to end</Menu.Item>
-			<Menu.Separator />
-			<Menu.Item onSelect={() => player.removeQueued(at!)}><Trash2 />Remove from queue</Menu.Item>
-		{/if}
-		{#if spotifyLink(track.uri)}
-			<Menu.Separator />
-			{#if track.uri.startsWith("spotify:track:")}
-				{#if ready("radio")}<Menu.Item onSelect={() => void goto(`/radio?uri=${encodeURIComponent(track.uri)}`)}><Radio />Song radio</Menu.Item>{/if}
-				{#if ready("credits")}<Menu.Item onSelect={() => (ui.credits = track)}><ScrollText />View credits</Menu.Item>{/if}
-			{/if}
-			<Menu.Item onSelect={() => void copyLink(track.uri, track.title)}><Link />Copy link</Menu.Item>
-		{/if}
+		<SongItems {track} {at} />
 	</Menu.Content>
 </Menu.Root>
 {/if}

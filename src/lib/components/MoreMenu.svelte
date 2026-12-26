@@ -1,6 +1,5 @@
 <script lang="ts">
 	import Ellipsis from "@lucide/svelte/icons/ellipsis";
-	import Link from "@lucide/svelte/icons/link";
 	import MonitorUp from "@lucide/svelte/icons/monitor-up";
 	import Moon from "@lucide/svelte/icons/moon";
 	import Music from "@lucide/svelte/icons/music";
@@ -13,8 +12,6 @@
 	import { player } from "$lib/player.svelte";
 	import { ready } from "$lib/ready";
 	import { screen } from "$lib/screen.svelte";
-	import { copyLink } from "$lib/share";
-	import { spotifyLink } from "$lib/spotifyLink";
 	import { SLEEP_MINUTES, sleepTimer } from "$lib/sleepTimer.svelte";
 	import { ui } from "$lib/ui.svelte";
 
@@ -55,11 +52,10 @@
 		<Menu.Item disabled={!desktop()} onSelect={() => void screen.toggle().catch((error) => toast.error(errorText(error)))}>
 			<MonitorUp />{screen.open ? "Close lyrics window" : "Open lyrics window"}
 		</Menu.Item>
-		{#if song}
+		{#if song && (ready("radio") || ready("credits"))}
 			<Menu.Separator />
 			{#if ready("radio")}<Menu.Item onSelect={() => void goto(`/radio?uri=${encodeURIComponent(song.uri)}`)}><Radio />Song radio</Menu.Item>{/if}
 			{#if ready("credits")}<Menu.Item onSelect={() => (ui.credits = song)}><ScrollText />View credits</Menu.Item>{/if}
-			{#if spotifyLink(song.uri)}<Menu.Item onSelect={() => void copyLink(song.uri, song.title)}><Link />Copy song link</Menu.Item>{/if}
 		{:else if !track}
 			<Menu.Item disabled><Music />Nothing playing</Menu.Item>
 		{/if}

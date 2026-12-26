@@ -26,6 +26,7 @@
 	import { Slider } from "$lib/components/ui/slider";
 	import { formatTime } from "$lib/lrc";
 	import { player } from "$lib/player.svelte";
+	import { songMenu } from "$lib/rightClick";
 	import { ready } from "$lib/ready";
 	import { ui } from "$lib/ui.svelte";
 
@@ -64,7 +65,7 @@
 
 <footer class="bg-player relative isolate grid grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_minmax(0,1fr)] items-center gap-4 px-4 py-3">
 	<Ambience shape="bar" />
-	<div class="flex min-w-0 items-center gap-3">
+	<div class="flex min-w-0 items-center gap-3" {@attach now && songMenu(() => ({ track: now.track }))}>
 		{#if now}
 			<Artwork src={now.track.artwork} class="size-14" />
 			<div class="min-w-0">
