@@ -30,7 +30,7 @@
 </script>
 
 {#snippet item(image: string | null, title: string, subtitle: string, active: boolean)}
-	{#if !compact}<Artwork src={image} class="size-11" />{/if}
+	{#if !compact}<Artwork small src={image} class="size-11" />{/if}
 	<span class={slim ? "sr-only" : "min-w-0"}>
 		<span class="block truncate text-sm font-medium {active ? 'text-primary' : ''}">{title}</span>
 		{#if !compact}<span class="text-muted-foreground block truncate text-xs">{subtitle}</span>{/if}

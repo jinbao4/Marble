@@ -14,7 +14,7 @@ import type { Playlist, Track } from "./types";
 // The last library and mixes, so Home is there as soon as Marble opens. They're replaced as
 // soon as Spotify answers, and dropped if someone else has signed in.
 const SAVED = "ssc:home";
-type Home = { account: string; library: Playlist[]; dailyMixes: Playlist[] };
+type Home = { account: string; library: Playlist[]; dailyMixes: Playlist[]; songs?: Track[] };
 
 function savedHome(): Home | null {
 	try {
@@ -71,13 +71,17 @@ class SpotifyData {
 		if (saved) {
 			this.library = saved.library;
 			this.dailyMixes = saved.dailyMixes;
+			if (Array.isArray(saved.songs)) this.songs = saved.songs;
 		}
 		void spotifyProfile().then((profile) => {
 			if (request !== this.#request) return;
 			this.profile = profile;
 			if (saved && profile.account !== saved.account) {
 				if (!arrived.library) this.library = [];
-				if (!arrived.mixes) this.dailyMixes = [];
+				if (!arrived.mixes) {
+					this.dailyMixes = [];
+					this.songs = [];
+				}
 			}
 			this.#remember(arrived);
 		}).catch(() => {
@@ -119,7 +123,7 @@ class SpotifyData {
 		const account = this.profile?.account;
 		if (!account || !arrived.mixes || !arrived.library) return;
 		try {
-			localStorage.setItem(SAVED, JSON.stringify({ account, library: this.library, dailyMixes: this.dailyMixes } satisfies Home));
+			localStorage.setItem(SAVED, JSON.stringify({ account, library: this.library, dailyMixes: this.dailyMixes, songs: this.songs } satisfies Home));
 		} catch { /* Home still loads from Spotify. */ }
 	}
 

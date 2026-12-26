@@ -6,6 +6,7 @@
 	import ExplicitBadge from "$lib/components/ExplicitBadge.svelte";
 	import { LIKED_URI } from "$lib/collection";
 	import { likedSongs } from "$lib/likedSongs.svelte";
+	import { untrack } from "svelte";
 	import { page } from "$app/state";
 	import Clock3 from "@lucide/svelte/icons/clock-3";
 	import Pause from "@lucide/svelte/icons/pause";
@@ -14,19 +15,20 @@
 	import { prepareTrack } from "$lib/actions";
 	import { errorText, playlistTracks } from "$lib/api";
 	import Artwork from "$lib/components/Artwork.svelte";
-	import MoreRows from "$lib/components/MoreRows.svelte";
+	import LongList from "$lib/components/LongList.svelte";
 	import { Button } from "$lib/components/ui/button";
 	import { Skeleton } from "$lib/components/ui/skeleton";
 	import { formatTime } from "$lib/lrc";
 	import { playlistCache } from "$lib/playlistCache";
 	import { player } from "$lib/player.svelte";
 	import { songIndex } from "$lib/songIndex.svelte";
+	import { spotifyData } from "$lib/spotifyData.svelte";
 	import type { Playlist, Track } from "$lib/types";
 
 	const uri = $derived(page.url.searchParams.get("uri") ?? "");
 	const collection = $derived(uri === LIKED_URI);
 	let loaded = $state.raw<{ playlist: Playlist; tracks: Track[] } | undefined>();
-	const detail = $derived(collection ? likedSongs.detail : loaded);
+	const detail = $derived(collection ? (likedSongs.detail ?? loaded) : loaded);
 	const playlist = $derived(detail?.playlist);
 	const tracks = $derived(detail?.tracks ?? []);
 	const likedIndex = $derived(collection ? tracks.findIndex((track) => track.uri === player.now?.track.uri) : -1);
@@ -35,7 +37,6 @@
 	const selectedIndex = $derived(!current ? -1 : collection
 		? likedIndex
 		: tracks[player.index]?.uri === player.now?.track.uri ? player.index : -1);
-	let shown = $state(30);
 	let error = $state("");
 	let attempt = $state(0);
 
@@ -43,22 +44,26 @@
 		attempt;
 		const known = player.signedIn && !collection ? playlistCache.get(uri) : undefined;
 		loaded = known;
-		shown = 30;
 		error = "";
 		if (!player.signedIn) return;
 		let active = true;
+		// Your own playlists are kept on this device, so they open at once.
+		const mine = untrack(() => spotifyData.library.some((playlist) => playlist.uri === uri) ? spotifyData.profile?.account ?? "" : "");
+		if (!known) void songIndex.saved(uri, mine).then((copy) => { if (active && copy) loaded ??= copy; });
 		if (collection) {
-			void likedSongs.refresh().catch((e) => { if (active) error = errorText(e); });
+			likedSongs.refresh().then(() => {
+				if (active && likedSongs.detail && mine) songIndex.learn(uri, likedSongs.detail, mine);
+			}).catch((e) => { if (active && !detail) error = errorText(e); });
 			return () => { active = false; };
 		}
 		playlistTracks(uri).then((result) => {
 			if (!active) return;
 			playlistCache.set(uri, result);
-			songIndex.learn(uri, result);
+			if (mine) songIndex.learn(uri, result, mine);
 			loaded = result;
 		}).catch((e) => {
 			// What was loaded before is still worth showing.
-			if (active && !known) error = errorText(e);
+			if (active && !loaded) error = errorText(e);
 		});
 		return () => { active = false; };
 	});
@@ -117,9 +122,9 @@
 				<span class="w-6 text-center">#</span><span class="flex-1">Title</span>
 				<span class="hidden w-1/3 @xl:block">Album</span><Clock3 class="mr-18 ml-5 size-4" aria-label="Duration" />
 			</div>
-			<ol>
-				{#each tracks.slice(0, shown) as track, i}
-					<li class="hover:bg-accent flex items-center rounded-lg pr-1">
+			<LongList items={tracks} height={56}>
+				{#snippet row(track, i)}
+					<li aria-setsize={tracks.length} aria-posinset={i + 1} class="hover:bg-accent flex h-14 items-center rounded-lg pr-1">
 						<div class="group relative flex min-w-0 flex-1 items-center gap-3 rounded-lg p-2 text-left text-sm">
 							<button class="focus-visible:ring-ring/50 absolute inset-0 rounded-lg outline-none focus-visible:ring-3"
 								aria-current={selectedIndex === i ? "true" : undefined}
@@ -132,7 +137,7 @@
 							<span class="pointer-events-none relative hidden w-6 place-items-center group-hover:grid">
 								{#if selectedIndex === i && playing}<Pause class="size-4" />{:else}<Play class="size-4" />{/if}
 							</span>
-							<Artwork src={track.artwork} class="pointer-events-none size-10" />
+							<Artwork small src={track.artwork} class="pointer-events-none size-10" />
 							<span class="pointer-events-none relative min-w-0 flex-1">
 								<span class="block truncate font-medium {selectedIndex === i ? 'text-primary' : ''}">{track.title}</span>
 								<span class="text-muted-foreground block truncate">{#if track.explicit}<ExplicitBadge />{/if}<ArtistLinks {track} /></span>
@@ -143,9 +148,8 @@
 						<LikeButton {track} />
 						<QueueActions {track} />
 					</li>
-				{/each}
-				<MoreRows rows={tracks.length - shown} height={56} more={() => (shown += 40)} />
-			</ol>
+				{/snippet}
+			</LongList>
 		{:else}
 			<p class="text-muted-foreground mt-6">{collection ? "No playable likes yet. Save a song to see it here." : "No playable songs in this playlist."}</p>
 		{/if}

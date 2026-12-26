@@ -1,3 +1,10 @@
+<script module lang="ts">
+	// The last few artists and albums, so going back to one is instant and asks Spotify nothing.
+	const KEEP = 12;
+	const FRESH_MS = 10 * 60 * 1000;
+	const seen = new Map<string, { data: unknown; at: number }>();
+</script>
+
 <script lang="ts" generics="T">
 	import type { Snippet } from "svelte";
 	import { errorText } from "$lib/api";
@@ -21,13 +28,19 @@
 
 	$effect(() => {
 		attempt;
-		data = null;
+		const known = player.signedIn ? seen.get(uri) : undefined;
+		data = (known?.data as T) ?? null;
 		error = "";
-		if (!player.signedIn) return;
+		if (!player.signedIn || (known && Date.now() - known.at < FRESH_MS)) return;
 		let active = true;
 		load(uri).then(
-			(result) => { if (active) data = result; },
-			(e) => { if (active) error = errorText(e); },
+			(result) => {
+				seen.delete(uri);
+				seen.set(uri, { data: result, at: Date.now() });
+				if (seen.size > KEEP) seen.delete(seen.keys().next().value!);
+				if (active) data = result;
+			},
+			(e) => { if (active && !known) error = errorText(e); },
 		);
 		return () => { active = false; };
 	});

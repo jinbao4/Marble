@@ -45,12 +45,20 @@ class SongIndex {
 		void songStore.clear();
 	}
 
-	/** Keeps a playlist that was just loaded somewhere else. */
-	learn(uri: string, { playlist, tracks }: SongList) {
-		if (!this.#account) return;
+	/** Keeps a playlist that was just loaded, for Quick Find and for opening it at once next time. */
+	learn(uri: string, { playlist, tracks }: SongList, account = this.#account) {
+		if (!account) return;
 		const list = { playlist, tracks, at: Date.now() };
-		this.#lists = new Map(this.#lists).set(uri, list);
-		void songStore.save({ ...list, uri, account: this.#account });
+		if (account === this.#account) this.#lists = new Map(this.#lists).set(uri, list);
+		void songStore.save({ ...list, uri, account });
+	}
+
+	/** The copy of a playlist on this device, to show while Spotify answers. */
+	async saved(uri: string, account: string): Promise<SongList | undefined> {
+		if (!account) return;
+		const list = (account === this.#account && this.#lists.get(uri)) || await songStore.get(uri);
+		if (!list || ("account" in list && list.account !== account)) return;
+		return Array.isArray(list.tracks) && list.playlist ? { playlist: list.playlist, tracks: list.tracks } : undefined;
 	}
 
 	async open(account: string, library: Playlist[]) {

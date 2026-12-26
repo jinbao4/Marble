@@ -38,6 +38,7 @@ export const songStore = {
 		const saved = await run<SavedList[]>("readonly", (store) => store.getAll());
 		return (saved ?? []).filter((list) => list?.account === account && Array.isArray(list.tracks) && !!list.playlist);
 	},
+	get: (uri: string) => run<SavedList | undefined>("readonly", (store) => store.get(uri)),
 	save: (list: SavedList) => run("readwrite", (store) => store.put(list)),
 	clear: () => run("readwrite", (store) => store.clear()),
 };

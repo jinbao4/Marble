@@ -242,4 +242,4 @@
 	</Dialog.Portal>
 </Dialog.Root>
 
-{#snippet cover(image: string | null)}<Artwork src={image} class="size-10" />{/snippet}
+{#snippet cover(image: string | null)}<Artwork small src={image} class="size-10" />{/snippet}

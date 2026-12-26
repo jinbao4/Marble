@@ -39,7 +39,7 @@
 			<span class="pointer-events-none relative hidden w-6 place-items-center group-hover:grid">
 				{#if set.selected === i && set.playing}<Pause class="size-4" />{:else}<Play class="size-4" />{/if}
 			</span>
-			{#if !album}<Artwork src={track.artwork} class="pointer-events-none size-10" />{/if}
+			{#if !album}<Artwork small src={track.artwork} class="pointer-events-none size-10" />{/if}
 			<span class="pointer-events-none relative min-w-0 flex-1">
 				<span class="block truncate font-medium {set.selected === i ? 'text-primary' : ''}">{track.title}</span>
 				<span class="text-muted-foreground block truncate">

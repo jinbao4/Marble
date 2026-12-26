@@ -99,7 +99,7 @@
 						aria-label={`Play ${track.title} by ${track.artist}${track.explicit ? ", explicit" : ""}`}
 						{@attach prepareTrack(track)}
 						onclick={() => playTrack(track)}></button>
-					<Artwork src={track.artwork} class="pointer-events-none size-11" />
+					<Artwork small src={track.artwork} class="pointer-events-none size-11" />
 					<span class="pointer-events-none relative min-w-0 flex-1">
 						<span class="block truncate font-medium {player.now?.track.uri === track.uri ? 'text-primary' : ''}">
 							{track.title}

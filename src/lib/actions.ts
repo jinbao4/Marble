@@ -13,15 +13,20 @@ const REST_MS = 150;
 export function prepareTrack(track?: Track) {
 	return (node: HTMLElement) => {
 		if (!track) return;
+		const ready = () => {
+			player.prepare(track);
+			// The player bar shows a bigger cover than the list does.
+			if (track.artwork) new Image().src = track.artwork;
+		};
 		let resting: ReturnType<typeof setTimeout> | undefined;
 		const leave = () => clearTimeout(resting);
 		const enter = (event: PointerEvent) => {
 			leave();
-			if (event.pointerType === "mouse") resting = setTimeout(() => player.prepare(track), REST_MS);
+			if (event.pointerType === "mouse") resting = setTimeout(ready, REST_MS);
 		};
 		const press = (event: PointerEvent) => {
 			leave();
-			if (event.button === 0 && event.isPrimary) player.prepare(track);
+			if (event.button === 0 && event.isPrimary) ready();
 		};
 		node.addEventListener("pointerenter", enter);
 		node.addEventListener("pointerleave", leave);

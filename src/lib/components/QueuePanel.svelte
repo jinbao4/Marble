@@ -61,7 +61,7 @@
 		</h3>
 		<button class="bg-accent hover:bg-muted focus-visible:ring-ring/50 flex w-full items-center gap-3 rounded-lg p-2 pr-3 text-left outline-none focus-visible:ring-3"
 			aria-label={`${active ? "Pause" : "Play"} ${current.title}`} onclick={() => player.send({ action: "toggle" })}>
-			<Artwork src={current.artwork} class="size-12" />
+			<Artwork small src={current.artwork} class="size-12" />
 			{@render label(current)}
 			{#if active}<Pause class="text-primary size-4 fill-current" />{:else}<Play class="text-primary size-4 fill-current" />{/if}
 		</button>
@@ -88,7 +88,7 @@
 						onclick={() => player.jumpTo(at)}
 					>
 						<span class="relative shrink-0">
-							<Artwork src={item.track.artwork} class="size-10" />
+							<Artwork small src={item.track.artwork} class="size-10" />
 							<span class="absolute inset-0 hidden place-items-center rounded-md bg-black/50 text-white group-hover:grid group-focus-visible:grid"><Play class="size-4 fill-current" /></span>
 						</span>
 						{@render label(item.track)}
