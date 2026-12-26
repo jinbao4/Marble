@@ -1,9 +1,10 @@
+use reqwest::StatusCode;
 use serde::Serialize;
 use tauri::{State, WebviewWindow};
 
 use crate::{
     error::{Error, Result},
-    playback_limit::Stage,
+    playback_limit::{PlaybackLimit, Stage},
     state::AppState,
 };
 
@@ -45,7 +46,7 @@ pub async fn resolve_media(
     #[cfg(not(target_os = "macos"))]
     let format = "file_ids_mp4";
 
-    let response = state
+    let request = state
         .http()?
         .get(format!(
             "https://spclient.wg.spotify.com/track-playback/v1/media/spotify:track:{id}?manifestFileFormat={format}"
@@ -54,23 +55,18 @@ pub async fn resolve_media(
         .header("client-token", &identity.client_token)
         .header("app-platform", "WebPlayer")
         .header("Accept", "application/json")
-        .header("Referer", "https://open.spotify.com/")
-        .send()
-        .await?;
-    let response = state.playback_limit.observe(Stage::Media, response).await?;
-    if response.status() == reqwest::StatusCode::UNAUTHORIZED {
+        .header("Referer", "https://open.spotify.com/");
+    let response = look_up(&state.playback_limit, Stage::Media, request).await?;
+    if response.status() == StatusCode::UNAUTHORIZED {
         return Err(state.unauthorized(&identity));
     }
     if !response.status().is_success() {
-        return Err(Error::Network(format!(
-            "Spotify media lookup returned {}",
-            response.status()
-        )));
+        return Err(lookup_failed("media", response.status()));
     }
     let body: serde_json::Value = response.json().await?;
     let file_id = select_track_file(&body, &uri, format, quality.unwrap_or_default())?;
     state.playback_limit.check()?;
-    let response = state
+    let request = state
         .http()?
         .get(format!(
             "https://spclient.wg.spotify.com/sneaktables/v2/hls/1/{file_id}/audio.m3u8"
@@ -79,21 +75,13 @@ pub async fn resolve_media(
         .header("client-token", &identity.client_token)
         .header("app-platform", "WebPlayer")
         .header("Accept", "application/vnd.apple.mpegurl")
-        .header("Referer", "https://open.spotify.com/")
-        .send()
-        .await?;
-    let response = state
-        .playback_limit
-        .observe(Stage::Manifest, response)
-        .await?;
-    if response.status() == reqwest::StatusCode::UNAUTHORIZED {
+        .header("Referer", "https://open.spotify.com/");
+    let response = look_up(&state.playback_limit, Stage::Manifest, request).await?;
+    if response.status() == StatusCode::UNAUTHORIZED {
         return Err(state.unauthorized(&identity));
     }
     if !response.status().is_success() {
-        return Err(Error::Network(format!(
-            "Spotify manifest lookup returned {}",
-            response.status()
-        )));
+        return Err(lookup_failed("manifest", response.status()));
     }
     let base = response.url().clone();
     let manifest = response.text().await?;
@@ -139,7 +127,7 @@ pub async fn fairplay_certificate(
         .playback_limit
         .observe(Stage::Certificate, response)
         .await?;
-    if response.status() == reqwest::StatusCode::UNAUTHORIZED {
+    if response.status() == StatusCode::UNAUTHORIZED {
         return Err(state.unauthorized(&identity));
     }
     if !response.status().is_success() {
@@ -188,10 +176,10 @@ pub async fn fairplay_license(
         .playback_limit
         .observe(Stage::License, response)
         .await?;
-    if response.status() == reqwest::StatusCode::UNAUTHORIZED {
+    if response.status() == StatusCode::UNAUTHORIZED {
         return Err(state.unauthorized(&identity));
     }
-    if response.status() == reqwest::StatusCode::FORBIDDEN {
+    if response.status() == StatusCode::FORBIDDEN {
         return Err(Error::Network("Spotify denied playback (403). Check whether this track plays in Spotify with the same account.".into()));
     }
     if !response.status().is_success() {
@@ -201,6 +189,39 @@ pub async fn fairplay_license(
         )));
     }
     Ok(response.bytes().await?.to_vec())
+}
+
+/// Whether Spotify's own server failed, which is usually over a moment later.
+fn stumbled(status: StatusCode) -> bool {
+    matches!(status.as_u16(), 500 | 502 | 504)
+}
+
+/// Looks something up, and once more if Spotify's server stumbles. Lookups only:
+/// Spotify counts unlocks, so those are never repeated.
+async fn look_up(
+    limit: &PlaybackLimit,
+    stage: Stage,
+    request: reqwest::RequestBuilder,
+) -> Result<reqwest::Response> {
+    let again = request.try_clone();
+    let response = limit.observe(stage, request.send().await?).await?;
+    let Some(again) = again.filter(|_| stumbled(response.status())) else {
+        return Ok(response);
+    };
+    tokio::time::sleep(std::time::Duration::from_millis(600)).await;
+    limit.check()?;
+    limit.observe(stage, again.send().await?).await
+}
+
+fn lookup_failed(what: &str, status: StatusCode) -> Error {
+    Error::Network(if status.is_server_error() {
+        format!(
+            "Spotify’s server had a problem ({}). Press Play to try again.",
+            status.as_u16()
+        )
+    } else {
+        format!("Spotify {what} lookup returned {status}")
+    })
 }
 
 fn ensure_main_window(window: &WebviewWindow) -> Result<()> {
@@ -355,14 +376,69 @@ fn adapt_manifest(manifest: &str, file_id: &str, base: &reqwest::Url) -> String 
 mod tests {
     use super::*;
 
+    // Answers each request with the next status, and says how many it got.
+    async fn look_up_with(statuses: &'static [u16]) -> (Result<u16>, usize) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let server = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", server.local_addr().unwrap());
+        let asked = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let count = asked.clone();
+        let serving = tokio::spawn(async move {
+            for status in statuses {
+                let (mut stream, _) = server.accept().await.unwrap();
+                let _ = stream.read(&mut [0; 2048]).await;
+                count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                let reply = format!(
+                    "HTTP/1.1 {status} X\r\ncontent-length: 0\r\nconnection: close\r\n\r\n"
+                );
+                let _ = stream.write_all(reply.as_bytes()).await;
+            }
+        });
+        let client = reqwest::Client::builder().no_proxy().build().unwrap();
+        let result = look_up(&PlaybackLimit::new(None), Stage::Media, client.get(url)).await;
+        serving.abort();
+        let asked = asked.load(std::sync::atomic::Ordering::SeqCst);
+        (result.map(|response| response.status().as_u16()), asked)
+    }
+
+    #[test]
+    fn looks_up_once_more_only_when_spotifys_server_stumbles() {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(async {
+                let (result, asked) = look_up_with(&[502, 200]).await;
+                assert_eq!((result.ok(), asked), (Some(200), 2));
+                let (result, asked) = look_up_with(&[502, 502, 200]).await;
+                assert_eq!((result.ok(), asked), (Some(502), 2));
+                // Being refused or not found isn't a hiccup.
+                let (result, asked) = look_up_with(&[429, 200]).await;
+                assert!(matches!(result, Err(Error::PlaybackLimited { .. })));
+                assert_eq!(asked, 1);
+                let (result, asked) = look_up_with(&[404, 200]).await;
+                assert_eq!((result.ok(), asked), (Some(404), 1));
+            });
+    }
+
     #[test]
     fn reads_how_long_audio_links_last() {
         let now = 1_798_300_000;
-        let playlist = |query: &str| format!("#EXTM3U\n#EXTINF:9,\nhttps://cdn.test/a/1.mp4{query}\n");
-        assert_eq!(links_last(&playlist("?__token__=exp=1798303600~hmac=ab12"), now), Some(3600));
-        assert_eq!(links_last(&playlist("?verify=1798300060-abc"), now), Some(60));
+        let playlist =
+            |query: &str| format!("#EXTM3U\n#EXTINF:9,\nhttps://cdn.test/a/1.mp4{query}\n");
         assert_eq!(
-            links_last(&(playlist("?1798309000_x") + &playlist("?1798301000_x")), now),
+            links_last(&playlist("?__token__=exp=1798303600~hmac=ab12"), now),
+            Some(3600)
+        );
+        assert_eq!(
+            links_last(&playlist("?verify=1798300060-abc"), now),
+            Some(60)
+        );
+        assert_eq!(
+            links_last(
+                &(playlist("?1798309000_x") + &playlist("?1798301000_x")),
+                now
+            ),
             Some(1000)
         );
         // Without a time, or with one that has passed, nothing is assumed.
