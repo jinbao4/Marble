@@ -46,6 +46,10 @@ Start-Process $installer.FullName "/S" -Wait
 $app = Start-Process "$env:LOCALAPPDATA\Marble\ssc.exe" -PassThru
 
 $null = Find-Named "Recently played"
+# The test machine's screen is small, and the taskbar would cover the player.
+$main = Find-Named "Marble" "Children"
+$main.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).SetWindowVisualState("Maximized")
+Start-Sleep 2
 Save-Screen "home"
 Write-Host "Home opened."
 
@@ -70,7 +74,6 @@ $both = New-Object System.Windows.Automation.AndCondition @(
 	(New-Object System.Windows.Automation.PropertyCondition $ui::NameProperty, "Taskbar icon"),
 	(New-Object System.Windows.Automation.PropertyCondition $ui::IsKeyboardFocusableProperty, $true)
 )
-$main = Find-Named "Marble" "Children"
 $switch = $main.FindFirst("Descendants", $both)
 if (-not $switch) { throw "Couldn't find the taskbar icon switch." }
 $switch.SetFocus()
