@@ -12,7 +12,8 @@ use crate::{
 
 const AUTH_WINDOW: &str = "spotify-auth";
 // Desktop Safari, so open.spotify.com serves its full player instead of the
-// phone layout (which has no player bar).
+// phone layout (which has no player bar). Windows already gets the desktop one.
+#[cfg(not(windows))]
 const DESKTOP_USER_AGENT: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Safari/605.1.15";
 const LOGIN_URL: &str =
     "https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F";
@@ -47,7 +48,8 @@ fn auth_page_loaded(window: tauri::WebviewWindow, page: tauri::webview::PageLoad
     }
 }
 
-#[tauri::command]
+// Windows freezes if a window is opened from a command that isn't async.
+#[tauri::command(async)]
 pub fn sign_in(app: AppHandle, state: State<'_, AppState>) -> Result<()> {
     if let Some(window) = app.get_webview_window(AUTH_WINDOW) {
         window
@@ -70,9 +72,12 @@ pub fn sign_in(app: AppHandle, state: State<'_, AppState>) -> Result<()> {
     let mut builder = WebviewWindowBuilder::new(&app, AUTH_WINDOW, WebviewUrl::External(url))
         .title("Spotify sign in")
         .inner_size(1024.0, 720.0)
-        .user_agent(DESKTOP_USER_AGENT)
         .initialization_script(CAPTURE_SCRIPT)
         .on_page_load(auth_page_loaded);
+    #[cfg(not(windows))]
+    {
+        builder = builder.user_agent(DESKTOP_USER_AGENT);
+    }
     if cfg!(debug_assertions) {
         builder = builder.initialization_script(debug::WATCH_SCRIPT);
     }

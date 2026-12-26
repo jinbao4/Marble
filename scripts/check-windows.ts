@@ -59,8 +59,20 @@ await send("Page.navigate", { url: (await run("location.origin")) + "/settings?t
 await Bun.sleep(4000);
 await picture("settings");
 console.log("Settings:", await run("document.body.innerText"));
+
+// Signing in opens Spotify's own page in a second window, and Marble has to keep working behind it.
+await run(`[...document.querySelectorAll("button")].find((button) => button.textContent.includes("Sign in"))?.click()`);
+let login: Page | undefined;
+for (let i = 0; i < 25 && !login; i++) {
+	await Bun.sleep(1000);
+	const pages: Page[] = await fetch(`http://127.0.0.1:${PORT}/json`).then((r) => r.json() as Promise<Page[]>, () => []);
+	login = pages.find(({ url }) => new URL(url).hostname === "accounts.spotify.com");
+}
+const alive = await Promise.race([run("document.readyState"), Bun.sleep(5000).then(() => "frozen")]);
+console.log("Sign-in page:", login ? "opened" : "missing", "| Marble:", alive);
 console.log("Browser:", await run("navigator.userAgent"));
 console.log("Problems:", problems.length ? problems.join("\n") : "none");
 app.kill();
+if (!login || alive !== "complete") throw new Error("Signing in doesn't work.");
 if (!String(home).includes("What do you want") && !String(home).includes("Recently played")) throw new Error("Home didn't show.");
 process.exit(0);
