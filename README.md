@@ -18,12 +18,20 @@ A standalone Spotify client built with Rust and Tauri and Svelte.
 > [!NOTE]
 > There is a known issue with Spotify's 429 rate limit right now. Spotify seems to stop unlocking new songs after roughly 30 to 40 songs in a few hours. If it happens then leave it a while and try again.
 
+## What it looks like
+
+| Side panel | Lyrics |
+| --- | --- |
+| <img src="docs/side-panel.png" alt="A playlist with the side panel open showing the song and its lyrics"> | <img src="docs/lyrics.png" alt="The full lyrics page with the current line lit up"> |
+| **Quick Find** | **Spicetify themes** |
+| <img src="docs/quick-find.png" alt="Quick Find showing songs that match the word good and which playlists they are in"> | <img src="docs/themes.png" alt="Marble with the Text theme in Tokyo Night colours"> |
+
 ## What works
 
 - Plays Spotify songs on macOS
 - Playlists and Daily Mixes and search
 - Synced lyrics that you can click to jump around the song
-- 100+ Spicetify themes
+- Comes with 100+ [Spicetify](https://spicetify.app) themes built in
 - A glow that matches the album cover
 
 ## Hopes and dreams
