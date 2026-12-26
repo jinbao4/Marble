@@ -116,7 +116,9 @@ mod tests {
         let now = SystemTime::now() - Duration::from_secs(90);
         let later = now + Duration::from_secs(60);
         for stage in [Media, Manifest, Certificate] {
-            first.record(stage, StatusCode::OK, None, now).unwrap();
+            first
+                .record(stage, StatusCode::OK, None, now, None)
+                .unwrap();
         }
         for status in [
             StatusCode::UNAUTHORIZED,
@@ -124,11 +126,13 @@ mod tests {
             StatusCode::TOO_MANY_REQUESTS,
             StatusCode::BAD_GATEWAY,
         ] {
-            let _ = first.record(License, status, None, now);
+            let _ = first.record(License, status, None, now, None);
         }
         assert_eq!(first.usage(now).unwrap().count, 0);
         for time in [now, now, later] {
-            first.record(License, StatusCode::OK, None, time).unwrap();
+            first
+                .record(License, StatusCode::OK, None, time, None)
+                .unwrap();
         }
         let file = dir.join("playback-unlocks.json");
         let stored: Vec<u64> = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();

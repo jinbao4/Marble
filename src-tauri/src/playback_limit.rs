@@ -22,6 +22,9 @@ pub enum Stage {
 
 #[derive(Default, Serialize, Deserialize)]
 struct Wait {
+    // Only useful within this process, where requests can still be in flight.
+    #[serde(skip)]
+    revision: u64,
     until_ms: u64,
     failures: u8,
     #[serde(default)]
@@ -215,18 +218,31 @@ impl PlaybackLimit {
 
     /// Only a wait that Spotify gave is enforced. Marble's own is advice for the listener.
     pub fn check(&self) -> Result<()> {
+        self.begin_license().map(|_| ())
+    }
+
+    pub fn begin_license(&self) -> Result<u64> {
         let wait = self.lock()?;
-        if wait.estimated {
-            return Ok(());
+        if !wait.estimated {
+            wait.check(SystemTime::now())?;
         }
-        wait.check(SystemTime::now())
+        Ok(wait.revision)
     }
 
     /// Hands the response back unless Spotify refused it.
     pub async fn observe(
         &self,
         stage: Stage,
+        response: reqwest::Response,
+    ) -> Result<reqwest::Response> {
+        self.observe_after(stage, response, None).await
+    }
+
+    pub async fn observe_after(
+        &self,
+        stage: Stage,
         mut response: reqwest::Response,
+        revision: Option<u64>,
     ) -> Result<reqwest::Response> {
         let retry = response
             .headers()
@@ -234,7 +250,7 @@ impl PlaybackLimit {
             .and_then(|v| v.to_str().ok());
         let entry = format!("{stage:?} refused:");
         // Start the wait first, so nothing else is asked for while the message arrives.
-        let result = self.record(stage, response.status(), retry, SystemTime::now());
+        let result = self.record(stage, response.status(), retry, SystemTime::now(), revision);
         if response.status() == StatusCode::TOO_MANY_REQUESTS
             && let Some(file) = &self.file
         {
@@ -282,6 +298,7 @@ impl PlaybackLimit {
         status: StatusCode,
         retry: Option<&str>,
         now: SystemTime,
+        revision: Option<u64>,
     ) -> Result<()> {
         crate::debug::log(&format!(
             "Playback {stage:?} HTTP status {}",
@@ -304,8 +321,16 @@ impl PlaybackLimit {
                     history.record(millis(now));
                 }
                 let mut wait = self.lock()?;
+                // A success still counts towards usage, but it can only clear
+                // the cooldown that was current when this request started.
+                if revision.is_some_and(|r| r != wait.revision) {
+                    return Ok(());
+                }
                 if wait.failures > 0 && (wait.estimated || wait.check(now).is_ok()) {
-                    *wait = Wait::default();
+                    *wait = Wait {
+                        revision: wait.revision,
+                        ..Wait::default()
+                    };
                     if let Some(path) = &self.file {
                         let _ = std::fs::remove_file(path);
                     }
@@ -315,6 +340,7 @@ impl PlaybackLimit {
         }
 
         let mut wait = self.lock()?;
+        wait.revision = wait.revision.wrapping_add(1);
         let now_ms = millis(now);
         if now_ms.saturating_sub(wait.until_ms) > 30 * 60 * 1000 {
             wait.failures = 0;
@@ -366,7 +392,7 @@ mod tests {
     use tauri::async_runtime::block_on;
 
     fn limited(limit: &PlaybackLimit, stage: Stage, now: SystemTime, retry: Option<&str>) -> u64 {
-        match limit.record(stage, StatusCode::TOO_MANY_REQUESTS, retry, now) {
+        match limit.record(stage, StatusCode::TOO_MANY_REQUESTS, retry, now, None) {
             Err(Error::PlaybackLimited { seconds, estimated }) => {
                 assert_eq!(estimated, limit.lock().unwrap().estimated);
                 seconds
@@ -396,6 +422,28 @@ mod tests {
     }
 
     #[test]
+    fn late_success_cannot_cancel_a_newer_refusal() {
+        let limit = PlaybackLimit::new(None);
+        let before = limit.begin_license().unwrap();
+        let now = SystemTime::now();
+        assert_eq!(limited(&limit, License, now, None), 30);
+        limit
+            .record(License, StatusCode::OK, None, now, Some(before))
+            .unwrap();
+        assert_eq!(limit.lock().unwrap().failures, 1);
+        let retry = limit.begin_license().unwrap();
+        limit
+            .record(License, StatusCode::OK, None, now, Some(retry))
+            .unwrap();
+        assert_eq!(limit.lock().unwrap().failures, 0);
+        assert_eq!(limited(&limit, License, now, Some("100")), 100);
+        limit
+            .record(License, StatusCode::OK, None, now, Some(retry))
+            .unwrap();
+        assert!(limit.begin_license().is_err());
+    }
+
+    #[test]
     fn consecutive_refusals_back_off_until_a_license_succeeds() {
         let limit = PlaybackLimit::new(None);
         let mut now = SystemTime::now();
@@ -403,9 +451,13 @@ mod tests {
             assert_eq!(limited(&limit, License, now, None), seconds);
             assert!(limit.lock().unwrap().estimated);
             now += Duration::from_secs(seconds + 1);
-            limit.record(Media, StatusCode::OK, None, now).unwrap();
+            limit
+                .record(Media, StatusCode::OK, None, now, None)
+                .unwrap();
         }
-        limit.record(License, StatusCode::OK, None, now).unwrap();
+        limit
+            .record(License, StatusCode::OK, None, now, None)
+            .unwrap();
         assert_eq!(limited(&limit, License, now, Some("invalid")), 30);
         assert_eq!(
             limited(&limit, License, now + Duration::from_secs(1900), Some("0")),
@@ -560,7 +612,13 @@ mod tests {
             60
         );
         open()
-            .record(License, StatusCode::OK, None, now + Duration::from_secs(40))
+            .record(
+                License,
+                StatusCode::OK,
+                None,
+                now + Duration::from_secs(40),
+                None,
+            )
             .unwrap();
         assert!(!path.exists());
         assert!(dir.join("playback-calls.log").exists());

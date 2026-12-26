@@ -154,7 +154,7 @@ pub async fn fairplay_license(
     challenge: Vec<u8>,
 ) -> Result<Vec<u8>> {
     ensure_main_window(&window)?;
-    state.playback_limit.check()?;
+    let revision = state.playback_limit.begin_license()?;
     crate::debug::log("FairPlay license requested");
     if challenge.is_empty() || challenge.len() > 1_000_000 {
         return Err(Error::InvalidInput("invalid FairPlay license challenge"));
@@ -174,7 +174,7 @@ pub async fn fairplay_license(
     state.playback_limit.unlock_sent(size, &response);
     let response = state
         .playback_limit
-        .observe(Stage::License, response)
+        .observe_after(Stage::License, response, Some(revision))
         .await?;
     if response.status() == StatusCode::UNAUTHORIZED {
         return Err(state.unauthorized(&identity));
