@@ -15,8 +15,14 @@ if (!program) throw new Error(`Marble wasn't installed in ${folder}.`);
 console.log("Installed", program);
 
 const app = Bun.spawn([`${folder}/${program}`], {
-	env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}` },
+	env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT} --remote-allow-origins=*` },
 });
+
+/** A picture of the whole Windows desktop. */
+async function screen(name: string) {
+	const script = `Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height; [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $i.Save("$PWD\\${out}\\${name}.png")`;
+	await Bun.$`powershell -NoProfile -Command ${script}`.nothrow();
+}
 
 type Page = { type: string; url: string; webSocketDebuggerUrl: string };
 async function find(): Promise<Page> {
@@ -27,7 +33,11 @@ async function find(): Promise<Page> {
 		if (page) return page;
 		await Bun.sleep(1000);
 	}
-	throw new Error("Marble's window never opened.");
+	// Show what is there, to tell a broken app from a broken check.
+	await screen("failed");
+	console.log("Pages:", await fetch(`http://127.0.0.1:${PORT}/json`).then((r) => r.text(), String));
+	console.log(await Bun.$`powershell -NoProfile -Command ${"Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'ssc|webview' } | Select-Object -First 4 | ForEach-Object { $_.Name + ' ' + $_.CommandLine }; Get-Process ssc | Select-Object MainWindowTitle, Responding | Format-List"}`.nothrow().text());
+	throw new Error("Marble's window couldn't be reached.");
 }
 
 const socket = new WebSocket((await find()).webSocketDebuggerUrl);
@@ -69,6 +79,7 @@ for (let i = 0; i < 25 && !login; i++) {
 	login = pages.find(({ url }) => new URL(url).hostname === "accounts.spotify.com");
 }
 const alive = await Promise.race([run("document.readyState"), Bun.sleep(5000).then(() => "frozen")]);
+await screen("sign-in");
 console.log("Sign-in page:", login ? "opened" : "missing", "| Marble:", alive);
 console.log("Browser:", await run("navigator.userAgent"));
 console.log("Problems:", problems.length ? problems.join("\n") : "none");
