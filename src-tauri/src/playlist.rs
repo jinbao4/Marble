@@ -10,14 +10,16 @@ use std::{convert::Infallible, time::Duration};
 use tokio::{net::TcpListener, time::timeout};
 
 // WebKit's native HLS reader needs a network URL. Only expose this VOD
-// playlist during startup, with an unguessable path and no proxy routes.
+// playlist until its song starts, with an unguessable path and no proxy routes.
+const OPEN: Duration = Duration::from_secs(11 * 60);
+
 pub async fn serve(manifest: String) -> std::io::Result<String> {
     let listener = TcpListener::bind(("127.0.0.1", 0)).await?;
     let path = format!("/{}/audio.m3u8", uuid::Uuid::new_v4());
     let url = format!("http://{}{path}", listener.local_addr()?);
     let body = Bytes::from(manifest);
     tokio::spawn(async move {
-        let _ = timeout(Duration::from_secs(90), async {
+        let _ = timeout(OPEN, async {
             while let Ok((socket, _)) = listener.accept().await {
                 let service = service_fn(|req: Request<Incoming>| {
                     let response = if req.uri().path() == path

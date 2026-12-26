@@ -20,7 +20,7 @@ export const unlockUsage = () => invoke<UnlockUsage>("unlock_usage");
 export const nowPlaying = () => invoke<NowPlaying | null>("now_playing");
 
 export const resolveMedia = (uri: string, quality: Quality) =>
-	invoke<{ playlistUrl: string; fileId: string }>("resolve_media", { uri, quality });
+	invoke<{ playlistUrl: string; fileId: string; lastsMs?: number | null }>("resolve_media", { uri, quality });
 
 export const fairplayCertificate = () => invoke<number[]>("fairplay_certificate");
 

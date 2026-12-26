@@ -12,6 +12,8 @@ use crate::{
 pub struct MediaSource {
     playlist_url: String,
     file_id: String,
+    /// How long the audio links last, when they say so.
+    lasts_ms: Option<u64>,
 }
 
 #[derive(Debug, Clone, Copy, Default, serde::Deserialize)]
@@ -100,9 +102,19 @@ pub async fn resolve_media(
             "Spotify returned an invalid media manifest".into(),
         ));
     }
+    let playlist = adapt_manifest(&manifest, &file_id, &base);
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |time| time.as_secs());
+    let lasts = links_last(&playlist, now);
+    crate::debug::log(&match lasts {
+        Some(seconds) => format!("Audio links last {} minutes", seconds / 60),
+        None => "Audio links don't say how long they last".into(),
+    });
     Ok(MediaSource {
-        playlist_url: crate::playlist::serve(adapt_manifest(&manifest, &file_id, &base)).await?,
+        playlist_url: crate::playlist::serve(playlist).await?,
         file_id,
+        lasts_ms: lasts.map(|seconds| seconds * 1000),
     })
 }
 
@@ -288,6 +300,24 @@ fn audio_file_id(entry: &serde_json::Value, format: &str, quality: Quality) -> O
         .map(|(_, id)| id.to_owned())
 }
 
+// Signed links carry the time they stop working, in seconds since 1970, like
+// "exp=1798300000". The soonest one in the playlist counts.
+fn links_last(playlist: &str, now: u64) -> Option<u64> {
+    playlist
+        .lines()
+        .filter(|line| line.contains("://"))
+        .filter_map(|line| {
+            let (_, query) = line.split_once('?')?;
+            query
+                .split(|c: char| !c.is_ascii_digit())
+                .filter(|digits| digits.len() == 10)
+                .filter_map(|digits| digits.parse::<u64>().ok())
+                .find(|time| (now..now + 7 * 24 * 60 * 60).contains(time))
+        })
+        .min()
+        .map(|time| time - now)
+}
+
 fn is_hex_id(id: &str) -> bool {
     !id.is_empty() && id.len() % 2 == 0 && id.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
@@ -324,6 +354,22 @@ fn adapt_manifest(manifest: &str, file_id: &str, base: &reqwest::Url) -> String 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_how_long_audio_links_last() {
+        let now = 1_798_300_000;
+        let playlist = |query: &str| format!("#EXTM3U\n#EXTINF:9,\nhttps://cdn.test/a/1.mp4{query}\n");
+        assert_eq!(links_last(&playlist("?__token__=exp=1798303600~hmac=ab12"), now), Some(3600));
+        assert_eq!(links_last(&playlist("?verify=1798300060-abc"), now), Some(60));
+        assert_eq!(
+            links_last(&(playlist("?1798309000_x") + &playlist("?1798301000_x")), now),
+            Some(1000)
+        );
+        // Without a time, or with one that has passed, nothing is assumed.
+        for query in ["", "?id=1234567890", "?exp=1798299999", "?exp=17983036001"] {
+            assert_eq!(links_last(&playlist(query), now), None);
+        }
+    }
 
     fn resolve_track_file(response: &serde_json::Value, uri: &str, format: &str) -> Result<String> {
         select_track_file(response, uri, format, Quality::Automatic)

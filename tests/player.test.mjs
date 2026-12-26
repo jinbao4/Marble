@@ -77,7 +77,7 @@ async function withPlayer(run) {
 							if (args.uri === "limited") throw { kind: "playback_limited", message: { seconds: 90, estimated: false } };
 							if (args.uri === "missing") throw { kind: "track_unavailable", message: "Unavailable" };
 							if (args.uri === "offline") throw { kind: "network", message: "Offline" };
-							return { playlistUrl: "mock.m3u8" };
+							return { playlistUrl: "mock.m3u8", lastsMs: counts.lastsMs };
 						case "fairplay_certificate": counts.certificates++; return [1];
 						case "fairplay_license": counts.licenses++; throw { kind: "network", message: "Mock HTTP 403" };
 						default: throw Error(command);
@@ -827,6 +827,48 @@ test("only preload the upcoming song in the final five seconds and share it with
 		await player.step(-1);
 		expect(attempts()).toBe(2);
 		expect(player.now.track.uri).toBe("A");
+	}));
+
+test("links that last let Next start without a lookup, and are only fetched once", () =>
+	withPlayer(async (player, audio, session, attempts, counts) => {
+		const at = async (seconds) => {
+			audio.currentTime = seconds;
+			audio.dispatchEvent(new Event("timeupdate"));
+			audio.dispatchEvent(new Event("timeupdate"));
+			await Bun.sleep(0);
+		};
+		const { now } = Date;
+		try {
+			counts.lastsMs = 24 * 60 * 60_000;
+			await player.playList("mix", [{ uri: "A" }, { uri: "B" }, { uri: "C" }]);
+			audio.duration = 300;
+			audio.readyState = 4;
+			audio.dispatchEvent(new Event("playing"));
+			await at(2);
+			expect(attempts()).toBe(1);
+			await at(6);
+			expect(attempts()).toBe(2);
+			// Still good at the end of a five-minute song, so it isn't asked for again.
+			Date.now = () => now() + 5 * 60_000;
+			await at(296);
+			expect(attempts()).toBe(2);
+			audio.currentTime = 0; // A real player starts the next song from the top.
+			await player.step(1);
+			expect(player.now.track.uri).toBe("B");
+			expect(attempts()).toBe(2);
+			expect(counts.licenses).toBe(0);
+			// Too old after a long pause, so the next song is looked up fresh.
+			audio = counts.audio();
+			audio.duration = 300;
+			audio.readyState = 4;
+			await at(6);
+			expect(attempts()).toBe(3);
+			Date.now = () => now() + 60 * 60_000;
+			await at(296);
+			expect(attempts()).toBe(4);
+		} finally {
+			Date.now = now;
+		}
 	}));
 
 test("a speculative lookup failure does not block a new request", () =>

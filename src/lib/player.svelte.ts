@@ -68,6 +68,11 @@ const QUICK_SKIP_MS = 1000;
 const SKIP_PAUSE_MS = 500;
 // The active Spotify song occupies one of the five slots.
 const MAX_STREAMS = 5;
+// A looked-up song keeps for a minute, or this long when its audio links say they last.
+const LOOKUP_MS = 60_000;
+const LONG_LOOKUP_MS = 10 * 60_000;
+// The next song is looked up once this one is clearly being listened to, so Next starts sooner.
+const SETTLED_MS = 5000;
 // Listening this long counts as a play. Songs skipped sooner don't.
 const PLAY_MS = 30_000;
 interface LoadedSong {
@@ -327,6 +332,7 @@ class Player {
 	// The local HLS URL lasts 90s. Keep only four recent manifests, never audio or licenses.
 	#prepared = new Map<string, { until: number; quality: Quality; result: ReturnType<typeof resolveMedia> }>();
 	#nextPrepared = "";
+	#linksLast = false;
 	#continuing = false;
 	#volume = $state(savedVolume());
 	get volume() { return this.#volume; }
@@ -346,7 +352,8 @@ class Player {
 
 	// Share in-flight lookups and reuse recent manifests for quick skips back.
 	#lookup(uri: string) {
-		const now = performance.now();
+		// Real time, because links keep running out while the computer sleeps.
+		const now = Date.now();
 		const quality = this.#quality();
 		const cached = this.#prepared.get(uri);
 		this.#prepared.delete(uri);
@@ -356,8 +363,12 @@ class Player {
 		}
 		if (this.#prepared.size >= 4) this.#prepared.delete(this.#prepared.keys().next().value!);
 		const result = resolveMedia(uri, quality);
-		this.#prepared.set(uri, { until: now + 60_000, quality, result });
-		void result.catch((error) => {
+		const entry = { until: now + LOOKUP_MS, quality, result };
+		this.#prepared.set(uri, entry);
+		void result.then(({ lastsMs }) => {
+			this.#linksLast = !!lastsMs && lastsMs > LONG_LOOKUP_MS * 2;
+			if (this.#linksLast) entry.until = now + LONG_LOOKUP_MS;
+		}, (error) => {
 			this.#rememberLimit(error);
 			if (this.#prepared.get(uri)?.result === result) this.#prepared.delete(uri);
 		});
@@ -1037,14 +1048,17 @@ class Player {
 			}
 			return;
 		}
-		// An early preload expires before most songs finish. Wait until the last five seconds.
-		if (!preferences.values.autoAdvance || !preferences.values.preload || !(remaining > 0 && remaining <= 5)) {
+		// Look the next song up early if that keeps, and check it's still there in the last five seconds.
+		const ending = remaining > 0 && remaining <= 5;
+		const early = this.#linksLast && remaining > 0 && audio.currentTime * 1000 >= SETTLED_MS;
+		if (!preferences.values.autoAdvance || !preferences.values.preload || !(ending || early)) {
 			this.#nextPrepared = "";
 			return;
 		}
 		const next = this.adjacent(1);
-		if (next && this.#nextPrepared !== next.uri) {
-			this.#nextPrepared = next.uri;
+		const wanted = next && (ending ? "end " : "early ") + next.uri;
+		if (next && wanted && this.#nextPrepared !== wanted) {
+			this.#nextPrepared = wanted;
 			this.prepare(next);
 		}
 	};
