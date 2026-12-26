@@ -6,6 +6,7 @@
 	import { page } from "$app/state";
 	import LoaderCircle from "@lucide/svelte/icons/loader-circle";
 	import ListMusic from "@lucide/svelte/icons/list-music";
+	import Maximize2 from "@lucide/svelte/icons/maximize-2";
 	import MicVocal from "@lucide/svelte/icons/mic-vocal";
 	import PanelRight from "@lucide/svelte/icons/panel-right";
 	import Pause from "@lucide/svelte/icons/pause";
@@ -146,6 +147,7 @@
 			aria-pressed={ui.panel === "playing"}
 			onclick={() => ui.toggleNowPlaying()}><PanelRight /></IconButton
 		>
+		<IconButton label="Full screen" disabled={off} onclick={() => (ui.stage = "open")}><Maximize2 /></IconButton>
 		<IconButton label={volume ? "Mute" : "Unmute"} disabled={off} onclick={toggleMute}>
 			{#if volume}<Volume2 />{:else}<VolumeX />{/if}
 		</IconButton>

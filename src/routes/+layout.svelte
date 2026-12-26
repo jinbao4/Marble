@@ -7,6 +7,7 @@
 	import { toast } from "svelte-sonner";
 	import PlayerBar from "$lib/components/PlayerBar.svelte";
 	import QuickFind from "$lib/components/QuickFind.svelte";
+	import Stage from "$lib/components/Stage.svelte";
 	import SidePanel from "$lib/components/SidePanel.svelte";
 	import Sidebar from "$lib/components/Sidebar.svelte";
 	import Stars from "$lib/components/Stars.svelte";
@@ -16,11 +17,14 @@
 	import { Toaster } from "$lib/components/ui/sonner";
 	import * as Tooltip from "$lib/components/ui/tooltip";
 	import { errorText } from "$lib/api";
+	import { attention } from "$lib/attention.svelte";
 	import { watchWindow } from "$lib/desktop";
 	import { effects } from "$lib/effects.svelte";
+	import { warmLyrics } from "$lib/lyricsCache";
 	import { bindMediaKeys } from "$lib/mediaKeys";
 	import { preferences } from "$lib/preferences.svelte";
 	import { player } from "$lib/player.svelte";
+	import { bindSaver } from "$lib/saver";
 	import { spotifyData } from "$lib/spotifyData.svelte";
 	import { ui } from "$lib/ui.svelte";
 	import { updates } from "$lib/updates.svelte";
@@ -32,6 +36,16 @@
 
 	onMount(() => player.start());
 	onMount(bindZoom);
+	onMount(() => attention.watch());
+	onMount(bindSaver);
+	$effect(() => void document.documentElement.toggleAttribute("data-resting", attention.resting));
+
+	// F goes full screen, unless you're typing or in a menu.
+	function key(event: KeyboardEvent) {
+		if (event.key.toLowerCase() !== "f" || event.metaKey || event.ctrlKey || event.altKey || event.repeat || event.defaultPrevented) return;
+		if (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable], [role=menu], [role=listbox], [role=dialog]")) return;
+		if (player.now && !ui.stage && !ui.finder) ui.stage = "open";
+	}
 	onMount(() => updates.start());
 	$effect(() => void applyZoom(preferences.values.zoom).catch((error) => toast.error(errorText(error))));
 	onMount(() => watchWindow((error) => toast.error(errorText(error))));
@@ -75,6 +89,14 @@
 	});
 	$effect(() => {
 		if (playing && untrack(() => preferences.values.openNowPlaying)) ui.nowPlayingOpen = true;
+	});
+
+	// Have the lyrics ready before they're opened, for this song and the next.
+	// The wait keeps skipping through songs from asking for every one.
+	$effect(() => {
+		if (!playing || !isPlaying) return;
+		const wait = setTimeout(() => untrack(() => warmLyrics(player.now?.track, player.adjacent(1))), 1200);
+		return () => clearTimeout(wait);
 	});
 
 	// A new version says so once. Restarting is always up to you.
@@ -135,8 +157,10 @@
 	});
 </script>
 
+<svelte:window onkeydown={key} />
+
 <Tooltip.Provider delayDuration={400}>
-	<div data-shell data-stars={effects.stars || undefined} class="bg-sidebar text-foreground fixed inset-0 isolate flex flex-col overflow-hidden">
+	<div data-shell data-covered={ui.covered || undefined} inert={!!ui.stage} data-stars={effects.stars || undefined} class="bg-sidebar text-foreground fixed inset-0 isolate flex flex-col overflow-hidden">
 		{#if effects.stars}<Stars />{/if}
 		<TopBar />
 		<div class="relative flex min-h-0 flex-1 px-(--gap) pb-(--gap)">
@@ -161,6 +185,7 @@
 		</div>
 		<PlayerBar />
 	</div>
+	{#if ui.stage}<Stage />{/if}
 	<QuickFind />
 	<Toaster position="bottom-right" offset={{ bottom: 104, right: 16 }} closeButton />
 </Tooltip.Provider>

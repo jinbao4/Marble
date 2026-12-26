@@ -172,6 +172,17 @@
 	display: none;
 }
 
+/* Nothing moves while you're in another app, and nothing is drawn behind full screen. */
+[data-resting] *,
+[data-resting] ::before,
+[data-resting] ::after,
+[data-covered] * {
+	animation-play-state: paused !important;
+}
+[data-covered] {
+	content-visibility: hidden;
+}
+
 /* Only the page area cross-fades on navigation; the shell stays still. */
 ::view-transition-old(root),
 ::view-transition-new(root) {

@@ -42,6 +42,10 @@ class Ui {
 	}
 	query = $state("");
 	podcastSearch = $state(false);
+	/** Full screen: opened by you, or by itself as the screen saver. */
+	stage = $state<"open" | "saver" | null>(null);
+	/** Full screen has finished fading in, so nothing behind it needs drawing. */
+	covered = $state(false);
 	/** Whether Quick Find is open. */
 	finder = $state(false);
 }

@@ -1,31 +1,22 @@
-<script module lang="ts">
-	import { getLyrics } from "$lib/api";
-	import type { Lyrics, Track } from "$lib/types";
-
-	// The panel and the lyrics page can both be open, so they share one request.
-	let last: { uri: string; found: Promise<Lyrics | null> } | undefined;
-
-	function load(track: Track) {
-		if (last?.uri !== track.uri) {
-			const request = { uri: track.uri, found: getLyrics(track) };
-			last = request;
-			request.found.catch(() => {
-				if (last === request) last = undefined;
-			});
-		}
-		return last!.found;
-	}
-</script>
-
 <script lang="ts">
 	import { onDestroy, untrack } from "svelte";
 	import { prefersReducedMotion } from "svelte/motion";
 	import { errorText } from "$lib/api";
+	import { attention } from "$lib/attention.svelte";
 	import { cue, parseLrc, singingPace, timeWords, type LyricWord } from "$lib/lrc";
+	import { loadLyrics } from "$lib/lyricsCache";
 	import { player } from "$lib/player.svelte";
+	import type { Lyrics } from "$lib/types";
+	import { ui } from "$lib/ui.svelte";
 	import { cn } from "$lib/utils";
 
-	let { class: className }: { class?: string } = $props();
+	let { class: className, stage = false, none = $bindable(false) }: {
+		class?: string;
+		/** These are the full-screen lyrics. The others rest behind them. */
+		stage?: boolean;
+		/** Set when the song has no lyrics to show. */
+		none?: boolean;
+	} = $props();
 
 	let lyrics = $state<Lyrics | null>(null);
 	let error = $state<string | null>(null);
@@ -50,7 +41,7 @@
 		loading = !!track;
 		if (!track) return;
 		let current = true;
-		load(track)
+		loadLyrics(track)
 			.then((found) => current && (lyrics = found))
 			.catch((e) => current && (error = errorText(e)))
 			.finally(() => current && (loading = false));
@@ -59,9 +50,17 @@
 
 	// Derived, so other changes to the player don't restart the count below.
 	const playing = $derived(!!player.now?.playing && !player.buffering);
+	const resting = $derived(attention.resting || (ui.covered && !stage));
+	// After a rest, go straight to the right line instead of scrolling past everything missed.
+	let jump = true;
+	$effect(() => void (none = !loading && !lines.length && !lyrics?.plain));
 
 	// Follow the audio itself. Without it, count on from the last position the player gave.
 	$effect(() => {
+		if (resting) {
+			jump = true;
+			return;
+		}
 		const position = player.positionMs;
 		const since = performance.now();
 		let timeout: ReturnType<typeof setTimeout>;
@@ -87,8 +86,9 @@
 		if (!list || !(line instanceof HTMLElement) || browsing) return;
 		list.scrollTo({
 			top: line.offsetTop + line.offsetHeight / 2 - list.clientHeight * 0.4,
-			behavior: prefersReducedMotion.current ? "auto" : "smooth",
+			behavior: jump || prefersReducedMotion.current ? "auto" : "smooth",
 		});
+		if (!resting) jump = false;
 	});
 
 	function browse() {
@@ -248,7 +248,7 @@
 	}
 	/* A long word keeps swelling for as long as it's sung. */
 	[aria-current="true"] .lyric-word.now.held {
-		scale: 1.09;
+		scale: var(--held, 1.09);
 		filter: drop-shadow(0 0 0.6em color-mix(in oklab, var(--foreground) 85%, transparent));
 		transition-duration: var(--sweep), 400ms, var(--sweep), var(--sweep);
 	}

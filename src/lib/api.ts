@@ -71,6 +71,8 @@ export function errorText(e: unknown): string {
 
 export const desktop = () => typeof window !== "undefined" && isTauri();
 export const loginStart = () => invoke<boolean>("login_start");
+/** Stops the display from dimming. */
+export const keepAwake = (on: boolean) => (desktop() ? invoke<void>("keep_awake", { on }) : Promise.resolve());
 export const startupEnabled = () => invoke<boolean>("plugin:autostart|is_enabled");
 export const changeStartup = (enable: boolean) =>
 	invoke<void>(enable ? "plugin:autostart|enable" : "plugin:autostart|disable");

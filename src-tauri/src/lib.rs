@@ -39,6 +39,7 @@ pub fn run() {
             let state = state::AppState::new(cooldown, network);
             state.playback_limit.event(playback_limit::Event::Started);
             app.manage(state);
+            app.manage(commands::awake::Awake::default());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -47,6 +48,7 @@ pub fn run() {
             commands::updates::check_update,
             commands::updates::install_update,
             commands::updates::restart_app,
+            commands::awake::keep_awake,
             commands::settings::open_spotify_settings,
             commands::auth::sign_in,
             commands::auth::spotify_profile,

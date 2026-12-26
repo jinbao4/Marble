@@ -10,6 +10,7 @@ const defaults = {
 	slimLibrary: false,
 	openNowPlaying: false,
 	ambience: true,
+	restWhenAway: true,
 	autoQuality: true,
 	showLocalFiles: false,
 	mediaOverlay: true,
@@ -26,6 +27,7 @@ export const choices = {
 	level: ["Normal", "Quiet", "Loud"],
 	startup: ["No", "Minimized", "Yes"],
 	equalizer: ["Off", "Bass boost", "Vocals", "Treble boost"],
+	saver: ["Never", "5 minutes", "10 minutes", "20 minutes"],
 	effect: ["Match theme", "Off", "Starry sky", "Turntable", "Both"],
 } as const;
 
@@ -38,7 +40,7 @@ type Values = typeof defaults & { zoom: number } & { [K in Choice]: (typeof choi
 export type Quality = Values["quality"];
 
 function load() {
-	const values: Values = { ...defaults, zoom: zoom.normal, quality: "Automatic", level: "Normal", startup: "No", equalizer: "Off", effect: "Match theme" };
+	const values: Values = { ...defaults, zoom: zoom.normal, quality: "Automatic", level: "Normal", startup: "No", equalizer: "Off", saver: "5 minutes", effect: "Match theme" };
 	try {
 		const stored = JSON.parse(localStorage.getItem(key) ?? "{}");
 		for (const name of Object.keys(defaults) as Preference[]) {
