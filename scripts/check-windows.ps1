@@ -65,7 +65,34 @@ $null = Find-Named "Screen saver"
 Save-Screen "settings"
 Write-Host "Settings opened."
 
+# The label next to a switch has the same name, so look for the one you can press.
+$both = New-Object System.Windows.Automation.AndCondition @(
+	(New-Object System.Windows.Automation.PropertyCondition $ui::NameProperty, "Taskbar icon"),
+	(New-Object System.Windows.Automation.PropertyCondition $ui::IsKeyboardFocusableProperty, $true)
+)
+$main = Find-Named "Marble" "Children"
+$switch = $main.FindFirst("Descendants", $both)
+if (-not $switch) { throw "Couldn't find the taskbar icon switch." }
+$switch.SetFocus()
+Start-Sleep 1
+$box = $switch.Current.BoundingRectangle
+[Mouse]::Click($box.X + $box.Width / 2, $box.Y + $box.Height / 2)
+Start-Sleep 2
+
+Click-Named "More"
+Click-Named "Open lyrics window"
+$lyrics = Find-Named "Marble lyrics" "Children"
+$null = Find-Named "Play a song in Marble to see it here." "Descendants" $lyrics
+Start-Sleep 2
+Save-Screen "lyrics-window"
 $app.Refresh()
 if ($app.HasExited -or -not $app.Responding) { throw "Marble stopped working." }
-Stop-Process $app
+Write-Host "The lyrics window opened."
+
+# Closing Marble closes everything, even with the lyrics window and the taskbar icon there.
+$main.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close()
+if (-not $app.WaitForExit(15000)) {
+	Save-Screen "failed"
+	throw "Marble was still running after its window closed."
+}
 Write-Host "Everything worked."
