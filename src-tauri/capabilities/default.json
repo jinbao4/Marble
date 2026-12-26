@@ -10,6 +10,7 @@
       "core:app:allow-version",
       "core:event:allow-listen",
       "core:event:allow-unlisten",
+      "core:event:allow-emit-to",
       "core:window:allow-minimize",
       "core:window:allow-is-fullscreen",
       "core:window:allow-set-simple-fullscreen",
@@ -52,7 +53,39 @@
       "allow-podcast-episodes",
       "allow-open-episode",
       "allow-resolve-episode",
-      "allow-library"
+      "allow-library",
+      "allow-lyrics-screen",
+      "allow-menu-bar",
+      "allow-set-shortcuts",
+      "allow-radio",
+      "allow-credits",
+      "allow-following",
+      "allow-set-following",
+      "allow-cover-video",
+      "allow-previews",
+      "allow-genres",
+      "allow-genre",
+      "allow-devices",
+      "allow-play-on"
+    ]
+  },
+  {
+    "identifier": "lyrics-window",
+    "description": "The lyrics window shows what the main window plays",
+    "windows": [
+      "lyrics"
+    ],
+    "permissions": [
+      "core:event:allow-listen",
+      "core:event:allow-unlisten",
+      "core:event:allow-emit-to",
+      "core:window:allow-close",
+      "core:window:allow-is-fullscreen",
+      "core:window:allow-set-fullscreen",
+      "core:window:allow-start-dragging",
+      "core:window:allow-internal-toggle-maximize",
+      "allow-get-lyrics",
+      "allow-cover-video"
     ]
   },
   {

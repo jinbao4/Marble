@@ -26,6 +26,9 @@ pub fn run() {
                 .build(),
         )
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .on_window_event(commands::screen::window_event)
+        .on_menu_event(commands::remote::menu_event)
         .setup(|app| {
             debug::init(app.handle());
             let cooldown = app.path().app_cache_dir().ok().and_then(|dir| {
@@ -40,6 +43,7 @@ pub fn run() {
             state.playback_limit.event(playback_limit::Event::Started);
             app.manage(state);
             app.manage(commands::awake::Awake::default());
+            app.manage(commands::remote::MenuBar::default());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -76,6 +80,19 @@ pub fn run() {
             library::library,
             library::recently_played,
             library::daily_mixes,
+            commands::screen::lyrics_screen,
+            commands::remote::menu_bar,
+            commands::remote::set_shortcuts,
+            commands::discover::radio,
+            commands::discover::credits,
+            commands::discover::following,
+            commands::discover::set_following,
+            commands::discover::cover_video,
+            commands::discover::previews,
+            commands::discover::genres,
+            commands::discover::genre,
+            commands::discover::devices,
+            commands::discover::play_on,
         ])
         .run(tauri::generate_context!())
         .expect("unable to start Marble")

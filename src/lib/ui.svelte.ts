@@ -1,3 +1,5 @@
+import type { Track } from "./types";
+
 function initialPanel() {
 	if (typeof window === "undefined" || window.innerWidth < 1100) return false;
 	try { return localStorage.getItem("ssc:nowPlayingOpen") !== "false"; }
@@ -48,6 +50,8 @@ class Ui {
 	covered = $state(false);
 	/** Whether What’s new is open. */
 	news = $state(false);
+	/** The song whose credits are open. */
+	credits = $state.raw<Track | null>(null);
 	/** Whether Quick Find is open. */
 	finder = $state(false);
 }

@@ -23,7 +23,7 @@ export function bindSaver() {
 		if (!attention.focused || !attention.visible) return void touch();
 		const minutes = saverMinutes(preferences.values.saver);
 		if (!minutes || performance.now() - used < minutes * 60_000) return;
-		if (player.now?.playing && !ui.stage && !ui.finder && !ui.news) ui.stage = "saver";
+		if (player.now?.playing && !ui.stage && !ui.finder && !ui.news && !ui.credits) ui.stage = "saver";
 	};
 	timer = setTimeout(check, 30_000);
 	for (const name of EVENTS) window.addEventListener(name, touch, { passive: true, capture: true });

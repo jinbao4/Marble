@@ -1,6 +1,7 @@
 <script lang="ts">
 	import ArtistLinks from "$lib/components/ArtistLinks.svelte";
 	import DetailHeader from "$lib/components/DetailHeader.svelte";
+	import PageActions from "$lib/components/PageActions.svelte";
 	import PlayAll from "$lib/components/PlayAll.svelte";
 	import TrackRows from "$lib/components/TrackRows.svelte";
 	import { TrackSet } from "$lib/trackSet.svelte";
@@ -26,7 +27,7 @@
 </DetailHeader>
 
 {#if detail.tracks.length}
-	<PlayAll {set} name={album.name} />
+	<PlayAll {set} name={album.name}><PageActions uri={album.uri} name={album.name} /></PlayAll>
 	<TrackRows {set} album />
 {:else}
 	<p class="text-muted-foreground mt-6">No playable songs on this {album.kind.toLowerCase()}.</p>

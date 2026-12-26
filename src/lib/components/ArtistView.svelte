@@ -1,6 +1,7 @@
 <script lang="ts">
 	import AlbumTile from "$lib/components/AlbumTile.svelte";
 	import DetailHeader from "$lib/components/DetailHeader.svelte";
+	import PageActions from "$lib/components/PageActions.svelte";
 	import PlayAll from "$lib/components/PlayAll.svelte";
 	import TrackRows from "$lib/components/TrackRows.svelte";
 	import { Button } from "$lib/components/ui/button";
@@ -24,7 +25,7 @@
 </DetailHeader>
 
 {#if detail.popular.length}
-	<PlayAll {set} name={detail.artist.name} />
+	<PlayAll {set} name={detail.artist.name}><PageActions uri={detail.artist.uri} name={detail.artist.name} /></PlayAll>
 	<h2 class="mb-2 text-xl font-semibold tracking-tight">Popular</h2>
 	<TrackRows {set} limit={all ? 10 : 5} />
 	{#if detail.popular.length > 5}

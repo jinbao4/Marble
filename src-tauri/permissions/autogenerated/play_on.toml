@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-play-on"
+description = "Enables the play_on command without any pre-configured scope."
+commands.allow = ["play_on"]
+
+[[permission]]
+identifier = "deny-play-on"
+description = "Denies the play_on command without any pre-configured scope."
+commands.deny = ["play_on"]

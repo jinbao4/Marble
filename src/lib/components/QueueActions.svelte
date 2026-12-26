@@ -4,11 +4,18 @@
 	import Ellipsis from "@lucide/svelte/icons/ellipsis";
 	import ListEnd from "@lucide/svelte/icons/list-end";
 	import ListPlus from "@lucide/svelte/icons/list-plus";
+	import Link from "@lucide/svelte/icons/link";
 	import ListStart from "@lucide/svelte/icons/list-start";
+	import Radio from "@lucide/svelte/icons/radio";
+	import ScrollText from "@lucide/svelte/icons/scroll-text";
 	import Trash2 from "@lucide/svelte/icons/trash-2";
+	import { goto } from "$app/navigation";
 	import { toast } from "svelte-sonner";
 	import * as Menu from "$lib/components/ui/dropdown-menu";
 	import { player } from "$lib/player.svelte";
+	import { ready } from "$lib/ready";
+	import { copyLink } from "$lib/share";
+	import { spotifyLink } from "$lib/spotifyLink";
 	import type { Track } from "$lib/types";
 	import { ui } from "$lib/ui.svelte";
 
@@ -31,10 +38,10 @@
 {#if !used}
 	<button
 		type="button"
-		aria-label={`Queue options for ${track.title}`}
+		aria-label={`More options for ${track.title}`}
 		aria-haspopup="menu"
 		aria-expanded="false"
-		title="Queue options"
+		title="More options"
 		class={look}
 		onclick={() => (used = open = true)}
 	>
@@ -43,8 +50,8 @@
 {:else}
 <Menu.Root bind:open>
 	<Menu.Trigger
-		aria-label={`Queue options for ${track.title}`}
-		title="Queue options"
+		aria-label={`More options for ${track.title}`}
+		title="More options"
 		class={look}
 	>
 		<Ellipsis class="size-4.5" />
@@ -62,6 +69,14 @@
 			<Menu.Item disabled={at >= player.queue.items.length - 1} onSelect={() => player.moveQueued(at!, player.queue.items.length - 1)}><ListEnd />Move to end</Menu.Item>
 			<Menu.Separator />
 			<Menu.Item onSelect={() => player.removeQueued(at!)}><Trash2 />Remove from queue</Menu.Item>
+		{/if}
+		{#if spotifyLink(track.uri)}
+			<Menu.Separator />
+			{#if track.uri.startsWith("spotify:track:")}
+				{#if ready("radio")}<Menu.Item onSelect={() => void goto(`/radio?uri=${encodeURIComponent(track.uri)}`)}><Radio />Song radio</Menu.Item>{/if}
+				{#if ready("credits")}<Menu.Item onSelect={() => (ui.credits = track)}><ScrollText />View credits</Menu.Item>{/if}
+			{/if}
+			<Menu.Item onSelect={() => void copyLink(track.uri, track.title)}><Link />Copy link</Menu.Item>
 		{/if}
 	</Menu.Content>
 </Menu.Root>

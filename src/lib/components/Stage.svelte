@@ -9,11 +9,9 @@
 	import SkipBack from "@lucide/svelte/icons/skip-back";
 	import SkipForward from "@lucide/svelte/icons/skip-forward";
 	import { toast } from "svelte-sonner";
-	import { errorText, keepAwake } from "$lib/api";
+	import { errorText } from "$lib/api";
 	import { attention } from "$lib/attention.svelte";
-	import Ambience from "$lib/components/Ambience.svelte";
-	import Cover from "$lib/components/Cover.svelte";
-	import Lyrics from "$lib/components/Lyrics.svelte";
+	import StageView from "$lib/components/StageView.svelte";
 	import { Button } from "$lib/components/ui/button";
 	import { fillScreen } from "$lib/desktop";
 	import { player } from "$lib/player.svelte";
@@ -25,7 +23,6 @@
 	const duration = $derived(prefersReducedMotion.current ? 0 : saver ? 900 : 250);
 
 	let stage = $state<HTMLElement>();
-	let noLyrics = $state(false);
 	let controls = $state(false);
 	let hide: ReturnType<typeof setTimeout>;
 
@@ -78,12 +75,6 @@
 		};
 	});
 
-	// The display stays on while there's music to show.
-	$effect(() => {
-		if (!playing || !attention.visible) return;
-		void keepAwake(true).catch(() => { /* The display may just dim as usual. */ });
-		return () => void keepAwake(false).catch(() => {});
-	});
 	$effect(() => {
 		if (!track || (saver && !attention.focused)) close();
 	});
@@ -106,18 +97,7 @@
 		!controls && "cursor-none [&_*]:cursor-none",
 	]}
 >
-	<Ambience />
-	<div class="bg-background/50 absolute inset-0 -z-10"></div>
-	{#if track}
-		<div class="shrink-0 text-center {noLyrics ? 'w-[min(60vw,64vh)]' : 'w-[min(34vw,60vh)]'}">
-			<Cover src={track.artwork} class="rounded-2xl shadow-2xl" />
-			<p class="mt-[3vh] truncate text-[clamp(1.5rem,2.4vw,3rem)] leading-tight font-bold tracking-tight">{track.title}</p>
-			<p class="text-muted-foreground mt-1 truncate text-[clamp(1rem,1.4vw,1.75rem)]">{track.artist}</p>
-		</div>
-		<div class={noLyrics ? "hidden" : "flex h-full min-w-0 flex-1 flex-col justify-center"}>
-			<Lyrics stage bind:none={noLyrics} class="h-full pt-[30vh] text-[clamp(2rem,3.6vw,4.75rem)] leading-[1.15] [--held:1.04]" />
-		</div>
-	{/if}
+	<StageView />
 
 	{#if !saver}
 		<div

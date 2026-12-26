@@ -23,7 +23,7 @@
 			<p class="text-muted-foreground mt-1 truncate"><ArtistLinks {track} /></p>
 		</div>
 		<div class="flex h-full min-w-0 flex-1 flex-col justify-center">
-			<Lyrics class="h-full pt-[20vh] text-3xl @4xl:text-4xl" />
+			<Lyrics big class="h-full pt-[20vh] text-3xl @4xl:text-4xl" />
 		</div>
 	{:else}
 		<Lyrics />

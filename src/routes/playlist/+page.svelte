@@ -14,6 +14,7 @@
 	import Volume2 from "@lucide/svelte/icons/volume-2";
 	import { prepareTrack } from "$lib/actions";
 	import { errorText, playlistTracks } from "$lib/api";
+	import SortMenu from "$lib/components/SortMenu.svelte";
 	import Artwork from "$lib/components/Artwork.svelte";
 	import LongList from "$lib/components/LongList.svelte";
 	import { Button } from "$lib/components/ui/button";
@@ -21,6 +22,8 @@
 	import { formatTime } from "$lib/lrc";
 	import { playlistCache } from "$lib/playlistCache";
 	import { player } from "$lib/player.svelte";
+	import PageActions from "$lib/components/PageActions.svelte";
+	import { saveSort, savedSort, sortTracks, type Sort } from "$lib/sort";
 	import { songIndex } from "$lib/songIndex.svelte";
 	import { spotifyData } from "$lib/spotifyData.svelte";
 	import type { Playlist, Track } from "$lib/types";
@@ -30,13 +33,24 @@
 	let loaded = $state.raw<{ playlist: Playlist; tracks: Track[] } | undefined>();
 	const detail = $derived(collection ? (likedSongs.detail ?? loaded) : loaded);
 	const playlist = $derived(detail?.playlist);
-	const tracks = $derived(detail?.tracks ?? []);
+	let sort = $derived(savedSort(uri));
+	const tracks = $derived(sortTracks(detail?.tracks ?? [], sort));
 	const likedIndex = $derived(collection ? tracks.findIndex((track) => track.uri === player.now?.track.uri) : -1);
 	const current = $derived(!!uri && player.playlistUri === uri && (!collection || likedIndex >= 0));
 	const playing = $derived(current && (player.now?.playing || player.buffering || player.autoResume));
+	// Sorting after pressing play moves the song to another row, so look for it there.
 	const selectedIndex = $derived(!current ? -1 : collection
 		? likedIndex
-		: tracks[player.index]?.uri === player.now?.track.uri ? player.index : -1);
+		: rowPlaying());
+	function rowPlaying() {
+		const { index, queue, now } = player;
+		// A song added to the queue by hand isn't one of these rows.
+		if (index < 0 || !now) return -1;
+		// The very same entry first, in case the playlist has the song twice.
+		const same = queue.current ? tracks.indexOf(queue.current.track) : -1;
+		if (same >= 0) return same;
+		return tracks[index]?.uri === now.track.uri ? index : tracks.findIndex((track) => track.uri === now.track.uri);
+	}
 	let error = $state("");
 	let attempt = $state(0);
 
@@ -67,6 +81,11 @@
 		});
 		return () => { active = false; };
 	});
+
+	function arrange(next: Sort) {
+		sort = next;
+		saveSort(uri, next);
+	}
 
 	function select(index?: number) {
 		if (current && (index === undefined || selectedIndex === index)) {
@@ -113,11 +132,15 @@
 			</div>
 		</header>
 		{#if tracks.length}
-			<button class="bg-primary text-primary-foreground hover:bg-primary-active focus-visible:ring-ring/50 my-5 grid size-13 place-items-center rounded-xl transition duration-200 outline-none hover:scale-105 focus-visible:ring-3 active:scale-95"
-				{@attach prepareTrack(current ? undefined : tracks[0])}
-				aria-label={playing ? "Pause playlist" : "Play playlist"} onclick={() => select()}>
-				{#if playing}<Pause fill="currentColor" />{:else}<Play fill="currentColor" />{/if}
-			</button>
+			<div class="my-5 flex items-center gap-2">
+				<button class="bg-primary text-primary-foreground hover:bg-primary-active focus-visible:ring-ring/50 mr-2 grid size-13 place-items-center rounded-xl transition duration-200 outline-none hover:scale-105 focus-visible:ring-3 active:scale-95"
+					{@attach prepareTrack(current ? undefined : tracks[0])}
+					aria-label={playing ? "Pause playlist" : "Play playlist"} onclick={() => select()}>
+					{#if playing}<Pause fill="currentColor" />{:else}<Play fill="currentColor" />{/if}
+				</button>
+				<PageActions {uri} name={playlist.name} />
+				<SortMenu {sort} onchange={arrange} />
+			</div>
 			<div class="text-muted-foreground mb-2 flex items-center gap-3 border-b px-2 pb-2 text-sm">
 				<span class="w-6 text-center">#</span><span class="flex-1">Title</span>
 				<span class="hidden w-1/3 @xl:block">Album</span><Clock3 class="mr-18 ml-5 size-4" aria-label="Duration" />

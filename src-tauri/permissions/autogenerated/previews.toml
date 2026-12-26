@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-previews"
+description = "Enables the previews command without any pre-configured scope."
+commands.allow = ["previews"]
+
+[[permission]]
+identifier = "deny-previews"
+description = "Denies the previews command without any pre-configured scope."
+commands.deny = ["previews"]

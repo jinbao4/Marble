@@ -20,10 +20,13 @@
 	import { prepareTrack } from "$lib/actions";
 	import Ambience from "$lib/components/Ambience.svelte";
 	import Artwork from "$lib/components/Artwork.svelte";
+	import DeviceMenu from "$lib/components/DeviceMenu.svelte";
+	import MoreMenu from "$lib/components/MoreMenu.svelte";
 	import IconButton from "$lib/components/IconButton.svelte";
 	import { Slider } from "$lib/components/ui/slider";
 	import { formatTime } from "$lib/lrc";
 	import { player } from "$lib/player.svelte";
+	import { ready } from "$lib/ready";
 	import { ui } from "$lib/ui.svelte";
 
 	const now = $derived(player.now);
@@ -148,6 +151,8 @@
 			onclick={() => ui.toggleNowPlaying()}><PanelRight /></IconButton
 		>
 		<IconButton label="Full screen" disabled={off} onclick={() => (ui.stage = "open")}><Maximize2 /></IconButton>
+		{#if ready("devices")}<DeviceMenu />{/if}
+		<MoreMenu />
 		<IconButton label={volume ? "Mute" : "Unmute"} disabled={off} onclick={toggleMute}>
 			{#if volume}<Volume2 />{:else}<VolumeX />{/if}
 		</IconButton>

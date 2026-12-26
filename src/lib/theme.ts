@@ -38,7 +38,7 @@ const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i +
 const toHex = (rgb: number[]) =>
 	`#${rgb.map((n) => Math.round(n).toString(16).padStart(2, "0")).join("")}`;
 
-function mix(from: string, to: string, amount: number): string {
+export function mix(from: string, to: string, amount: number): string {
 	const b = channels(to);
 	return toHex(channels(from).map((n, i) => n + (b[i] - n) * amount));
 }

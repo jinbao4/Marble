@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-genres"
+description = "Enables the genres command without any pre-configured scope."
+commands.allow = ["genres"]
+
+[[permission]]
+identifier = "deny-genres"
+description = "Denies the genres command without any pre-configured scope."
+commands.deny = ["genres"]

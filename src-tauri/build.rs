@@ -35,6 +35,19 @@ fn main() {
         "library",
         "recently_played",
         "daily_mixes",
+        "lyrics_screen",
+        "menu_bar",
+        "set_shortcuts",
+        "radio",
+        "credits",
+        "following",
+        "set_following",
+        "cover_video",
+        "previews",
+        "genres",
+        "genre",
+        "devices",
+        "play_on",
     ];
     tauri_build::try_build(
         tauri_build::Attributes::new()

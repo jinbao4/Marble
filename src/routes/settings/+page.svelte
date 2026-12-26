@@ -9,10 +9,13 @@
 	import ProfileAvatar from "$lib/components/ProfileAvatar.svelte";
 	import SettingRow from "$lib/components/SettingRow.svelte";
 	import SpotifyIcon from "$lib/components/SpotifyIcon.svelte";
+	import ShortcutRow from "$lib/components/ShortcutRow.svelte";
 	import ThemeMenu from "$lib/components/ThemeMenu.svelte";
 	import { Button } from "$lib/components/ui/button";
 	import { player } from "$lib/player.svelte";
 	import { preferences, zoom } from "$lib/preferences.svelte";
+	import { ready } from "$lib/ready";
+	import { shortcutActions } from "$lib/shortcuts.svelte";
 	import { spotifySettings } from "$lib/spotifySettings";
 	import { spotifyData } from "$lib/spotifyData.svelte";
 	import { themes } from "$lib/themes.svelte";
@@ -148,6 +151,16 @@
 			<SettingRow setting={{ choice: "saver", label: "Screen saver", detail: "Goes full screen with the cover and lyrics when music is playing and you leave Marble alone. Move the mouse to come back." }} />
 			<SettingRow setting={{ preference: "restWhenAway", label: "Rest when you switch apps", detail: "Lyrics and moving colours stop while you use something else, then catch up when you come back. The music keeps playing." }} />
 			<SettingRow setting={{ preference: "ambience", label: "Colour ambience", detail: "Glow the player and the top of each page with the cover’s colours." }} />
+			<SettingRow setting={{ preference: "coverAccent", label: "Buttons match the cover", detail: "Use the cover’s main colour for buttons and highlights, with any theme." }} />
+			{#if ready("coverVideo")}
+				<SettingRow setting={{ preference: "coverVideo", label: "Cover videos", detail: "Play a song’s looping video in place of its cover." }} />
+			{/if}
+			<SettingRow setting={{ preference: "menuBar", label: mac ? "Menu bar icon" : "Taskbar icon", detail: "Play, pause and skip without opening Marble." }} />
+		</section>
+		<h2 class="mt-7 mb-3 text-lg font-semibold">Lyrics</h2>
+		<section class={card}>
+			<SettingRow setting={{ choice: "lyricEffect", label: "Word effect", detail: "Each word gathers out of stars, sparks, petals, snow or bubbles. Shows on the lyrics page, in full screen and in the lyrics window." }} />
+			<SettingRow setting={{ preference: "revealLyrics", label: "Show words as they’re sung", detail: "Lines still to come stay hidden. Scroll to see them." }} />
 		</section>
 		<h2 class="mt-7 mb-3 text-lg font-semibold">Playback</h2>
 		<section class={card}>
@@ -162,6 +175,11 @@
 			<SettingRow setting={{ preference: "autoAdvance", label: "Play next song", detail: "Continue through a playlist when the current song ends." }} />
 			<SettingRow setting={{ preference: "preload", label: "Prepare tracks in advance", detail: "Prepare songs when you point at or press them, and the next song while this one plays." }} />
 			<SettingRow setting={{ preference: "rememberQueue", label: "Remember my queue", detail: "Reopen paused at the last Spotify song and position on this computer. Private sessions and local files stay out. Turning this off clears the saved queue." }} />
+		</section>
+		<h2 class="mt-7 mb-3 text-lg font-semibold">Shortcuts</h2>
+		<p class="text-muted-foreground -mt-2 mb-3 text-sm">These work while you use other apps. Press Escape to keep the old keys.</p>
+		<section class={card}>
+			{#each shortcutActions as { id, name } (id)}<ShortcutRow action={id} {name} />{/each}
 		</section>
 		<h2 class="mt-7 mb-3 text-lg font-semibold">Updates</h2>
 		<section class={card}>

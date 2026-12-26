@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Browse from "$lib/components/Browse.svelte";
 	import PodcastSearch from "$lib/components/PodcastSearch.svelte";
 	import LikeButton from "$lib/components/LikeButton.svelte";
 	import AlbumLink from "$lib/components/AlbumLink.svelte";
@@ -78,7 +79,7 @@
 {:else if error}
 	<p role="alert" class="text-destructive mt-6 text-sm">{error}</p>
 {:else if !query.trim()}
-	<p class="text-muted-foreground mt-6 text-sm">Type a song or artist in the search bar above.</p>
+	<Browse />
 {:else if !results}
 	<div class="mt-6" role="status" aria-label="Searching">
 		{#each { length: 8 }, i (i)}

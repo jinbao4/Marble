@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-radio"
+description = "Enables the radio command without any pre-configured scope."
+commands.allow = ["radio"]
+
+[[permission]]
+identifier = "deny-radio"
+description = "Denies the radio command without any pre-configured scope."
+commands.deny = ["radio"]

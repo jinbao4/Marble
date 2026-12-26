@@ -1,5 +1,6 @@
 import schemes from "./spicetify.ini?raw";
-import { parseColorIni, themeVars, type Theme } from "./theme";
+import { readable } from "./accent";
+import { contrast, mix, parseColorIni, themeVars, type Theme } from "./theme";
 
 const KEY = "ssc:themes";
 /** No colours of its own: app.css already holds Marble's defaults. */
@@ -97,6 +98,8 @@ class Themes {
 	/** The chosen theme's name. */
 	current = $state(DEFAULT.name);
 	#applied: string[] = [];
+	#colors: Theme["colors"] = {};
+	#tint: string | null = null;
 
 	constructor() {
 		const saved = load();
@@ -109,14 +112,34 @@ class Themes {
 		this.current = theme.name;
 
 		// Spicetify themes also change the layout: see themes.css.
-		const { style, dataset } = document.documentElement;
+		const { dataset } = document.documentElement;
 		if (spicetify.includes(theme)) dataset.theme = theme.name.split(" / ")[0];
 		else delete dataset.theme;
+		this.#colors = theme.colors;
+		this.#paint();
+		this.#save();
+	}
+
+	/** Uses a colour from the cover for buttons and highlights, over any theme. Null goes back to the theme's own. */
+	tint(colour: string | null) {
+		if (colour === this.#tint) return;
+		this.#tint = colour;
+		this.#paint();
+	}
+
+	#paint() {
+		const { style } = document.documentElement;
 		for (const key of this.#applied) style.removeProperty(key);
-		const vars = themeVars(theme.colors);
+		const vars = themeVars(this.#colors);
+		if (this.#tint) {
+			const main = this.#colors.main ?? "#121212";
+			const button = readable(this.#tint, main);
+			vars["--spice-button"] = button;
+			vars["--spice-button-active"] = mix(button, contrast("#ffffff", main) > 5 ? "#ffffff" : "#000000", 0.15);
+			vars["--primary-foreground"] = contrast("#000000", button) >= contrast("#ffffff", button) ? "#000000" : "#ffffff";
+		}
 		for (const key in vars) style.setProperty(key, vars[key]);
 		this.#applied = Object.keys(vars);
-		this.#save();
 	}
 
 	/** Adds every colour scheme in a color.ini, switches to the first, and returns how many are new. */

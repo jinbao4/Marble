@@ -4,11 +4,14 @@
 	import { page } from "$app/state";
 	import type { Component } from "svelte";
 	import { toast } from "svelte-sonner";
+	import Compass from "@lucide/svelte/icons/compass";
 	import Dices from "@lucide/svelte/icons/dices";
 	import EyeOff from "@lucide/svelte/icons/eye-off";
 	import House from "@lucide/svelte/icons/house";
 	import ListMusic from "@lucide/svelte/icons/list-music";
 	import MicVocal from "@lucide/svelte/icons/mic-vocal";
+	import MonitorUp from "@lucide/svelte/icons/monitor-up";
+	import Moon from "@lucide/svelte/icons/moon";
 	import Pause from "@lucide/svelte/icons/pause";
 	import Play from "@lucide/svelte/icons/play";
 	import Repeat from "@lucide/svelte/icons/repeat";
@@ -17,13 +20,16 @@
 	import Shuffle from "@lucide/svelte/icons/shuffle";
 	import SkipBack from "@lucide/svelte/icons/skip-back";
 	import SkipForward from "@lucide/svelte/icons/skip-forward";
-	import { mac } from "$lib/api";
+	import { errorText, mac } from "$lib/api";
 	import Artwork from "$lib/components/Artwork.svelte";
 	import ExplicitBadge from "$lib/components/ExplicitBadge.svelte";
 	import { collectSongs, findNamed, findSongs, placeNames, shuffled, type Found, type Song } from "$lib/finder";
 	import { player } from "$lib/player.svelte";
 	import { playlistPlays } from "$lib/playlistPlays";
 	import { preferences } from "$lib/preferences.svelte";
+	import { ready } from "$lib/ready";
+	import { screen } from "$lib/screen.svelte";
+	import { sleepTimer } from "$lib/sleepTimer.svelte";
 	import { songIndex } from "$lib/songIndex.svelte";
 	import { spotifyData } from "$lib/spotifyData.svelte";
 	import { builtIn, spicetify, themes } from "$lib/themes.svelte";
@@ -59,6 +65,12 @@
 		...(player.queue.items.length > 1 ? [{ name: `Turn shuffle ${player.shuffle ? "off" : "on"}`, icon: Shuffle, run: () => player.toggleShuffle() }] : []),
 		...(player.queue.current ? [{ name: `Turn repeat ${player.repeat ? "off" : "on"}`, icon: Repeat, run: () => player.toggleRepeat() }] : []),
 		...(page.url.pathname !== "/lyrics" && player.now ? [{ name: "Show lyrics", icon: MicVocal, run: () => goto("/lyrics") }] : []),
+		...(sleepTimer.on ? [{ name: "Turn off the sleep timer", icon: Moon, run: () => sleepTimer.stop() }] : [
+			{ name: "Sleep timer: 30 minutes", icon: Moon, run: () => sleepTimer.set(30) },
+			...(player.now ? [{ name: "Sleep timer: end of this song", icon: Moon, run: () => sleepTimer.setAfterSong() }] : []),
+		]),
+		{ name: screen.open ? "Close lyrics window" : "Open lyrics window", icon: MonitorUp, run: () => screen.toggle().catch((error) => toast.error(errorText(error))) },
+		...(ready("previews") ? [{ name: "Discover", icon: Compass, run: () => goto("/discover") }] : []),
 		{ name: ui.panel === "queue" ? "Hide queue" : "Show queue", icon: ListMusic, run: () => (ui.queueOpen = ui.panel !== "queue") },
 		{ name: `Turn private session ${preferences.privateSession ? "off" : "on"}`, icon: EyeOff, run: () => (preferences.privateSession = !preferences.privateSession) },
 		{ name: "Go home", icon: House, run: () => goto("/") },

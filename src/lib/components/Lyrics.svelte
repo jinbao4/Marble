@@ -4,16 +4,20 @@
 	import { errorText } from "$lib/api";
 	import { attention } from "$lib/attention.svelte";
 	import { cue, parseLrc, singingPace, timeWords, type LyricWord } from "$lib/lrc";
+	import LyricSparks from "$lib/components/LyricSparks.svelte";
 	import { loadLyrics } from "$lib/lyricsCache";
 	import { player } from "$lib/player.svelte";
+	import { preferences } from "$lib/preferences.svelte";
 	import type { Lyrics } from "$lib/types";
 	import { ui } from "$lib/ui.svelte";
 	import { cn } from "$lib/utils";
 
-	let { class: className, stage = false, none = $bindable(false) }: {
+	let { class: className, stage = false, big = stage, none = $bindable(false) }: {
 		class?: string;
 		/** These are the full-screen lyrics. The others rest behind them. */
 		stage?: boolean;
+		/** These fill a page, so there's room for the effect you picked. */
+		big?: boolean;
 		/** Set when the song has no lyrics to show. */
 		none?: boolean;
 	} = $props();
@@ -118,7 +122,12 @@
 
 	const grow = "block scale-90 transition-[scale] duration-600 ease-[cubic-bezier(0.2,0.9,0.3,1)] group-aria-[current=true]:scale-100";
 
+	const reveal = $derived(preferences.values.revealLyrics);
+	const sparks = $derived(preferences.values.lyricEffect);
+
 	function look(index: number) {
+		// Lines still to come stay hidden, apart from the very first while the intro plays.
+		if (reveal && !browsing && index > Math.max(0, active)) return "opacity:0;filter:blur(2px)";
 		// Always keep a blur, even of nothing. Adding or removing the filter redraws the line, which flashes.
 		if (index === active) return "opacity:1;filter:blur(0px)";
 		if (browsing) return "opacity:.7;filter:blur(0px)";
@@ -155,6 +164,7 @@
 		class={cn(
 			// The side padding gives the glow room, so it isn't cut off at the edge.
 			"relative -mx-4 flex flex-col items-start gap-[0.7em] overflow-x-hidden overflow-y-auto px-4 text-2xl leading-tight font-extrabold tracking-tight [mask-image:linear-gradient(transparent,#000_var(--fade),#000_60%,#0008_80%,transparent)]",
+			reveal && !browsing && "revealing",
 			atTop ? "[--fade:0%]" : "[--fade:15%]",
 			className,
 		)}
@@ -198,6 +208,9 @@
 			</button>
 		{/each}
 	</div>
+	{#if big && sparks !== "Off" && !prefersReducedMotion.current}
+		<LyricSparks look={sparks} {list} {active} {sung} {resting} />
+	{/if}
 {:else if lyrics?.plain}
 	<p class={cn("text-foreground/80 overflow-y-auto text-base leading-relaxed whitespace-pre-line", className)}>{lyrics.plain}</p>
 {:else}
@@ -233,6 +246,9 @@
 			translate 500ms ease-out,
 			scale 500ms ease-out,
 			filter 900ms ease-out;
+	}
+	.revealing [aria-current="true"] .lyric-word {
+		--dim: transparent;
 	}
 	.lyric-word.sung {
 		background-position: 0 0;

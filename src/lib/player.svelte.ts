@@ -19,6 +19,8 @@ import { Queue } from "./queue";
 import { PlaybackMemory } from "./resume";
 import type { NowPlaying, Playlist, Track } from "./types";
 
+export type PlayerAction = { action: "toggle" | "seek" | "volume"; value?: number };
+
 const episode = (uri?: string) => !!uri?.startsWith("spotify:episode:");
 
 interface WebKitMediaSession extends EventTarget {
@@ -105,6 +107,9 @@ class Player {
 	#account: string | null = null;
 	#privateQueue = false;
 	repeat = $state(false);
+	/** Set by the sleep timer: stop when this song ends instead of going on. */
+	stopAfterSong = $state(false);
+	#softness = 1;
 
 	get queue() { return this.#queue; }
 	get canUndoClear() { return this.#cleared?.after === this.#queue; }
@@ -209,10 +214,24 @@ class Player {
 	applyAudioSettings() {
 		const { level, mono, equalizer, normalize } = preferences.values;
 		const gain = { Quiet: 0.6, Normal: 1, Loud: 1.25 }[level];
-		const volume = Math.min(1, this.#volume / 100 * gain);
+		const volume = Math.min(1, this.#volume / 100 * gain) * this.#softness;
 		if (this.#audio) this.#audio.volume = volume;
 		if (this.#outgoing) this.#outgoing.audio.volume = volume;
 		this.#local?.update({ mono, equalizer, normalize });
+	}
+
+	/** Turns playback down without touching the volume you chose. 1 is normal. */
+	soften(level: number) {
+		if (level === this.#softness) return;
+		this.#softness = level;
+		this.applyAudioSettings();
+	}
+
+	/** Pauses, or calls off a song that's about to start. */
+	pause() {
+		// Autoplay may be looking for another song. Its answer no longer counts.
+		if (this.#continuing) this.#request++;
+		if (this.now?.playing || this.buffering || this.autoResume) this.send({ action: "toggle" });
 	}
 
 	#stopFade() {
@@ -592,6 +611,7 @@ class Player {
 	}
 
 	#resetPlayback() {
+		this.stopAfterSong = false;
 		this.#waiting = null;
 		this.#privateQueue = false;
 		this.#interruptedSong = undefined;
@@ -627,6 +647,8 @@ class Player {
 		this.#queue = Queue.from(tracks, index, uri, playlist);
 		this.#cleared = null;
 		this.repeat = false;
+		// That was about the song before.
+		this.stopAfterSong = false;
 		return this.#playCurrent(start === undefined ? 1 : 0);
 	}
 
@@ -741,6 +763,10 @@ class Player {
 	#ended = () => {
 		this.#sync();
 		if (this.#resolving || this.#failed || !this.#audio?.ended) return;
+		if (this.stopAfterSong) {
+			this.stopAfterSong = false;
+			return;
+		}
 		const next = this.adjacent(1);
 		if (next && this.#needsSignIn(next)) {
 			if (!preferences.values.autoAdvance) return;
@@ -968,7 +994,11 @@ class Player {
 		if (preferences.values.saveRecents && !preferences.privateSession && this.index >= 0) playlistPlays.add(this.#queue.uri);
 	}
 
-	send(action: { action: "toggle" | "seek" | "volume"; value?: number }) {
+	/** Set in the lyrics window, which only shows what the main window plays. */
+	remote?: (action: PlayerAction) => void;
+
+	send(action: PlayerAction) {
+		if (this.remote) return this.remote(action);
 		const audio = this.#audio;
 		if (!audio || !this.#track) return;
 		if (action.action === "toggle") {
@@ -1036,7 +1066,7 @@ class Player {
 		this.#publish(active && !this.buffering);
 		if (active && !this.buffering) this.#countPlay();
 
-		if (!audio || !active || this.buffering || !this.canNext || audio.seeking) return;
+		if (!audio || !active || this.buffering || !this.canNext || audio.seeking || this.stopAfterSong) return;
 		const remaining = audio.duration - audio.currentTime;
 		if (this.#local) {
 			const next = this.adjacent(1);

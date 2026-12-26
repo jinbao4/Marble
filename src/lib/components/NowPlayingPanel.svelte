@@ -5,7 +5,7 @@
 	import { page } from "$app/state";
 	import X from "@lucide/svelte/icons/x";
 	import ArtistLinks from "$lib/components/ArtistLinks.svelte";
-	import Cover from "$lib/components/Cover.svelte";
+	import CoverVideo from "$lib/components/CoverVideo.svelte";
 	import Lyrics from "$lib/components/Lyrics.svelte";
 	import IconButton from "$lib/components/IconButton.svelte";
 	import { player } from "$lib/player.svelte";
@@ -25,7 +25,7 @@
 
 <div class="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4">
 	{#if track}
-		<Cover src={track.artwork} class="rounded-lg" />
+		<CoverVideo class="rounded-lg" videoClass="aspect-[3/4] w-full shrink-0" />
 
 		<div class="mt-4">
 			<div class="flex items-center justify-between gap-2">

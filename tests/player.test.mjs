@@ -1493,3 +1493,111 @@ test("a playlist song counts towards Home once, after half a minute, and never i
 			preferences.privateSession = false;
 		}
 	}));
+
+test("the sleep timer fades out and pauses, then puts the volume back", () =>
+	withPlayer(async (player, audio) => {
+		const { sleepTimer } = await import("../src/lib/sleepTimer.svelte.ts");
+		const original = Date.now;
+		const { setTimeout: later } = globalThis;
+		let tick;
+		let now = original();
+		Date.now = () => now;
+		globalThis.setTimeout = (run, ms) => { tick = { run, ms }; return 1; };
+		try {
+			await player.playList("list", [{ uri: "one" }, { uri: "two" }]);
+			audio.readyState = 4;
+			audio.dispatchEvent(new Event("playing"));
+			player.send({ action: "volume", value: 80 });
+			const normal = audio.volume;
+			sleepTimer.set(15);
+			expect(sleepTimer.minutesLeft).toBe(15);
+			now += 14 * 60_000;
+			tick.run();
+			expect(sleepTimer.minutesLeft).toBe(1);
+			expect(audio.volume).toBe(normal);
+			// Checked often enough to notice that the computer slept.
+			expect(tick.ms).toBe(15_000);
+			now += 54_000;
+			tick.run();
+			expect(audio.volume).toBeCloseTo(normal / 2);
+			expect(audio.paused).toBe(false);
+			now += 6_000;
+			tick.run();
+			expect(audio.paused).toBe(true);
+			expect(audio.volume).toBe(normal);
+			expect(sleepTimer.on).toBe(false);
+			// Turning it off half way through the fade brings the sound back.
+			player.send({ action: "toggle" });
+			sleepTimer.set(15);
+			now += 15 * 60_000 - 3_000;
+			tick.run();
+			expect(audio.volume).toBeLessThan(normal);
+			sleepTimer.stop();
+			expect(audio.volume).toBe(normal);
+			expect(audio.paused).toBe(false);
+		} finally {
+			sleepTimer.stop();
+			Date.now = original;
+			globalThis.setTimeout = later;
+		}
+	}));
+
+test("stopping after a song neither starts nor looks up the next one", () =>
+	withPlayer(async (player, audio, session, attempts) => {
+		const { sleepTimer } = await import("../src/lib/sleepTimer.svelte.ts");
+		await player.playList("list", [{ uri: "one" }, { uri: "two" }]);
+		audio.readyState = 4;
+		audio.duration = 200;
+		sleepTimer.setAfterSong();
+		audio.currentTime = 197;
+		audio.dispatchEvent(new Event("timeupdate"));
+		await Bun.sleep(0);
+		expect(attempts()).toBe(1);
+		audio.ended = true;
+		audio.dispatchEvent(new Event("ended"));
+		await Bun.sleep(0);
+		expect(attempts()).toBe(1);
+		expect(player.now.track.uri).toBe("one");
+		expect(player.now.playing).toBe(false);
+		expect(sleepTimer.on).toBe(false);
+		// Only that once.
+		audio.dispatchEvent(new Event("ended"));
+		await Bun.sleep(0);
+		expect(player.now.track.uri).toBe("two");
+	}));
+
+test("the sleep timer also stops autoplay that's still looking for a song", () =>
+	withPlayer(async (player, audio, session, attempts) => {
+		const { preferences } = await import("../src/lib/preferences.svelte.ts");
+		const ipc = window.__TAURI_INTERNALS__;
+		const invoke = ipc.invoke;
+		let answer;
+		ipc.invoke = (command, args) => command === "search" ? new Promise((done) => (answer = done)) : invoke(command, args);
+		preferences.values.autoplay = true;
+		try {
+			await Bun.sleep(0);
+			await player.playList("list", [{ uri: "seed", artist: "Artist" }]);
+			audio.readyState = 4;
+			audio.ended = true;
+			audio.dispatchEvent(new Event("ended"));
+			expect(answer).toBeDefined();
+			player.pause();
+			answer([{ uri: "new", artist: "Artist" }]);
+			await Bun.sleep(0);
+			expect(attempts()).toBe(1);
+			expect(player.now.track.uri).toBe("seed");
+		} finally {
+			preferences.values.autoplay = false;
+		}
+	}));
+
+test("stopping after a song doesn't carry over to something else you play", () =>
+	withPlayer(async (player) => {
+		await player.playList("list", [{ uri: "one" }]);
+		player.stopAfterSong = true;
+		await player.playList("other", [{ uri: "two" }]);
+		expect(player.stopAfterSong).toBe(false);
+		player.stopAfterSong = true;
+		player.signedOut();
+		expect(player.stopAfterSong).toBe(false);
+	}));

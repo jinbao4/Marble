@@ -123,6 +123,87 @@ pub enum PlayerAction {
     Repeat(bool),
 }
 
+/// Who made a song.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Credits {
+    pub groups: Vec<CreditGroup>,
+    /// Labels, such as "Columbia"
+    pub sources: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreditGroup {
+    /// Such as "Written by"
+    pub role: String,
+    pub people: Vec<Person>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Person {
+    pub name: String,
+    /// Set when they have an artist page
+    pub uri: Option<String>,
+}
+
+/// A song in Discover with a short clip.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Preview {
+    pub track: Track,
+    /// An https address of an MP3 or M4A on scdn.co or spotifycdn.com
+    pub clip: String,
+}
+
+/// A coloured tile in Browse.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Genre {
+    pub uri: String,
+    pub name: String,
+    /// `#rrggbb`
+    pub colour: String,
+    pub image: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GenrePage {
+    pub genre: Genre,
+    pub sections: Vec<GenreSection>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GenreSection {
+    pub title: String,
+    pub playlists: Vec<Playlist>,
+}
+
+/// Somewhere the account can play music.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Device {
+    pub id: String,
+    pub name: String,
+    pub kind: DeviceKind,
+    /// The music is playing on it now
+    pub active: bool,
+    /// It's this copy of Marble
+    pub here: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub enum DeviceKind {
+    Computer,
+    Phone,
+    Speaker,
+    #[serde(rename = "TV")]
+    Tv,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

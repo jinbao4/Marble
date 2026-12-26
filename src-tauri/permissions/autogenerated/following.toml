@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-following"
+description = "Enables the following command without any pre-configured scope."
+commands.allow = ["following"]
+
+[[permission]]
+identifier = "deny-following"
+description = "Denies the following command without any pre-configured scope."
+commands.deny = ["following"]
