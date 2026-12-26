@@ -4,7 +4,7 @@
 
 <br>
 
-A free standalone Spotify client. On Mac now and coming soon to Windows.
+Free Spotify client for Mac. Windows is coming soon.
 
 <a href="https://github.com/jinbao4/Marble/releases/latest/download/Marble-mac-arm64.app.tar.gz"><img height="46" src="docs/download.svg" alt="Download for Mac"></a>&nbsp;
 <a href="#build-it-yourself"><img height="46" src="docs/build.svg" alt="Build it yourself"></a>
@@ -20,42 +20,42 @@ A free standalone Spotify client. On Mac now and coming soon to Windows.
 </div>
 
 > [!IMPORTANT]
-> Marble is unofficial and has no connection to Spotify. It uses the private endpoints behind Spotify's web player. That likely goes against their Terms of Service. It can break at any time and your account could be restricted. Use it at your own risk.
+> This is not made by Spotify. It uses the same private endpoints their web player uses, which is probably against their terms. It could stop working any day and they could restrict your account, so use it at your own risk.
 
 > [!NOTE]
-> There is a known issue with Spotify's 429 rate limit right now. Spotify seems to stop unlocking new songs after roughly 30 to 40 songs in a few hours. If it happens then leave it a while and try again.
+> 429 errors are a known issue right now. After about 30 to 40 songs in a few hours Spotify stops letting new ones play. Wait a bit and it comes back.
 
 <br>
 
 <div align="center">
 
-## Lyrics that light up
+## Lyrics
 
-Each word glows as it's sung. Click a line to jump there.
+Synced to the song. You can click a line to skip to it.
 
 <img width="100%" src="docs/lyrics.png" alt="The full lyrics page with the current line lit up">
 
 <br><br>
 
-## 100+ Spicetify themes built in
+## Themes
 
-One click and the whole app changes. This is five of them.
+Comes with 100+ Spicetify themes. Here are five of them in one picture.
 
 <img width="100%" src="docs/themes.png" alt="Marble's Home page sliced into five different themes">
 
 <br><br>
 
-## Find any song with ⌘K
+## Quick Find
 
-Quick Find searches every playlist you have and shows which ones a song is in.
+Press ⌘K and search all your playlists at once. Good for when you know you saved a song but not where.
 
 <img width="100%" src="docs/quick-find.png" alt="Quick Find showing songs that match the word good and which playlists they are in">
 
 <br><br>
 
-## Everything on the side
+## Side panel
 
-The cover and the lyrics stay open while you look around.
+Keeps the cover and lyrics open next to whatever page you are on.
 
 <img width="100%" src="docs/side-panel.png" alt="A playlist with the side panel open showing the song and its lyrics">
 
@@ -63,27 +63,27 @@ The cover and the lyrics stay open while you look around.
 
 <br>
 
-## And the rest
+## Other stuff
 
 | | | |
 | --- | --- | --- |
-| <img width="22" src="docs/icon-colours.svg" alt=""> | **Colours** | The whole app glows with the album cover |
-| <img width="22" src="docs/icon-library.svg" alt=""> | **Library** | Liked Songs and playlist folders with your most played playlists first |
-| <img width="22" src="docs/icon-podcasts.svg" alt=""> | **Podcasts** | Shows that have public audio |
-| <img width="22" src="docs/icon-queue.svg" alt=""> | **Queue** | Add songs and move them around |
-| <img width="22" src="docs/icon-updates.svg" alt=""> | **Updates** | Marble updates itself when a new version is out |
+| <img width="22" src="docs/icon-colours.svg" alt=""> | **Colours** | The background takes its colours from the album cover |
+| <img width="22" src="docs/icon-library.svg" alt=""> | **Library** | Liked Songs and playlist folders. The playlists you play most go to the top |
+| <img width="22" src="docs/icon-podcasts.svg" alt=""> | **Podcasts** | Works for any show that isn't Spotify only |
+| <img width="22" src="docs/icon-queue.svg" alt=""> | **Queue** | Add songs to it and change the order |
+| <img width="22" src="docs/icon-updates.svg" alt=""> | **Updates** | New versions download on their own |
 
-## Get Marble
+## Install
 
-Marble is free. For now you need a Mac with Apple silicon and macOS 14 or newer. Windows is coming soon.
+You need an Apple silicon Mac (M1 or newer) on macOS 14 or later.
 
-1. [Download Marble](https://github.com/jinbao4/Marble/releases/latest/download/Marble-mac-arm64.app.tar.gz) and double click the file
-2. Drag Marble into your Applications folder and open it
-3. macOS will stop it the first time because Marble isn't registered with Apple. Go to System Settings → Privacy & Security and click **Open Anyway**
+1. [Download it](https://github.com/jinbao4/Marble/releases/latest/download/Marble-mac-arm64.app.tar.gz) and double click the file to unpack it
+2. Move Marble to your Applications folder and open it
+3. macOS will block it because I haven't paid Apple to register the app. Go to System Settings → Privacy & Security and click **Open Anyway**. You only have to do this once
 
 ### Build it yourself
 
-You need [Bun](https://bun.sh) and [Rust](https://rustup.rs).
+Install [Bun](https://bun.sh) and [Rust](https://rustup.rs) first.
 
 ```sh
 git clone -b macos https://github.com/jinbao4/Marble.git
@@ -92,7 +92,7 @@ bun install --frozen-lockfile
 bun run tauri dev
 ```
 
-The Mac app lives on `macos`. The Windows version is being built on `main` and can't play Spotify songs yet.
+`macos` is the Mac app. `main` is where the Windows version is being worked on. It opens but it can't play Spotify songs yet.
 
 ## Hopes and dreams
 
@@ -105,167 +105,99 @@ The Mac app lives on `macos`. The Windows version is being built on `main` and c
 - [ ] Picking which device plays
 - [ ] A Windows version that plays music
 
-## Made with AI
+## AI
 
-Some parts of Marble are made with AI. That includes some of the code and the design and this README.
+Some parts of this were made with AI, including some of the code, the design and this README. I'm fine with that and I'm not going to hide it. I still decide what goes in. If you find something broken, open an issue.
 
-We fully accept that and we're not hiding it. The ideas and the decisions are ours. AI helps us build them faster.
-
-It also gets things wrong sometimes. If something looks off then open an issue. Pull requests made with AI are welcome too. Just test them first.
+AI pull requests are fine as long as you actually ran the thing first.
 
 ## Q&A
 
-### The basics
-
 <details>
-<summary><b>Is Marble free?</b></summary>
+<summary>Do I need Premium?</summary>
 <br>
 
-Yes. There's no paid version and nothing to buy.
+Nope. I use it on a free account.
 
 </details>
 
 <details>
-<summary><b>Do I need Spotify Premium?</b></summary>
+<summary>When is Windows coming?</summary>
 <br>
 
-No. Marble is built and tested on a free account.
+No date yet. The app opens on Windows but Spotify songs don't play.
 
 </details>
 
 <details>
-<summary><b>Does it work on Windows?</b></summary>
+<summary>Will I get banned?</summary>
 <br>
 
-Not yet but it's coming soon. The app opens on Windows today. It just can't play Spotify songs there yet.
+I don't know. Spotify doesn't allow unofficial clients so it could happen. Don't use an account you can't afford to lose.
 
 </details>
 
 <details>
-<summary><b>Does it work on older Intel Macs?</b></summary>
+<summary>Can you see my password?</summary>
 <br>
 
-The download only runs on Macs with Apple silicon. That means M1 or newer. We haven't tested Marble on Intel.
+No. You log in on Spotify's own page and the session is saved in your Mac's Keychain.
 
 </details>
 
 <details>
-<summary><b>Do I need the Spotify app open?</b></summary>
+<summary>Why do I keep getting a 429?</summary>
 <br>
 
-No. Marble plays the music itself.
+Spotify limits how many songs you can start in a few hours and doesn't say what the limit is. I haven't found a way around it, so all you can do is wait. Podcasts still play and so do the last few songs you had on.
+
+You can see roughly how many you've used in Settings → Marble → Playback.
 
 </details>
 
 <details>
-<summary><b>Why is it called Marble?</b></summary>
+<summary>It logged me out</summary>
 <br>
 
-The colours swirl and change with every album cover. Like marble.
-
-</details>
-
-### Your account
-
-<details>
-<summary><b>Can my account get banned?</b></summary>
-<br>
-
-It could be restricted. Spotify doesn't allow unofficial clients so there's always some risk. If you'd hate to lose your account then don't use it with Marble.
+Spotify logins run out after a while. Log in again and your queue will still be there.
 
 </details>
 
 <details>
-<summary><b>Does Marble see my password?</b></summary>
+<summary>Where are my podcasts?</summary>
 <br>
 
-No. You sign in on Spotify's own page inside the app. Marble keeps your session in your Mac's Keychain.
+Marble gets them from Apple's podcast list. If a show is only on Spotify you'll have to play it there.
 
 </details>
 
 <details>
-<summary><b>Why do I have to sign in again?</b></summary>
+<summary>The lyrics are wrong or missing</summary>
 <br>
 
-Spotify ends a sign-in after a while. Sign in once more and your queue will be right where you left it.
-
-</details>
-
-### Playing music
-
-<details>
-<summary><b>Why did my song stop with a 429?</b></summary>
-<br>
-
-Spotify only unlocks so many songs in a few hours. It doesn't say how many and Marble can't get around it. Leave it a while and then press Play.
-
-Podcasts still work while you wait. So do the last few songs you played because Marble keeps them ready until you quit.
-
-Settings → Marble → Playback shows roughly how many songs you've unlocked in the last three hours.
+They come from [LRCLIB](https://lrclib.net), which anyone can add to. It only has times for each line, so the timing of each word is a guess.
 
 </details>
 
 <details>
-<summary><b>Can I download songs to play offline?</b></summary>
+<summary>Can I add my own theme?</summary>
 <br>
 
-No. Marble streams from Spotify so you need to be online.
+Yes, if you have its `color.ini`. Open the theme menu and pick **Import color.ini**. Spicetify extensions won't work.
 
 </details>
 
 <details>
-<summary><b>Why are some podcasts missing?</b></summary>
+<summary>How do I turn off auto updates?</summary>
 <br>
 
-Marble finds shows in Apple's podcast list and plays them straight from whoever makes them. Shows that only exist on Spotify have to be played in Spotify. Your Spotify login is never sent to a podcast.
-
-</details>
-
-<details>
-<summary><b>Why are the lyrics missing or a bit off?</b></summary>
-<br>
-
-They come from [LRCLIB](https://lrclib.net) which is made by volunteers. Some songs aren't there yet. It gives a time for each line so Marble works out the timing of each word itself.
-
-</details>
-
-### Themes and updates
-
-<details>
-<summary><b>Can I use my own Spicetify theme?</b></summary>
-<br>
-
-Yes for the colours. Open the theme menu and pick **Import color.ini**. Spicetify extensions and custom apps don't work because Marble is its own app.
-
-</details>
-
-<details>
-<summary><b>Why does macOS block Marble the first time?</b></summary>
-<br>
-
-Apple charges developers to register their apps and Marble isn't registered. Go to System Settings → Privacy & Security and click **Open Anyway**. You only do this once.
-
-</details>
-
-<details>
-<summary><b>How do updates work?</b></summary>
-<br>
-
-Marble checks GitHub when it opens and every six hours after that. It downloads the new version and waits for you to press Restart. You can turn this off in Settings → Marble.
-
-</details>
-
-<details>
-<summary><b>Something broke. What do I do?</b></summary>
-<br>
-
-[Open an issue](https://github.com/jinbao4/Marble/issues) and say what you did and what happened. A screenshot helps a lot.
+Settings → Marble → Updates.
 
 </details>
 
 ## Helping out
 
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before you open a pull request.
 
 ## Credits
 
@@ -282,7 +214,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 <br><br>
 
-**Marble is free.** No paid version. No Premium needed.
+Marble is free and you don't need Premium.
 
 <a href="https://github.com/jinbao4/Marble/releases/latest/download/Marble-mac-arm64.app.tar.gz"><img height="46" src="docs/download.svg" alt="Download for Mac"></a>
 
