@@ -1419,3 +1419,35 @@ test("an old podcast lookup cannot replace a newer selection", () =>
 		expect(audio.src).toBe("mock.m3u8");
 		expect(player.now.track.uri).toBe("song");
 	}));
+
+test("a playlist song counts towards Home once, after half a minute, and never in a private session", () =>
+	withPlayer(async (player, audio) => {
+		const { preferences } = await import("../src/lib/preferences.svelte.ts");
+		const { playlistPlays } = await import("../src/lib/playlistPlays.ts");
+		const add = playlistPlays.add;
+		const counted = [];
+		playlistPlays.add = (uri) => void counted.push(uri);
+		const at = (seconds) => {
+			audio.currentTime = seconds;
+			audio.dispatchEvent(new Event("timeupdate"));
+		};
+		try {
+			const tracks = ["one", "two"].map((uri) => ({ uri, durationMs: 200_000 }));
+			audio.readyState = 4;
+			await player.playList("spotify:playlist:p", tracks);
+			at(20);
+			expect(counted).toEqual([]);
+			at(31);
+			at(90);
+			expect(counted).toEqual(["spotify:playlist:p"]);
+			player.signedOut();
+			await Bun.sleep(0);
+			preferences.privateSession = true;
+			await player.playList("spotify:playlist:p", tracks);
+			at(40);
+			expect(counted).toHaveLength(1);
+		} finally {
+			playlistPlays.add = add;
+			preferences.privateSession = false;
+		}
+	}));

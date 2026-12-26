@@ -152,7 +152,7 @@
 		</section>
 		<h2 class="mt-7 mb-3 text-lg font-semibold">History</h2>
 		<section class={card}>
-			<SettingRow setting={{ preference: "saveRecents", label: "Save recently played songs", detail: "Keep the last 16 songs on this device. Turning this off keeps existing history." }} />
+			<SettingRow setting={{ preference: "saveRecents", label: "Save recently played songs", detail: "Keep the last 16 songs and how often you play each playlist on this device. Home uses it to pick your top playlists. Turning this off keeps existing history." }} />
 		</section>
 	{/if}
 </div>

@@ -12,6 +12,7 @@ import {
 import { isLocal } from "./localFiles.svelte";
 import { LocalAudio } from "./localAudio";
 import { preferences, type Quality } from "./preferences.svelte";
+import { playlistPlays } from "./playlistPlays";
 import { recents } from "./recents.svelte";
 import { Queue } from "./queue";
 import { PlaybackMemory } from "./resume";
@@ -66,6 +67,8 @@ const QUICK_SKIP_MS = 1000;
 const SKIP_PAUSE_MS = 500;
 // The active Spotify song occupies one of the five slots.
 const MAX_STREAMS = 5;
+// Listening this long counts as a play. Songs skipped sooner don't.
+const PLAY_MS = 30_000;
 interface LoadedSong {
 	audio: WebKitAudio;
 	sessions: Set<WebKitMediaSession>;
@@ -225,6 +228,7 @@ class Player {
 	#sources = 0;
 	#recent = new Map<string, LoadedSong>();
 	#playedStream = false;
+	#counted = 0;
 	#sessions = new Set<WebKitMediaSession>();
 	#sessionAssets = new Set<string>();
 	#failed = $state(false);
@@ -940,6 +944,13 @@ class Player {
 		}
 	}
 
+	// Once per song, towards the playlists on Home. Songs added by hand don't belong to the playlist.
+	#countPlay() {
+		if (this.#counted === this.#request || this.positionMs < Math.min(PLAY_MS, (this.#track?.durationMs || Infinity) / 2)) return;
+		this.#counted = this.#request;
+		if (preferences.values.saveRecents && !preferences.privateSession && this.index >= 0) playlistPlays.add(this.#queue.uri);
+	}
+
 	send(action: { action: "toggle" | "seek" | "volume"; value?: number }) {
 		const audio = this.#audio;
 		if (!audio || !this.#track) return;
@@ -1006,6 +1017,7 @@ class Player {
 		const active = Boolean(audio && !this.#failed && !audio.error && !audio.paused && !audio.ended);
 		this.buffering = active && audio!.readyState < HTMLMediaElement.HAVE_FUTURE_DATA;
 		this.#publish(active && !this.buffering);
+		if (active && !this.buffering) this.#countPlay();
 
 		if (!audio || !active || this.buffering || !this.canNext || audio.seeking) return;
 		const remaining = audio.duration - audio.currentTime;
