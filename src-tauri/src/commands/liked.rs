@@ -104,32 +104,133 @@ pub async fn set_track_liked(state: State<'_, AppState>, uri: String, liked: boo
     if !catalog_uri(&uri, "spotify:track:") {
         return Err(Error::InvalidInput("Only Spotify songs can be liked."));
     }
-    let op = if liked {
+    set_saved(&state, &uri, liked).await
+}
+
+#[derive(Debug, PartialEq)]
+enum Edit {
+    Confirmed,
+    Verify,
+    UnknownOperation,
+}
+
+fn check_edit(result: &Value, op: &str) -> Result<Edit> {
+    if !result["error"].is_null() && result["error"] != false {
+        return Err(Error::Other("Spotify declined this library change.".into()));
+    }
+    let errors = result["errors"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or_default();
+    if !errors.is_empty() {
+        // Only an unknown query with no data proves the mutation never ran.
+        if result["data"].is_null()
+            && errors.iter().all(|e| {
+                e["extensions"]["code"] == "PERSISTED_QUERY_NOT_FOUND"
+                    || e["message"] == "PersistedQueryNotFound"
+            })
+        {
+            return Ok(Edit::UnknownOperation);
+        }
+        return Err(Error::Other(
+            "Spotify rejected this library change. Refresh your library to check its status."
+                .into(),
+        ));
+    }
+    let data = &result["data"];
+    let change = data
+        .get(op)
+        .or_else(|| data["me"]["library"].get(op))
+        .or_else(|| data["library"].get(op));
+    let Some(change) = change else {
+        return Ok(Edit::Verify);
+    };
+    let error = &change["error"];
+    if change == false
+        || change["success"] == false
+        || (!error.is_null() && error != false && error != "")
+        || change["errors"]
+            .as_array()
+            .is_some_and(|errs| !errs.is_empty())
+    {
+        return Err(Error::Other("Spotify declined this library change.".into()));
+    }
+    if change == true || change["success"] == true {
+        return Ok(Edit::Confirmed);
+    }
+    // Missing or differently named fields do not tell us whether the write took effect.
+    Ok(Edit::Verify)
+}
+
+fn verify_membership(result: &Value, wanted: bool) -> Result<()> {
+    match result.as_array().map(Vec::as_slice) {
+        Some([Value::Bool(actual)]) if *actual == wanted => Ok(()),
+        Some([Value::Bool(_)]) => Err(Error::Other(
+            "Spotify still shows the previous library status. Refresh your library.".into(),
+        )),
+        _ => Err(Error::Other(
+            "Spotify didn’t confirm this change. Refresh your library before trying again.".into(),
+        )),
+    }
+}
+
+pub(super) async fn set_saved(state: &AppState, uri: &str, saved: bool) -> Result<()> {
+    let identity = state.identity()?;
+    let op = if saved {
         "addToLibrary"
     } else {
         "removeFromLibrary"
     };
     let result = state
-        .pathfinder(op, EDIT, json!({"libraryItemUris":[uri]}))
+        .pathfinder_as(&identity, op, EDIT, json!({"libraryItemUris":[uri]}))
         .await?;
-    check_edit(&result, op)
-}
-
-fn check_edit(result: &Value, op: &str) -> Result<()> {
-    let change = &result["data"][op];
-    if result["errors"]
-        .as_array()
-        .is_some_and(|errors| !errors.is_empty())
-        || change.is_null()
-        || change == false
-        || change["success"] == false
-        || !change["error"].is_null()
-    {
-        return Err(Error::Other(
-            "Spotify couldn’t update Liked Songs. Please try again.".into(),
-        ));
+    let action = check_edit(&result, op)?;
+    let client = state.http()?;
+    let request = match action {
+        Edit::Confirmed => return Ok(()),
+        Edit::Verify => client.get("https://api.spotify.com/v1/me/library/contains"),
+        Edit::UnknownOperation => {
+            let method = if saved {
+                reqwest::Method::PUT
+            } else {
+                reqwest::Method::DELETE
+            };
+            client
+                .request(method, "https://api.spotify.com/v1/me/library")
+                .header("Content-Length", "0")
+        }
+    };
+    let reply = request
+        .bearer_auth(&identity.access_token)
+        .query(&[("uris", uri)])
+        .send()
+        .await?;
+    match reply.status() {
+        reqwest::StatusCode::UNAUTHORIZED => return Err(state.unauthorized(&identity)),
+        reqwest::StatusCode::FORBIDDEN => {
+            return Err(Error::Other(
+                "Spotify denied library access. Check Liked Songs or the artist page in Spotify."
+                    .into(),
+            ));
+        }
+        reqwest::StatusCode::TOO_MANY_REQUESTS => {
+            return Err(Error::Network(
+                "Spotify is rate limiting library requests (429). Please wait before trying again."
+                    .into(),
+            ));
+        }
+        status if !status.is_success() => {
+            return Err(Error::Network(format!(
+                "Spotify returned {status} for this library change."
+            )));
+        }
+        _ => {}
     }
-    Ok(())
+    if action == Edit::Verify {
+        verify_membership(&reply.json().await?, saved)
+    } else {
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -203,9 +304,44 @@ mod tests {
     fn mutations_require_confirmation_from_spotify() {
         for op in ["addToLibrary", "removeFromLibrary"] {
             assert!(check_edit(&json!({"data":{(op):{"success":true}}}), op).is_ok());
-            assert!(check_edit(&json!({"data":{(op):null}}), op).is_err());
+            assert_eq!(
+                check_edit(&json!({"data":{(op):null}}), op).unwrap(),
+                Edit::Verify
+            );
+            assert_eq!(
+                check_edit(
+                    &json!({"data":{"me":{"library":{(op):{"success":true,"error":false}}}}}),
+                    op
+                )
+                .unwrap(),
+                Edit::Confirmed
+            );
+            assert_eq!(
+                check_edit(&json!({"data":{"anotherKey":{"opaque":true}}}), op).unwrap(),
+                Edit::Verify
+            );
+            assert_eq!(
+                check_edit(
+                    &json!({"errors":[{"message":"PersistedQueryNotFound"}]}),
+                    op
+                )
+                .unwrap(),
+                Edit::UnknownOperation
+            );
+            assert!(check_edit(&json!({"errors":[{"message":"rate limit"}]}), op).is_err());
             assert!(check_edit(&json!({"data":{(op):false}}), op).is_err());
+            assert!(check_edit(&json!({"error":{"status":403},"data":{(op):true}}), op).is_err());
             assert!(check_edit(&json!({"data":{(op):{}},"errors":[{}]}), op).is_err());
+        }
+    }
+
+    #[test]
+    fn ambiguous_writes_are_checked_against_actual_membership() {
+        for saved in [true, false] {
+            assert!(verify_membership(&json!([saved]), saved).is_ok());
+            assert!(verify_membership(&json!([!saved]), saved).is_err());
+            assert!(verify_membership(&json!([]), saved).is_err());
+            assert!(verify_membership(&json!([null]), saved).is_err());
         }
     }
 }
