@@ -35,7 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         with:
           path: |
             ~/.cargo/registry
@@ -43,7 +43,7 @@ jobs:
           key: windows-app-${{ hashFiles('src-tauri/Cargo.lock') }}
       - run: bun install --frozen-lockfile
       - run: bun run tauri build --bundles nsis
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v6
         if: hashFiles('src-tauri/target/release/ssc.exe') != ''
         continue-on-error: true
         with:
