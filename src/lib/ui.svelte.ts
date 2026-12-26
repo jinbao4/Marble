@@ -52,6 +52,8 @@ class Ui {
 	news = $state(false);
 	/** The song whose credits are open. */
 	credits = $state.raw<Track | null>(null);
+	/** Whether the right-click menu is open. */
+	menu = $state(false);
 	/** Whether Quick Find is open. */
 	finder = $state(false);
 }

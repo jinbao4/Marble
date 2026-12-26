@@ -15,10 +15,12 @@
 	import { Button } from "$lib/components/ui/button";
 	import { fillScreen } from "$lib/desktop";
 	import { player } from "$lib/player.svelte";
+	import { preferences } from "$lib/preferences.svelte";
 	import { ui } from "$lib/ui.svelte";
 
 	const track = $derived(player.now?.track);
 	const playing = $derived(!!player.now?.playing);
+	const clock = $derived({ Off: undefined, Small: "7vh", Medium: "11vh", Large: "17vh" }[preferences.values.clock]);
 	const saver = ui.stage === "saver";
 	const duration = $derived(prefersReducedMotion.current ? 0 : saver ? 900 : 250);
 
@@ -41,6 +43,7 @@
 	const opened = performance.now();
 	let from: { x: number; y: number } | undefined;
 	function move(event: PointerEvent) {
+		if (ui.menu) return;
 		from ??= { x: event.screenX, y: event.screenY };
 		if (Math.hypot(event.screenX - from.x, event.screenY - from.y) < 6) return;
 		if (!saver) {
@@ -52,7 +55,7 @@
 
 	function key(event: KeyboardEvent) {
 		// Media keys and shortcuts such as ⌘Q still do their own thing.
-		if (event.metaKey || event.ctrlKey || event.altKey || event.key.startsWith("Media")) return;
+		if (ui.menu || event.metaKey || event.ctrlKey || event.altKey || event.key.startsWith("Media")) return;
 		if (saver || event.key === "Escape" || event.key.toLowerCase() === "f") close();
 		else if (event.key === " " && !(event.target instanceof HTMLButtonElement)) player.send({ action: "toggle" });
 		else return void wake();
@@ -87,17 +90,19 @@
 	aria-modal="true"
 	aria-label="Full screen"
 	tabindex="-1"
+	style:--clock={clock}
 	onpointermove={move}
-	onpointerdown={() => (saver ? close() : wake())}
+	onpointerdown={({ button }) => (button === 2 ? undefined : saver && !ui.menu ? close() : wake())}
 	transition:fade={{ duration }}
 	onintroend={() => (ui.covered = true)}
 	onoutrostart={() => (ui.covered = false)}
 	class={[
 		"bg-background text-foreground fixed inset-0 isolate z-40 flex items-center justify-center gap-[6vw] overflow-hidden px-[7vw] outline-none [--muted-foreground:color-mix(in_oklab,var(--foreground)_80%,transparent)]",
+		clock && "pt-[calc(var(--clock)+10vh)]",
 		!controls && "cursor-none [&_*]:cursor-none",
 	]}
 >
-	<StageView />
+	<StageView clock={!!clock} />
 
 	{#if !saver}
 		<div

@@ -34,6 +34,10 @@ export const choices = {
 	saver: ["Never", "5 minutes", "10 minutes", "20 minutes"],
 	effect: ["Match theme", "Off", "Starry sky", "Turntable", "Both"],
 	lyricEffect: ["Off", "Stars", "Sparks", "Petals", "Snow", "Bubbles"],
+	clock: ["Off", "Small", "Medium", "Large"],
+	clockStyle: ["Rounded", "Bold", "Thin", "Serif"],
+	clockShows: ["Time and date", "Only the time"],
+	clockHours: ["Automatic", "12 hours", "24 hours"],
 } as const;
 
 /** Percent. The normal size is a little under 100 so more fits in the window. */
@@ -45,7 +49,7 @@ type Values = typeof defaults & { zoom: number } & { [K in Choice]: (typeof choi
 export type Quality = Values["quality"];
 
 function load() {
-	const values: Values = { ...defaults, zoom: zoom.normal, quality: "Automatic", level: "Normal", startup: "No", equalizer: "Off", saver: "5 minutes", effect: "Match theme", lyricEffect: "Off" };
+	const values: Values = { ...defaults, zoom: zoom.normal, quality: "Automatic", level: "Normal", startup: "No", equalizer: "Off", saver: "5 minutes", effect: "Match theme", lyricEffect: "Off", clock: "Small", clockStyle: "Rounded", clockShows: "Time and date", clockHours: "Automatic" };
 	try {
 		const stored = JSON.parse(localStorage.getItem(key) ?? "{}");
 		for (const name of Object.keys(defaults) as Preference[]) {

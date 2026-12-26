@@ -162,6 +162,15 @@
 			<SettingRow setting={{ choice: "lyricEffect", label: "Word effect", detail: "Each word gathers out of stars, sparks, petals, snow or bubbles. Shows on the lyrics page, in full screen and in the lyrics window." }} />
 			<SettingRow setting={{ preference: "revealLyrics", label: "Show words as they’re sung", detail: "Lines still to come stay hidden. Scroll to see them." }} />
 		</section>
+		<h2 class="mt-7 mb-3 text-lg font-semibold">Clock</h2>
+		<section class={card}>
+			<SettingRow setting={{ choice: "clock", label: "Size", detail: "Sits at the top of full screen and the screen saver. You can also right-click there to change it." }} />
+			{#if preferences.values.clock !== "Off"}
+				<SettingRow setting={{ choice: "clockStyle", label: "Style" }} />
+				<SettingRow setting={{ choice: "clockShows", label: "Show" }} />
+				<SettingRow setting={{ choice: "clockHours", label: "Hours" }} />
+			{/if}
+		</section>
 		<h2 class="mt-7 mb-3 text-lg font-semibold">Playback</h2>
 		<section class={card}>
 			<SettingRow setting={{

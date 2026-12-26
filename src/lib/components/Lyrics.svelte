@@ -12,12 +12,14 @@
 	import { ui } from "$lib/ui.svelte";
 	import { cn } from "$lib/utils";
 
-	let { class: className, stage = false, big = stage, none = $bindable(false) }: {
+	let { class: className, stage = false, big = stage, fadeAbove = false, none = $bindable(false) }: {
 		class?: string;
 		/** These are the full-screen lyrics. The others rest behind them. */
 		stage?: boolean;
 		/** These fill a page, so there's room for the effect you picked. */
 		big?: boolean;
+		/** Something sits right above, so lines already sung fade out before they reach it. */
+		fadeAbove?: boolean;
 		/** Set when the song has no lyrics to show. */
 		none?: boolean;
 	} = $props();
@@ -134,6 +136,7 @@
 		// Nothing is sung yet, so keep the opening lines easy to read.
 		if (active < 0) return `opacity:${Math.max(0.5, 1 - index * 0.12)};filter:blur(0px)`;
 		const away = Math.abs(index - active);
+		if (fadeAbove && index < active) return `opacity:${away === 1 ? 0.3 : 0};filter:blur(${away * 0.5}px)`;
 		return `opacity:${Math.max(big ? 0.06 : 0.22, 0.6 - away * 0.1)};filter:blur(${Math.min(away * 0.5, 2.5)}px)`;
 	}
 </script>
