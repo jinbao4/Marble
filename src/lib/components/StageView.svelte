@@ -18,6 +18,6 @@
 		<p class="text-muted-foreground mt-1 truncate text-[clamp(1rem,1.4vw,1.75rem)]">{track.artist}</p>
 	</div>
 	<div class={noLyrics ? "hidden" : "flex h-full min-w-0 flex-1 flex-col justify-center"}>
-		<Lyrics stage bind:none={noLyrics} class="h-full pt-[30vh] text-[clamp(2rem,3.6vw,4.75rem)] leading-[1.15] [--held:1.04]" />
+		<Lyrics stage bind:none={noLyrics} class="h-full pt-[30vh] text-[clamp(2rem,3.6vw,4.75rem)] leading-[1.15]" />
 	</div>
 {/if}

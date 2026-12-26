@@ -134,7 +134,7 @@
 		// Nothing is sung yet, so keep the opening lines easy to read.
 		if (active < 0) return `opacity:${Math.max(0.5, 1 - index * 0.12)};filter:blur(0px)`;
 		const away = Math.abs(index - active);
-		return `opacity:${Math.max(0.22, 0.6 - away * 0.1)};filter:blur(${Math.min(away * 0.5, 2.5)}px)`;
+		return `opacity:${Math.max(big ? 0.06 : 0.22, 0.6 - away * 0.1)};filter:blur(${Math.min(away * 0.5, 2.5)}px)`;
 	}
 </script>
 
@@ -163,7 +163,9 @@
 		aria-label="Lyrics"
 		class={cn(
 			// The side padding gives the glow room, so it isn't cut off at the edge.
-			"relative -mx-4 flex flex-col items-start gap-[0.7em] overflow-x-hidden overflow-y-auto px-4 text-2xl leading-tight font-extrabold tracking-tight [mask-image:linear-gradient(transparent,#000_var(--fade),#000_60%,#0008_80%,transparent)]",
+			"relative -mx-8 flex flex-col items-start gap-[0.7em] overflow-x-hidden overflow-y-auto px-8 text-2xl leading-tight font-extrabold tracking-tight",
+			// The big ones dim line by line instead. Fading blurred lines this way keeps the whole screen redrawing.
+			!big && "[mask-image:linear-gradient(transparent,#000_var(--fade),#000_60%,#0008_80%,transparent)]",
 			reveal && !browsing && "revealing",
 			atTop ? "[--fade:0%]" : "[--fade:15%]",
 			className,
@@ -258,13 +260,13 @@
 	}
 	[aria-current="true"] .lyric-word.now {
 		translate: 0 -0.06em;
-		scale: 1.04;
+		scale: 1.03;
 		filter: drop-shadow(0 0 0.45em color-mix(in oklab, var(--foreground) 70%, transparent));
 		transition-duration: var(--sweep, 300ms), 250ms, 250ms, 250ms;
 	}
 	/* A long word keeps swelling for as long as it's sung. */
 	[aria-current="true"] .lyric-word.now.held {
-		scale: var(--held, 1.09);
+		scale: 1.04;
 		filter: drop-shadow(0 0 0.6em color-mix(in oklab, var(--foreground) 85%, transparent));
 		transition-duration: var(--sweep), 400ms, var(--sweep), var(--sweep);
 	}
