@@ -84,7 +84,13 @@ impl ProxyConfig {
         } else if matches!(self.kind, ProxyKind::None) {
             builder = builder.no_proxy();
         }
-        Ok(builder.build()?)
+        // Songs start minutes apart. Keeping the connection open spares each one a new handshake.
+        Ok(builder
+            .pool_idle_timeout(std::time::Duration::from_secs(15 * 60))
+            .http2_keep_alive_interval(std::time::Duration::from_secs(45))
+            .http2_keep_alive_timeout(std::time::Duration::from_secs(5))
+            .http2_keep_alive_while_idle(true)
+            .build()?)
     }
 }
 
