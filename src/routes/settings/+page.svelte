@@ -16,6 +16,7 @@
 	import { spotifySettings } from "$lib/spotifySettings";
 	import { spotifyData } from "$lib/spotifyData.svelte";
 	import { themes } from "$lib/themes.svelte";
+	import { updates } from "$lib/updates.svelte";
 
 	const local = $derived(page.url.searchParams.get("tab") === "ssc");
 	const card = "bg-card divide-border divide-y rounded-xl px-4 @lg:px-5";
@@ -33,6 +34,16 @@
 			: "Estimated from successful requests by Marble on this Mac.";
 		return usage.saved ? note : note + " The count couldn’t be saved.";
 	});
+
+	const updateHint = $derived({
+		idle: "Checks GitHub for new versions.",
+		checking: "Checking GitHub…",
+		current: "You have the newest version.",
+		available: `Marble ${updates.version} is out.`,
+		installing: `Getting Marble ${updates.version}…`,
+		ready: `Marble ${updates.version} is ready. Restart to use it.`,
+		failed: updates.error,
+	}[updates.status]);
 
 	// Refresh on playback changes and age out old entries while Settings is open.
 	$effect(() => {
@@ -149,6 +160,21 @@
 			<SettingRow setting={{ preference: "autoAdvance", label: "Play next song", detail: "Continue through a playlist when the current song ends." }} />
 			<SettingRow setting={{ preference: "preload", label: "Prepare tracks in advance", detail: "Prepare songs when you point at or press them, and the next song in the last five seconds of playback." }} />
 			<SettingRow setting={{ preference: "rememberQueue", label: "Remember my queue", detail: "Reopen paused at the last Spotify song and position on this Mac. Private sessions and local files stay out. Turning this off clears the saved queue." }} />
+		</section>
+		<h2 class="mt-7 mb-3 text-lg font-semibold">Updates</h2>
+		<section class={card}>
+			<SettingRow setting={{ label: updates.current ? `Marble ${updates.current}` : "Marble", detail: updateHint }}>
+				{#if updates.status === "ready"}
+					<Button onclick={() => void updates.restart()}>Restart</Button>
+				{:else if updates.status === "available"}
+					<Button onclick={() => void updates.install()}>Update</Button>
+				{:else}
+					<Button variant="secondary" disabled={updates.busy} onclick={() => void updates.check()}>
+						<RefreshCw class={updates.busy ? "animate-spin" : ""} />Check now
+					</Button>
+				{/if}
+			</SettingRow>
+			<SettingRow setting={{ preference: "autoUpdate", label: "Update automatically", detail: "Get new versions in the background. Marble only restarts when you press Restart." }} />
 		</section>
 		<h2 class="mt-7 mb-3 text-lg font-semibold">History</h2>
 		<section class={card}>

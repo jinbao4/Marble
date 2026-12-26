@@ -15,6 +15,7 @@ const defaults = {
 	mediaOverlay: true,
 	minimizeOnClose: false,
 	autoplay: false,
+	autoUpdate: true,
 	mono: false,
 	normalize: false,
 	crossfade: false,

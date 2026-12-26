@@ -7,6 +7,7 @@
       "main"
     ],
     "permissions": [
+      "core:app:allow-version",
       "core:event:allow-listen",
       "core:event:allow-unlisten",
       "core:window:allow-minimize",
@@ -20,6 +21,9 @@
       "autostart:allow-disable",
       "allow-login-start",
       "allow-proxy-settings",
+      "allow-check-update",
+      "allow-install-update",
+      "allow-restart-app",
       "allow-open-spotify-settings",
       "allow-sign-in",
       "allow-spotify-profile",

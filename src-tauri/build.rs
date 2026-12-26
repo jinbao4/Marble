@@ -4,6 +4,9 @@ fn main() {
     let commands = &[
         "login_start",
         "proxy_settings",
+        "check_update",
+        "install_update",
+        "restart_app",
         "open_spotify_settings",
         "sign_in",
         "spotify_profile",

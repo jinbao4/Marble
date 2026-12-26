@@ -23,6 +23,7 @@
 	import { player } from "$lib/player.svelte";
 	import { spotifyData } from "$lib/spotifyData.svelte";
 	import { ui } from "$lib/ui.svelte";
+	import { updates } from "$lib/updates.svelte";
 	import { applyZoom, bindZoom } from "$lib/zoom";
 
 	let { children } = $props();
@@ -31,6 +32,7 @@
 
 	onMount(() => player.start());
 	onMount(bindZoom);
+	onMount(() => updates.start());
 	$effect(() => void applyZoom(preferences.values.zoom).catch((error) => toast.error(errorText(error))));
 	onMount(() => watchWindow((error) => toast.error(errorText(error))));
 	$effect(() => player.applyAudioSettings());
@@ -73,6 +75,23 @@
 	});
 	$effect(() => {
 		if (playing && untrack(() => preferences.values.openNowPlaying)) ui.nowPlayingOpen = true;
+	});
+
+	// A new version says so once. Restarting is always up to you.
+	const update = $derived(updates.status);
+	$effect(() => {
+		if (update !== "ready" && update !== "available") return;
+		const ready = update === "ready";
+		// With automatic updates on, "available" only lasts until the download starts.
+		if (!ready && untrack(() => preferences.values.autoUpdate)) return;
+		untrack(() => toast(`Marble ${updates.version} is ${ready ? "ready" : "out"}`, {
+			id: "marble-update",
+			description: updates.notes || (ready ? "Restart to use it. Your song and place are kept." : undefined),
+			duration: Infinity,
+			action: ready
+				? { label: "Restart", onClick: () => void updates.restart() }
+				: { label: "Update", onClick: () => void updates.install() },
+		}));
 	});
 
 	// Errors pop up as a note. Closing it, or the next action, clears the error.

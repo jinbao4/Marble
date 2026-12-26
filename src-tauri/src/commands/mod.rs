@@ -8,3 +8,4 @@ pub mod lyrics;
 pub mod media;
 pub mod podcasts;
 pub mod settings;
+pub mod updates;

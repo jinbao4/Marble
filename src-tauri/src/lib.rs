@@ -25,6 +25,7 @@ pub fn run() {
                 .arg("--login")
                 .build(),
         )
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             debug::init(app.handle());
             let cooldown = app.path().app_cache_dir().ok().and_then(|dir| {
@@ -43,6 +44,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             login_start,
             commands::settings::proxy_settings,
+            commands::updates::check_update,
+            commands::updates::install_update,
+            commands::updates::restart_app,
             commands::settings::open_spotify_settings,
             commands::auth::sign_in,
             commands::auth::spotify_profile,

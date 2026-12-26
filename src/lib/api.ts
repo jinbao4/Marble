@@ -78,3 +78,7 @@ export const changeStartup = (enable: boolean) =>
 export const openSpotifySettings = () => invoke<void>("open_spotify_settings");
 export type ProxyConfig = { kind: "System" | "No proxy" | "HTTP" | "SOCKS4" | "SOCKS5"; address: string };
 export const proxySettings = (config?: ProxyConfig) => invoke<ProxyConfig>("proxy_settings", { config });
+
+export const checkUpdate = () => invoke<{ version: string; notes: string } | null>("check_update");
+export const installUpdate = () => invoke<void>("install_update");
+export const restartApp = () => invoke<void>("restart_app");
