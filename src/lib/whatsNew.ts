@@ -1,15 +1,20 @@
 export type News = {
 	version: string;
-	points: { icon: "sparkles" | "next" | "screen" | "saver" | "light" | "list"; name: string; text: string }[];
+	points: { icon: "sparkles" | "moon" | "monitor" | "sort" | "palette" | "keyboard" | "next" | "screen" | "saver" | "light" | "list"; name: string; text: string }[];
 };
 
 /** Shown once after each update, newest first. `bun run release` also uses it for the notes on GitHub. */
 export const releases: News[] = [
 	{
-		version: "0.3.1",
+		version: "0.4.0",
 		points: [
-			{ icon: "next", name: "Songs start sooner", text: "Marble stays connected to Spotify between songs and gets the next one ready earlier." },
-			{ icon: "sparkles", name: "What’s new", text: "You’ll see this once after every update. It’s in Settings if you want it again." },
+			{ icon: "moon", name: "Sleep timer", text: "Fade out after a while, or stop when the song ends. It’s in the ⋯ menu by the volume." },
+			{ icon: "monitor", name: "Lyrics window", text: "Keep the lyrics open beside your work. With a second display, they fill it." },
+			{ icon: "sparkles", name: "Lyric effects", text: "Words gather out of stars, sparks, petals, snow or bubbles. Pick one in Settings." },
+			{ icon: "sort", name: "Sort playlists", text: "By title, artist, album or length. Marble remembers each one." },
+			{ icon: "palette", name: "Buttons match the cover", text: "Turn it on in Settings, with any theme." },
+			{ icon: "keyboard", name: "Control it from anywhere", text: "Set shortcuts that work in other apps, or add Marble to the menu bar." },
+			{ icon: "next", name: "Songs start sooner", text: "Marble stays connected between songs, and tries again when Spotify’s server fails." },
 		],
 	},
 	{
