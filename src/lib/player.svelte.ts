@@ -3,6 +3,7 @@ import {
 	errorText,
 	fairplayCertificate,
 	fairplayLicense,
+	mac,
 	nowPlaying,
 	resolveMedia,
 	resolveEpisode,
@@ -77,6 +78,9 @@ interface LoadedSong {
 }
 
 const SESSION_NOTICE = "Your Spotify session ended. Sign in again to continue.";
+
+/** Spotify songs need Apple's copy protection, which only a Mac has. Without it there's no point asking for them. */
+const canUnlock = () => typeof window !== "undefined" && !!window.WebKitMediaKeys;
 
 class Player {
 	now = $state<NowPlaying | null>(null);
@@ -361,7 +365,7 @@ class Player {
 	}
 
 	prepare(track?: Track) {
-		if (this.sessionInterrupted || this.#estimated || Date.now() < this.#retryAt) return;
+		if (this.sessionInterrupted || this.#estimated || Date.now() < this.#retryAt || !canUnlock()) return;
 		if (!preferences.values.preload || !track || !this.signedIn || this.#resolving || this.buffering) return;
 		if (isLocal(track.uri) || episode(track.uri) || this.#track?.uri === track.uri || this.#hasSong(track.uri)) return;
 		this.#lookup(track.uri);
@@ -891,15 +895,17 @@ class Player {
 				if (request === this.#request && !this.#failed) this.#played(track);
 				return;
 			}
+			if (!canUnlock()) {
+				throw new Error(mac
+					? "This Mac can’t play Spotify’s protected songs."
+					: "Spotify songs don’t play on Windows yet. Podcasts and your own files do.");
+			}
 			const started = performance.now();
 			void this.#getCertificate();
 			const { result, prepared } = this.#lookup(track.uri);
 			const media = await result;
 			const resolved = performance.now();
 			if (request !== this.#request) return;
-			if (typeof this.#audio.webkitSetMediaKeys !== "function" || !window.WebKitMediaKeys) {
-				throw new Error("Protected Spotify playback currently requires macOS FairPlay.");
-			}
 			this.#resolving = false;
 			// Setting src starts native HLS loading. play() can begin as soon as WebKit is ready.
 			// Reserve the fifth slot only once a new stream is ready to load.

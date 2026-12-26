@@ -112,7 +112,109 @@ mod mac {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+/// The session in a file only this Windows account can open. Windows holds the key.
+#[cfg(windows)]
+mod windows {
+    use super::*;
+    use std::{io::ErrorKind, path::PathBuf, ptr::null_mut};
+    use windows_sys::Win32::{
+        Foundation::LocalFree,
+        Security::Cryptography::{
+            CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN, CryptProtectData, CryptUnprotectData,
+        },
+    };
+
+    pub(super) struct Locked(pub(super) PathBuf);
+
+    fn marble() -> Locked {
+        let home = std::env::var_os("LOCALAPPDATA").unwrap_or_default();
+        Locked(PathBuf::from(home).join("local.ssc.app").join("session.v1"))
+    }
+
+    impl Vault for SystemVault {
+        fn load(&self) -> Result<Option<Vec<u8>>> {
+            marble().load()
+        }
+        fn store(&self, bytes: &[u8]) -> Result<()> {
+            marble().store(bytes)
+        }
+        fn remove(&self) -> Result<()> {
+            marble().remove()
+        }
+    }
+
+    impl Vault for Locked {
+        fn load(&self) -> Result<Option<Vec<u8>>> {
+            // A file that's missing, damaged or from another account just means signing in again.
+            Ok(std::fs::read(&self.0)
+                .ok()
+                .and_then(|bytes| protect(&bytes, false)))
+        }
+
+        fn store(&self, bytes: &[u8]) -> Result<()> {
+            let failed = || Error::Other("Couldn’t save the Spotify session.".into());
+            let locked = protect(bytes, true).ok_or_else(failed)?;
+            if let Some(folder) = self.0.parent() {
+                std::fs::create_dir_all(folder).map_err(|_| failed())?;
+            }
+            std::fs::write(&self.0, locked).map_err(|_| failed())
+        }
+
+        fn remove(&self) -> Result<()> {
+            match std::fs::remove_file(&self.0) {
+                Err(e) if e.kind() != ErrorKind::NotFound => Err(Error::Other(
+                    "Marble couldn’t remove its saved session. Try signing out again.".into(),
+                )),
+                _ => Ok(()),
+            }
+        }
+    }
+
+    fn protect(bytes: &[u8], lock: bool) -> Option<Vec<u8>> {
+        let input = CRYPT_INTEGER_BLOB {
+            cbData: u32::try_from(bytes.len()).ok()?,
+            pbData: bytes.as_ptr().cast_mut(),
+        };
+        let mut output = CRYPT_INTEGER_BLOB {
+            cbData: 0,
+            pbData: null_mut(),
+        };
+        let (none, quiet) = (null_mut(), CRYPTPROTECT_UI_FORBIDDEN);
+        // SAFETY: `input` points at `bytes`, which Windows only reads and which outlives the call.
+        // On success `output` is Windows' own buffer of `cbData` bytes. It's copied, then freed once.
+        unsafe {
+            let done = if lock {
+                CryptProtectData(
+                    &input,
+                    null_mut(),
+                    null_mut(),
+                    none,
+                    null_mut(),
+                    quiet,
+                    &mut output,
+                )
+            } else {
+                CryptUnprotectData(
+                    &input,
+                    null_mut(),
+                    null_mut(),
+                    none,
+                    null_mut(),
+                    quiet,
+                    &mut output,
+                )
+            };
+            if done == 0 || output.pbData.is_null() {
+                return None;
+            }
+            let copy = std::slice::from_raw_parts(output.pbData, output.cbData as usize).to_vec();
+            LocalFree(output.pbData.cast());
+            Some(copy)
+        }
+    }
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
 impl Vault for SystemVault {
     fn load(&self) -> Result<Option<Vec<u8>>> {
         Ok(None)
@@ -302,6 +404,29 @@ mod tests {
             expiry_source: ExpirySource::Reported,
             anonymous: false,
         }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_keeps_the_session_locked_on_disk() {
+        let file = std::env::temp_dir().join(format!("marble-{}", uuid::Uuid::new_v4()));
+        let vault = super::windows::Locked(file.clone());
+        assert!(vault.load().unwrap().is_none());
+        let identity = example();
+        let mut state = Session::default();
+        state.signed_in(identity.clone());
+        state.confirm(&vault, &identity).unwrap();
+        let saved = std::fs::read(&file).unwrap();
+        assert!(!String::from_utf8_lossy(&saved).contains("client"));
+        let mut reopened = Session::default();
+        reopened.restore(&vault).unwrap();
+        assert!(reopened.current.as_ref() == Some(&identity));
+        // A damaged file means signing in again, not an error.
+        std::fs::write(&file, b"damaged").unwrap();
+        assert!(vault.load().unwrap().is_none());
+        reopened.sign_out(&vault).unwrap();
+        assert!(!file.exists());
+        vault.remove().unwrap();
     }
 
     #[cfg(target_os = "macos")]

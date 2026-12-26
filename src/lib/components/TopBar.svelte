@@ -9,7 +9,7 @@
 	import Search from "@lucide/svelte/icons/search";
 	import X from "@lucide/svelte/icons/x";
 	import { getCurrentWindow } from "@tauri-apps/api/window";
-	import { desktop, errorText, signIn } from "$lib/api";
+	import { desktop, errorText, mac as onMac, signIn } from "$lib/api";
 	import * as Tooltip from "$lib/components/ui/tooltip";
 	import IconButton from "$lib/components/IconButton.svelte";
 	import ProfileMenu from "$lib/components/ProfileMenu.svelte";
@@ -23,8 +23,8 @@
 	let input = $state<HTMLInputElement>();
 
 	// On a Mac, the window's own buttons sit inside this bar, except in full screen.
-	const mac = desktop() && navigator.userAgent.includes("Mac");
-	const shortcut = typeof navigator !== "undefined" && navigator.userAgent.includes("Mac") ? "⌘ K" : "Ctrl K";
+	const mac = desktop() && onMac;
+	const shortcut = onMac ? "⌘ K" : "Ctrl K";
 	let fullscreen = $state(false);
 	$effect(() => {
 		if (!mac) return;

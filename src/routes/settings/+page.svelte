@@ -5,7 +5,7 @@
 	import Plus from "@lucide/svelte/icons/plus";
 	import RefreshCw from "@lucide/svelte/icons/refresh-cw";
 	import Settings2 from "@lucide/svelte/icons/settings-2";
-	import { openSpotifyAccount, signIn, errorText, unlockUsage, type UnlockUsage } from "$lib/api";
+	import { mac, openSpotifyAccount, signIn, errorText, unlockUsage, type UnlockUsage } from "$lib/api";
 	import ProfileAvatar from "$lib/components/ProfileAvatar.svelte";
 	import SettingRow from "$lib/components/SettingRow.svelte";
 	import SpotifyIcon from "$lib/components/SpotifyIcon.svelte";
@@ -28,10 +28,10 @@
 	const playing = $derived(player.now?.playing);
 	const usageHint = $derived.by(() => {
 		if (unavailable) return "Marble couldn’t read the unlock count.";
-		if (!usage) return "Checking this Mac…";
+		if (!usage) return "Checking…";
 		const note = usage.count >= 35
 			? "Playback may be limited around 40 unlocks. Spotify hasn’t confirmed that estimate."
-			: "Estimated from successful requests by Marble on this Mac.";
+			: "Estimated from successful requests by Marble on this computer.";
 		return usage.saved ? note : note + " The count couldn’t be saved.";
 	});
 
@@ -134,7 +134,7 @@
 		<h2 class="mt-6 mb-3 text-lg font-semibold">Appearance</h2>
 		<section class={card}>
 			<SettingRow setting={{ label: "Theme", detail: themes.current }}><ThemeMenu /></SettingRow>
-			<SettingRow setting={{ label: "Zoom", detail: "Make everything bigger or smaller. ⌘+ and ⌘− work anywhere, and ⌘0 resets it." }}>
+			<SettingRow setting={{ label: "Zoom", detail: `Make everything bigger or smaller. ${mac ? "⌘+ and ⌘− work anywhere, and ⌘0" : "Ctrl+ and Ctrl− work anywhere, and Ctrl 0"} resets it.` }}>
 				<div class="flex items-center gap-1">
 					<Button variant="secondary" size="icon" aria-label="Zoom out" disabled={preferences.values.zoom <= zoom.min} onclick={() => preferences.zoomBy(-1)}><Minus /></Button>
 					<button class="hover:bg-accent focus-visible:ring-ring/50 h-8 w-14 rounded-lg text-sm tabular-nums transition-colors duration-200 outline-none focus-visible:ring-3" title="Reset zoom" onclick={() => preferences.resetZoom()}>{preferences.values.zoom}%</button>
@@ -161,7 +161,7 @@
 			</SettingRow>
 			<SettingRow setting={{ preference: "autoAdvance", label: "Play next song", detail: "Continue through a playlist when the current song ends." }} />
 			<SettingRow setting={{ preference: "preload", label: "Prepare tracks in advance", detail: "Prepare songs when you point at or press them, and the next song in the last five seconds of playback." }} />
-			<SettingRow setting={{ preference: "rememberQueue", label: "Remember my queue", detail: "Reopen paused at the last Spotify song and position on this Mac. Private sessions and local files stay out. Turning this off clears the saved queue." }} />
+			<SettingRow setting={{ preference: "rememberQueue", label: "Remember my queue", detail: "Reopen paused at the last Spotify song and position on this computer. Private sessions and local files stay out. Turning this off clears the saved queue." }} />
 		</section>
 		<h2 class="mt-7 mb-3 text-lg font-semibold">Updates</h2>
 		<section class={card}>

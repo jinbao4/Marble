@@ -17,6 +17,7 @@
 	import Shuffle from "@lucide/svelte/icons/shuffle";
 	import SkipBack from "@lucide/svelte/icons/skip-back";
 	import SkipForward from "@lucide/svelte/icons/skip-forward";
+	import { mac } from "$lib/api";
 	import Artwork from "$lib/components/Artwork.svelte";
 	import ExplicitBadge from "$lib/components/ExplicitBadge.svelte";
 	import { collectSongs, findNamed, findSongs, placeNames, shuffled, type Found, type Song } from "$lib/finder";
@@ -46,7 +47,6 @@
 	let selected = $state(0);
 	let list = $state<HTMLElement>();
 	const wanted = $derived(query.trim());
-	const mac = typeof navigator !== "undefined" && navigator.userAgent.includes("Mac");
 
 	const songs = $derived(collectSongs(songIndex.lists));
 	const actions = $derived.by((): Action[] => [

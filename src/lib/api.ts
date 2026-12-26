@@ -70,6 +70,8 @@ export function errorText(e: unknown): string {
 }
 
 export const desktop = () => typeof window !== "undefined" && isTauri();
+/** Whether this is a Mac. Otherwise it's Windows or Linux. */
+export const mac = typeof navigator !== "undefined" && navigator.userAgent.includes("Mac");
 export const loginStart = () => invoke<boolean>("login_start");
 /** Stops the display from dimming. */
 export const keepAwake = (on: boolean) => (desktop() ? invoke<void>("keep_awake", { on }) : Promise.resolve());

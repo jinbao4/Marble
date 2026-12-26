@@ -8,7 +8,7 @@ export function watchWindow(onError: (error: unknown) => void) {
 	const current = getCurrentWindow();
 	let disposed = false;
 	const warning = current.listen("session-save-failed", () => {
-		onError(new Error("Marble couldn’t save your session in Keychain. You may need to sign in next time."));
+		onError(new Error("Marble couldn’t save your session. You may need to sign in next time."));
 	}).catch(onError);
 	const listener = current.onCloseRequested(async (event) => {
 		if (disposed || !preferences.values.minimizeOnClose) return;
