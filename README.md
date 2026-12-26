@@ -31,6 +31,12 @@ Free Spotify client for Mac. Windows soon.
 - Podcasts
 - Auto updates
 
+## Built with
+
+<img width="100%" src="docs/stack.svg">
+
+Theme colours are from [spicetify-themes](https://github.com/spicetify/spicetify-themes) (MIT).
+
 ## Install
 
 M1 or newer, macOS 14+.
@@ -83,9 +89,3 @@ They come from [LRCLIB](https://lrclib.net). You can add them there.
 ## AI
 
 Some of the code, the design and this README were made with AI and I'm fine with that. AI pull requests are ok too, just test them first. See [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## Built with
-
-<img width="100%" src="docs/stack.svg">
-
-Theme colours are from [spicetify-themes](https://github.com/spicetify/spicetify-themes) (MIT).
