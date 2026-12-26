@@ -1601,3 +1601,20 @@ test("stopping after a song doesn't carry over to something else you play", () =
 		player.signedOut();
 		expect(player.stopAfterSong).toBe(false);
 	}));
+
+test("coming back from another device picks up its song and position", () =>
+	withPlayer(async (player, audio, _session, attempts) => {
+		await player.playList("mix", ["A", "B", "C"].map((uri) => ({ uri })));
+		expect(player.upcoming).toEqual(["A", "B", "C"]);
+		player.pause();
+		const before = attempts();
+		player.takeOver("gone", 5000);
+		expect(player.now.track.uri).toBe("A");
+		expect(attempts()).toBe(before);
+		player.takeOver("C", 42_000);
+		await Bun.sleep(0);
+		expect(player.now.track.uri).toBe("C");
+		expect(player.positionMs).toBe(42_000);
+		expect(attempts()).toBe(before + 1);
+		expect(player.upcoming).toEqual(["C"]);
+	}));

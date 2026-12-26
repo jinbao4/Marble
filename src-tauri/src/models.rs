@@ -177,6 +177,14 @@ pub struct GenreSection {
     pub playlists: Vec<Playlist>,
 }
 
+/// A song and how far into it.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Spot {
+    pub uri: String,
+    pub position_ms: u64,
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Device {

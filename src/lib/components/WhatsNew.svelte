@@ -3,6 +3,7 @@
 	import type { Component } from "svelte";
 	import ArrowDownUp from "@lucide/svelte/icons/arrow-down-up";
 	import Clock from "@lucide/svelte/icons/clock";
+	import Compass from "@lucide/svelte/icons/compass";
 	import Feather from "@lucide/svelte/icons/feather";
 	import Keyboard from "@lucide/svelte/icons/keyboard";
 	import ListMusic from "@lucide/svelte/icons/list-music";
@@ -12,6 +13,7 @@
 	import MousePointerClick from "@lucide/svelte/icons/mouse-pointer-click";
 	import MoonStar from "@lucide/svelte/icons/moon-star";
 	import SkipForward from "@lucide/svelte/icons/skip-forward";
+	import Radio from "@lucide/svelte/icons/radio";
 	import Sparkles from "@lucide/svelte/icons/sparkles";
 	import { Button } from "$lib/components/ui/button";
 	import { ui } from "$lib/ui.svelte";
@@ -19,7 +21,7 @@
 	import type { News } from "$lib/whatsNew";
 
 	const icons: Record<News["points"][number]["icon"], Component> = {
-		sparkles: Sparkles, moon: Moon, monitor: MonitorUp, sort: ArrowDownUp, clock: Clock, click: MousePointerClick, keyboard: Keyboard, next: SkipForward, screen: Maximize, saver: MoonStar, light: Feather, list: ListMusic,
+		compass: Compass, radio: Radio, sparkles: Sparkles, moon: Moon, monitor: MonitorUp, sort: ArrowDownUp, clock: Clock, click: MousePointerClick, keyboard: Keyboard, next: SkipForward, screen: Maximize, saver: MoonStar, light: Feather, list: ListMusic,
 	};
 	const news = $derived(updates.news.map(({ version, points }) => ({ version, points: points.map((point) => ({ ...point, Icon: icons[point.icon] })) })));
 	let done = $state<HTMLElement | null>(null);

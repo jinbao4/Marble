@@ -57,8 +57,9 @@ export const setFollowing = (uri: string, following: boolean) => invoke<void>("s
 export const coverVideo = (uri: string) => invoke<string | null>("cover_video", { uri });
 export const previews = () => invoke<Preview[]>("previews");
 export const genres = () => invoke<Genre[]>("genres");
-export const devices = () => invoke<Device[]>("devices");
-export const playOn = (id: string) => invoke<void>("play_on", { id });
+export const devices = (playing: boolean) => invoke<Device[]>("devices", { playing });
+export const playOn = (id: string, uris: string[], positionMs: number) =>
+	invoke<{ uri: string; positionMs: number } | null>("play_on", { id, uris, positionMs });
 export const genre = (uri: string) => invoke<GenrePage>("genre", { uri });
 
 export function toAppError(e: unknown): AppError {

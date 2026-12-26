@@ -10,7 +10,8 @@ use crate::{
     state::{AppState, artwork, catalog_uri, credits, parse_track},
 };
 
-const OVERVIEW: &str = "1ac33ddab5d39a3a9c27802774e6d78b9405cc188c6f75aed007df2a32737c72";
+pub(super) const OVERVIEW: &str =
+    "1ac33ddab5d39a3a9c27802774e6d78b9405cc188c6f75aed007df2a32737c72";
 const DISCOGRAPHY: &str = "5e07d323febb57b4a56a42abbf781490e58764aa45feb6e3dc0591564fc56599";
 const ALBUM: &str = "0b6ce3511e1b02e4a40fa95440f992acbe85080eb308af9194322d708fc1914f";
 const PAGE_SIZE: usize = 50;

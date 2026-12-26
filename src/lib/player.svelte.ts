@@ -699,6 +699,21 @@ class Player {
 		return this.#navigate(0, false);
 	}
 
+	/** The current song and what follows it, for another device. */
+	get upcoming() { return this.#queue.current ? this.#queue.items.slice(this.#queue.cursor, this.#queue.cursor + 100).map((item) => item.track.uri) : []; }
+
+	/** Carries on from where another device got to. */
+	takeOver(uri: string, positionMs: number) {
+		const { items, cursor } = this.#queue;
+		const at = items.findIndex((item, i) => i >= cursor && item.track.uri === uri);
+		if (at < 0 || this.now?.playing) return;
+		if (at !== cursor) {
+			this.#queue = this.#queue.at(at);
+			this.#park(items[at].track, positionMs);
+		} else this.send({ action: "seek", value: positionMs });
+		this.send({ action: "toggle" });
+	}
+
 	toggleRepeat() {
 		if (!this.#queue.current) return;
 		this.repeat = !this.repeat;
@@ -732,6 +747,12 @@ class Player {
 		}
 
 		// A skip selects a song. Only Play may try an unconfirmed unlock.
+		this.#waiting = "paused";
+		this.#park(track, this.#interruptedSong?.uri === track.uri ? this.#interruptedSong.positionMs : 0);
+	}
+
+	/** Shows a song, paused, without loading it. */
+	#park(track: Track, positionMs: number) {
 		this.#request++;
 		this.#resolving = true;
 		this.#closeLocal();
@@ -742,8 +763,7 @@ class Player {
 			this.#stream.load();
 		}
 		this.#track = track;
-		this.positionMs = this.#interruptedSong?.uri === track.uri ? this.#interruptedSong.positionMs : 0;
-		this.#waiting = "paused";
+		this.positionMs = positionMs;
 		this.#parked = true;
 		this.#failed = false;
 		this.#resolving = false;

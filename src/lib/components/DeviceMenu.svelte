@@ -4,6 +4,7 @@
 	import Smartphone from "@lucide/svelte/icons/smartphone";
 	import Speaker from "@lucide/svelte/icons/speaker";
 	import Tv from "@lucide/svelte/icons/tv";
+	import { untrack } from "svelte";
 	import { toast } from "svelte-sonner";
 	import { devices, errorText, playOn } from "$lib/api";
 	import * as Menu from "$lib/components/ui/dropdown-menu";
@@ -22,7 +23,7 @@
 		if (!open) return;
 		error = "";
 		let current = true;
-		devices().then((found) => { if (current) list = found; }, (e) => { if (current) error = errorText(e); });
+		devices(untrack(() => !!player.now?.playing)).then((found) => { if (current) list = found; }, (e) => { if (current) error = errorText(e); });
 		return () => (current = false);
 	});
 
@@ -30,8 +31,12 @@
 		if (device.active) return;
 		moving = device.id;
 		try {
-			await playOn(device.id);
+			// Music that's already on another device keeps its own queue.
+			const uris = device.here || !elsewhere ? player.upcoming : [];
+			const spot = await playOn(device.id, uris, Math.round(player.playheadMs() ?? player.positionMs));
 			if (!device.here) player.pause();
+			else if (spot) player.takeOver(spot.uri, spot.positionMs);
+			else if (!player.now?.playing) player.send({ action: "toggle" });
 			list = list?.map((other) => ({ ...other, active: other.id === device.id })) ?? null;
 			toast.success(`Playing on ${device.name}`, { id: "marble-device", duration: 2200 });
 		} catch (e) {

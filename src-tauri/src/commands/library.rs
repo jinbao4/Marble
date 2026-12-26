@@ -228,7 +228,7 @@ fn collect_daily_mixes(sections: &Value, mixes: &mut Vec<Playlist>) -> Result<()
 // Covers show at about this many pixels. Bigger ones only take more memory.
 const COVER: u64 = 300;
 
-fn playlist(data: &Value) -> Option<Playlist> {
+pub(super) fn playlist(data: &Value) -> Option<Playlist> {
     let uri = data["uri"].as_str().filter(|uri| valid_playlist(uri))?;
     let name = data["name"]
         .as_str()
