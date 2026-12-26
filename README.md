@@ -4,6 +4,11 @@
 
 Free Spotify client for Mac. Windows soon.
 
+<img src="https://img.shields.io/github/v/release/jinbao4/Marble?label=version&style=flat-square&color=1ed760&labelColor=121212">
+<img src="https://img.shields.io/badge/macOS-14%2B-1ed760?logo=apple&logoColor=white&style=flat-square&color=1ed760&labelColor=121212">
+<img src="https://img.shields.io/badge/Windows-soon-1ed760?style=flat-square&color=1ed760&labelColor=121212">
+<img src="https://img.shields.io/github/last-commit/jinbao4/Marble/macos?style=flat-square&color=1ed760&labelColor=121212">
+
 <a href="https://github.com/jinbao4/Marble/releases/latest/download/Marble-mac-arm64.app.tar.gz"><img height="46" src="docs/download.svg"></a>&nbsp;
 <a href="#build"><img height="46" src="docs/build.svg"></a>
 
@@ -25,6 +30,7 @@ Free Spotify client for Mac. Windows soon.
 ## Features
 
 - Synced lyrics
+- Full screen that turns into a screen saver when you leave it alone
 - 100+ Spicetify themes, or import your own `color.ini`
 - ⌘K to search every playlist you have
 - Liked Songs, folders, queue

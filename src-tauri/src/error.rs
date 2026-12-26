@@ -9,9 +9,14 @@ pub enum Error {
     /// The command exists but its body hasn't been written yet.
     NotImplemented(&'static str),
     InvalidInput(&'static str),
+    SessionEnded(&'static str),
     TrackUnavailable(&'static str),
-    /// Seconds until Marble will accept another playback request.
-    PlaybackLimited(u64),
+    /// Seconds until another playback request is worth making.
+    /// `estimated` is set when Spotify gave no wait and Marble suggests one.
+    PlaybackLimited {
+        seconds: u64,
+        estimated: bool,
+    },
     Network(String),
     Other(String),
 }

@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Marble",
-  "version": "0.1.0",
+  "version": "../package.json",
   "identifier": "local.ssc.app",
   "build": {
     "beforeDevCommand": "bun --bun run dev",
@@ -17,11 +17,25 @@
         "width": 1160,
         "height": 780,
         "minWidth": 760,
-        "minHeight": 420
+        "minHeight": 420,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "trafficLightPosition": {
+          "x": 16,
+          "y": 30
+        }
       }
     ],
     "security": {
       "csp": "default-src 'self'; media-src 'self' blob: http://127.0.0.1:* https://*.scdn.co https://*.spotifycdn.com https://*.spotify.com; img-src 'self' data: https://*.scdn.co https://*.spotifycdn.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQ3QTdDQ0VBRkU5MEFGQTIKUldTaXI1RCs2c3luMTBpclQ5RmJJYzRXK3AyNFlsbnlhVjdUNVdseUp4M2JVM2tta0FOQW5yb3QK",
+      "endpoints": [
+        "https://github.com/jinbao4/Marble/releases/latest/download/latest.json"
+      ]
     }
   },
   "bundle": {

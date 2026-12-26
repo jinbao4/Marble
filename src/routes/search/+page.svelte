@@ -1,4 +1,9 @@
 <script lang="ts">
+	import PodcastSearch from "$lib/components/PodcastSearch.svelte";
+	import LikeButton from "$lib/components/LikeButton.svelte";
+	import AlbumLink from "$lib/components/AlbumLink.svelte";
+	import ArtistLinks from "$lib/components/ArtistLinks.svelte";
+	import QueueActions from "$lib/components/QueueActions.svelte";
 	import ExplicitBadge from "$lib/components/ExplicitBadge.svelte";
 	import { errorText, search } from "$lib/api";
 	import { playTrack, prepareTrack } from "$lib/actions";
@@ -43,7 +48,7 @@
 	$effect(() => {
 		const q = query.trim();
 		clearTimeout(timer);
-		if (!q) {
+		if (!q || ui.podcastSearch || !player.signedIn) {
 			seq++;
 			results = null;
 			error = null;
@@ -57,8 +62,19 @@
 
 <h1 class="text-3xl font-bold tracking-tight">Search</h1>
 
+<div class="mt-4 flex gap-2" role="group" aria-label="Search type">
+	{#each ["Songs", "Podcasts"] as kind}
+		<button
+			class="bg-accent aria-pressed:bg-foreground aria-pressed:text-background hover:bg-muted rounded-lg px-4 py-1.5 text-sm font-medium"
+			aria-pressed={ui.podcastSearch === (kind === "Podcasts")}
+			onclick={() => ui.podcastSearch = kind === "Podcasts"}>{kind}</button>
+	{/each}
+</div>
+
 {#if !player.signedIn}
 	<p class="text-muted-foreground mt-6 text-sm">Sign in to Spotify to search.</p>
+{:else if ui.podcastSearch}
+	<PodcastSearch query={query.trim()} />
 {:else if error}
 	<p role="alert" class="text-destructive mt-6 text-sm">{error}</p>
 {:else if !query.trim()}
@@ -77,21 +93,23 @@
 {:else}
 	<ul class="-mx-2 mt-6 transition-opacity duration-200 {loading ? 'opacity-60' : ''}">
 		{#each results as track (track.uri)}
-			<li>
-				<button
-					class="hover:bg-accent focus-visible:ring-ring/50 flex w-full items-center gap-3 rounded-lg p-2 text-left text-sm transition-colors duration-200 outline-none focus-visible:ring-3"
-					{@attach prepareTrack(track)}
-					onclick={() => playTrack(track)}
-				>
-					<Artwork src={track.artwork} class="size-11" />
-					<span class="min-w-0 flex-1">
+			<li class="hover:bg-accent flex items-center rounded-lg pr-1">
+				<div class="group relative flex min-w-0 flex-1 items-center gap-3 rounded-lg p-2 text-left text-sm">
+					<button class="focus-visible:ring-ring/50 absolute inset-0 rounded-lg outline-none focus-visible:ring-3"
+						aria-label={`Play ${track.title} by ${track.artist}${track.explicit ? ", explicit" : ""}`}
+						{@attach prepareTrack(track)}
+						onclick={() => playTrack(track)}></button>
+					<Artwork small src={track.artwork} class="pointer-events-none size-11" />
+					<span class="pointer-events-none relative min-w-0 flex-1">
 						<span class="block truncate font-medium {player.now?.track.uri === track.uri ? 'text-primary' : ''}">
 							{track.title}
 						</span>
-						<span class="text-muted-foreground block truncate">{#if track.explicit}<ExplicitBadge />{/if}{track.artist}{track.album ? ` · ${track.album}` : ""}</span>
+						<span class="text-muted-foreground block truncate">{#if track.explicit}<ExplicitBadge />{/if}<ArtistLinks {track} />{#if track.album}{" · "}<AlbumLink {track} text={track.album} />{/if}</span>
 					</span>
-					<span class="text-muted-foreground tabular-nums">{formatTime(track.durationMs)}</span>
-				</button>
+					<span class="text-muted-foreground pointer-events-none relative tabular-nums">{formatTime(track.durationMs)}</span>
+				</div>
+				<LikeButton {track} />
+				<QueueActions {track} />
 			</li>
 		{/each}
 	</ul>

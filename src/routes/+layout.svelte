@@ -5,21 +5,29 @@
 	import { slide } from "svelte/transition";
 	import { afterNavigate, onNavigate } from "$app/navigation";
 	import { toast } from "svelte-sonner";
-	import NowPlayingPanel from "$lib/components/NowPlayingPanel.svelte";
 	import PlayerBar from "$lib/components/PlayerBar.svelte";
+	import QuickFind from "$lib/components/QuickFind.svelte";
+	import Stage from "$lib/components/Stage.svelte";
+	import SidePanel from "$lib/components/SidePanel.svelte";
 	import Sidebar from "$lib/components/Sidebar.svelte";
 	import Stars from "$lib/components/Stars.svelte";
+	import Ambience from "$lib/components/Ambience.svelte";
+	import { page } from "$app/state";
 	import TopBar from "$lib/components/TopBar.svelte";
 	import { Toaster } from "$lib/components/ui/sonner";
 	import * as Tooltip from "$lib/components/ui/tooltip";
 	import { errorText } from "$lib/api";
+	import { attention } from "$lib/attention.svelte";
 	import { watchWindow } from "$lib/desktop";
 	import { effects } from "$lib/effects.svelte";
+	import { warmLyrics } from "$lib/lyricsCache";
 	import { bindMediaKeys } from "$lib/mediaKeys";
 	import { preferences } from "$lib/preferences.svelte";
 	import { player } from "$lib/player.svelte";
+	import { bindSaver } from "$lib/saver";
 	import { spotifyData } from "$lib/spotifyData.svelte";
 	import { ui } from "$lib/ui.svelte";
+	import { updates } from "$lib/updates.svelte";
 	import { applyZoom, bindZoom } from "$lib/zoom";
 
 	let { children } = $props();
@@ -28,23 +36,84 @@
 
 	onMount(() => player.start());
 	onMount(bindZoom);
+	onMount(() => attention.watch());
+	onMount(bindSaver);
+	$effect(() => void document.documentElement.toggleAttribute("data-resting", attention.resting));
+
+	// F goes full screen, unless you're typing or in a menu.
+	function key(event: KeyboardEvent) {
+		if (event.key.toLowerCase() !== "f" || event.metaKey || event.ctrlKey || event.altKey || event.repeat || event.defaultPrevented) return;
+		if (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable], [role=menu], [role=listbox], [role=dialog]")) return;
+		if (player.now && !ui.stage && !ui.finder) ui.stage = "open";
+	}
+	onMount(() => updates.start());
 	$effect(() => void applyZoom(preferences.values.zoom).catch((error) => toast.error(errorText(error))));
 	onMount(() => watchWindow((error) => toast.error(errorText(error))));
-	onMount(() => bindMediaKeys((label) => toast(label, {
-		id: "ssc-media-key", description: player.now?.track.title, duration: 1800,
-	})));
 	$effect(() => player.applyAudioSettings());
 
 	// Pull Spotify library/home data once signed in (falls back to local recents).
 	$effect(() => {
-		if (player.signedIn) void spotifyData.refresh();
-		else spotifyData.clear();
+		// Only signing in or out should start this, not the lists it fills.
+		const signedIn = player.signedIn;
+		untrack(() => {
+			if (signedIn) void spotifyData.refresh();
+			else spotifyData.clear();
+		});
 	});
+
+	// Bring back the last queue, paused, once Spotify says whose it is.
+	$effect(() => {
+		const account = spotifyData.profile?.account;
+		if (account && player.signedIn) untrack(() => player.connectAccount(account));
+	});
+	$effect(() => {
+		void [preferences.values.rememberQueue, preferences.privateSession];
+		untrack(() => player.updateHistorySettings());
+	});
+
+	// Opening the lyrics hides the right-hand panel until they close.
+	$effect.pre(() => ui.setLyrics(page.url.pathname === "/lyrics"));
 
 	// Derived, so it only fires when the song changes and not on every time update.
 	const playing = $derived(player.now?.track.uri);
+	const isPlaying = $derived(!!player.now?.playing);
+	$effect(() => {
+		const keys = bindMediaKeys((label) => toast(label, {
+			id: "ssc-media-key", description: untrack(() => player.now?.track.title), duration: 1800,
+		}));
+		$effect(() => {
+			void playing;
+			keys.show(untrack(() => player.now?.track), isPlaying);
+		});
+		return keys.stop;
+	});
 	$effect(() => {
 		if (playing && untrack(() => preferences.values.openNowPlaying)) ui.nowPlayingOpen = true;
+	});
+
+	// Have the lyrics ready before they're opened, for this song and the next.
+	// The wait keeps skipping through songs from asking for every one.
+	$effect(() => {
+		if (!playing || !isPlaying) return;
+		const wait = setTimeout(() => untrack(() => warmLyrics(player.now?.track, player.adjacent(1))), 1200);
+		return () => clearTimeout(wait);
+	});
+
+	// A new version says so once. Restarting is always up to you.
+	const update = $derived(updates.status);
+	$effect(() => {
+		if (update !== "ready" && update !== "available") return;
+		const ready = update === "ready";
+		// With automatic updates on, "available" only lasts until the download starts.
+		if (!ready && untrack(() => preferences.values.autoUpdate)) return;
+		untrack(() => toast(`Marble ${updates.version} is ${ready ? "ready" : "out"}`, {
+			id: "marble-update",
+			description: updates.notes || (ready ? "Restart to use it. Your song and place are kept." : undefined),
+			duration: Infinity,
+			action: ready
+				? { label: "Restart", onClick: () => void updates.restart() }
+				: { label: "Update", onClick: () => void updates.install() },
+		}));
 	});
 
 	// Errors pop up as a note. Closing it, or the next action, clears the error.
@@ -56,13 +125,16 @@
 			if (current) player.error = null;
 		};
 		const id = untrack(() =>
-			toast.error(message, { duration: 8000, onDismiss: clear, onAutoClose: clear }),
+			toast.error(message, { id: "ssc-player-error", duration: 8000, onDismiss: clear, onAutoClose: clear }),
 		);
 		return () => {
 			current = false;
 			toast.dismiss(id);
 		};
 	});
+
+	// These pages already glow with the colours of what they show.
+	const ownColours = ["/lyrics", "/playlist", "/artist", "/album"];
 
 	// Cross-fade between pages where the webview supports it.
 	onNavigate((navigation) => {
@@ -85,30 +157,35 @@
 	});
 </script>
 
+<svelte:window onkeydown={key} />
+
 <Tooltip.Provider delayDuration={400}>
-	<div data-shell data-stars={effects.stars || undefined} class="bg-sidebar text-foreground fixed inset-0 isolate flex flex-col overflow-hidden">
+	<div data-shell data-covered={ui.covered || undefined} inert={!!ui.stage} data-stars={effects.stars || undefined} class="bg-sidebar text-foreground fixed inset-0 isolate flex flex-col overflow-hidden">
 		{#if effects.stars}<Stars />{/if}
 		<TopBar />
-		<div class="relative flex min-h-0 flex-1 px-(--gap)">
+		<div class="relative flex min-h-0 flex-1 px-(--gap) pb-(--gap)">
 			<Sidebar />
 			<main
 				bind:this={main}
 				data-part="page"
-				class="bg-background @container relative min-w-0 flex-1 overflow-y-auto rounded-(--panel-radius) p-6 [view-transition-name:page]"
+				class="bg-background @container relative isolate min-w-0 flex-1 overflow-y-auto rounded-(--panel-radius) p-6 [view-transition-name:page]"
 			>
+				{#if !ownColours.includes(page.url.pathname)}<Ambience shape="top" />{/if}
 				{@render children()}
 			</main>
-			{#if ui.nowPlayingOpen}
+			{#if ui.panel}
 				<!-- Floats over the page in a small window instead of squeezing it. -->
 				<div
 					class="ml-(--gap) flex min-h-0 shrink-0 rounded-(--panel-radius) max-[900px]:absolute max-[900px]:inset-y-0 max-[900px]:right-2 max-[900px]:z-10 max-[900px]:shadow-2xl"
 					transition:slide={{ axis: "x", duration }}
 				>
-					<NowPlayingPanel />
+					<SidePanel />
 				</div>
 			{/if}
 		</div>
 		<PlayerBar />
 	</div>
+	{#if ui.stage}<Stage />{/if}
+	<QuickFind />
 	<Toaster position="bottom-right" offset={{ bottom: 104, right: 16 }} closeButton />
 </Tooltip.Provider>

@@ -55,12 +55,9 @@ pub async fn resolve_media(
         .header("Referer", "https://open.spotify.com/")
         .send()
         .await?;
-    state.playback_limit.observe(Stage::Media, &response)?;
+    let response = state.playback_limit.observe(Stage::Media, response).await?;
     if response.status() == reqwest::StatusCode::UNAUTHORIZED {
-        clear_identity(&state)?;
-        return Err(Error::InvalidInput(
-            "Spotify session expired; sign in again",
-        ));
+        return Err(state.unauthorized(&identity));
     }
     if !response.status().is_success() {
         return Err(Error::Network(format!(
@@ -83,12 +80,12 @@ pub async fn resolve_media(
         .header("Referer", "https://open.spotify.com/")
         .send()
         .await?;
-    state.playback_limit.observe(Stage::Manifest, &response)?;
+    let response = state
+        .playback_limit
+        .observe(Stage::Manifest, response)
+        .await?;
     if response.status() == reqwest::StatusCode::UNAUTHORIZED {
-        clear_identity(&state)?;
-        return Err(Error::InvalidInput(
-            "Spotify session expired; sign in again",
-        ));
+        return Err(state.unauthorized(&identity));
     }
     if !response.status().is_success() {
         return Err(Error::Network(format!(
@@ -126,9 +123,13 @@ pub async fn fairplay_certificate(
         .header("Referer", "https://open.spotify.com/")
         .send()
         .await?;
-    state
+    let response = state
         .playback_limit
-        .observe(Stage::Certificate, &response)?;
+        .observe(Stage::Certificate, response)
+        .await?;
+    if response.status() == reqwest::StatusCode::UNAUTHORIZED {
+        return Err(state.unauthorized(&identity));
+    }
     if !response.status().is_success() {
         return Err(Error::Network(format!(
             "Spotify FairPlay certificate returned {}",
@@ -158,6 +159,7 @@ pub async fn fairplay_license(
     if challenge.is_empty() || challenge.len() > 1_000_000 {
         return Err(Error::InvalidInput("invalid FairPlay license challenge"));
     }
+    let size = challenge.len();
     let identity = state.identity()?;
     let response = audio_license_request(&state.http()?, challenge)
         .bearer_auth(&identity.access_token)
@@ -169,12 +171,13 @@ pub async fn fairplay_license(
         .inspect_err(|_| {
             crate::debug::log("FairPlay license request failed before HTTP response")
         })?;
-    state.playback_limit.observe(Stage::License, &response)?;
+    state.playback_limit.unlock_sent(size, &response);
+    let response = state
+        .playback_limit
+        .observe(Stage::License, response)
+        .await?;
     if response.status() == reqwest::StatusCode::UNAUTHORIZED {
-        clear_identity(&state)?;
-        return Err(Error::InvalidInput(
-            "Spotify session expired; sign in again",
-        ));
+        return Err(state.unauthorized(&identity));
     }
     if response.status() == reqwest::StatusCode::FORBIDDEN {
         return Err(Error::Network("Spotify denied playback (403). Check whether this track plays in Spotify with the same account.".into()));
@@ -186,14 +189,6 @@ pub async fn fairplay_license(
         )));
     }
     Ok(response.bytes().await?.to_vec())
-}
-
-fn clear_identity(state: &AppState) -> Result<()> {
-    *state
-        .identity
-        .lock()
-        .map_err(|_| Error::Other("authentication state is unavailable".into()))? = None;
-    Ok(())
 }
 
 fn ensure_main_window(window: &WebviewWindow) -> Result<()> {

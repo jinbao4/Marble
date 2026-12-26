@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ChevronRight } from "@lucide/svelte";
+	import ChevronRight from "@lucide/svelte/icons/chevron-right";
 	import Artwork from "$lib/components/Artwork.svelte";
 	import PlaylistCard from "$lib/components/PlaylistCard.svelte";
 	import PlaylistTile from "$lib/components/PlaylistTile.svelte";
@@ -7,17 +7,18 @@
 	import RecentCard from "$lib/components/RecentCard.svelte";
 	import { Button } from "$lib/components/ui/button";
 	import { Skeleton } from "$lib/components/ui/skeleton";
+	import { nextGreeting } from "$lib/greeting";
 	import { preferences } from "$lib/preferences.svelte";
 	import { player } from "$lib/player.svelte";
+	import { playlistPlays } from "$lib/playlistPlays";
 	import { recents } from "$lib/recents.svelte";
 	import { spotifyData } from "$lib/spotifyData.svelte";
 
-	const greeting = (() => {
-		const h = new Date().getHours();
-		if (h < 12) return "Good morning";
-		if (h < 18) return "Good afternoon";
-		return "Good evening";
-	})();
+	const greeting = nextGreeting();
+
+	// Most played first. Worked out when Home opens, so nothing moves while you're looking at it.
+	const mostPlayed = playlistPlays.ranking();
+	const playlists = $derived(mostPlayed(spotifyData.library));
 
 	// Prefer Spotify's recently played; fall back to the local list until the
 	// endpoint is connected.
@@ -25,7 +26,6 @@
 		spotifyData.recentlyPlayed.length ? spotifyData.recentlyPlayed : recents.entries,
 	);
 	function playSong(index: number) {
-		recents.source = null;
 		void player.playList("", spotifyData.songs, index);
 	}
 
@@ -38,9 +38,9 @@
 
 <h1 class="text-3xl font-bold tracking-tight">{greeting}</h1>
 
-{#if spotifyData.library.length}
+{#if playlists.length}
 	<div class="mt-6 grid grid-cols-2 gap-2 @2xl:grid-cols-4">
-		{#each spotifyData.library.slice(0, 8) as playlist (playlist.uri)}
+		{#each playlists.slice(0, 8) as playlist (playlist.uri)}
 			<a
 				href={`/playlist?uri=${encodeURIComponent(playlist.uri)}`}
 				data-card
@@ -109,11 +109,11 @@
 	{/if}
 </section>
 
-{#if spotifyData.library.length > 8}
+{#if playlists.length > 8}
 	<section class="mt-10">
 		<h2 class="mb-1 text-xl font-semibold tracking-tight">More of your playlists</h2>
 		<div class="-mx-3 grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-1">
-			{#each spotifyData.library.slice(8, 8 + fits * 2) as playlist (playlist.uri)}
+			{#each playlists.slice(8, 8 + fits * 2) as playlist (playlist.uri)}
 				<PlaylistTile {playlist} />
 			{/each}
 		</div>

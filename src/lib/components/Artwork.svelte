@@ -1,8 +1,20 @@
 <script lang="ts">
-	import { Music } from "@lucide/svelte";
+	import Music from "@lucide/svelte/icons/music";
+	import { smallCover } from "$lib/covers";
+	import { preferences } from "$lib/preferences.svelte";
 	import { cn } from "$lib/utils";
 
-	let { src, alt = "", class: className }: { src?: string | null; alt?: string; class?: string } = $props();
+	let { src, alt = "", small = false, class: className }: {
+		src?: string | null;
+		alt?: string;
+		/** For rows in a list, which only need a tiny picture. */
+		small?: boolean;
+		class?: string;
+	} = $props();
+
+	let missing = $state<string>();
+	const tiny = $derived(src && small && preferences.values.zoom <= 100 ? smallCover(src) : src);
+	const shown = $derived(tiny === missing ? src : tiny);
 </script>
 
 <span
@@ -12,13 +24,14 @@
 	)}
 >
 	<Music class="size-1/3 opacity-50" aria-hidden="true" />
-	{#key src}
-		{#if src}
+	{#key shown}
+		{#if shown}
 			<img
-				{src}
+				src={shown}
 				{alt}
 				loading="lazy"
 				class="absolute inset-0 size-full object-cover opacity-0 transition-opacity duration-300 data-loaded:opacity-100"
+				onerror={() => (missing = shown === src ? undefined : shown)}
 				onload={(e) => e.currentTarget.setAttribute("data-loaded", "")}
 			/>
 		{/if}
