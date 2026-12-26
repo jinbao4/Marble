@@ -6,6 +6,7 @@
 	import { afterNavigate, onNavigate } from "$app/navigation";
 	import { toast } from "svelte-sonner";
 	import PlayerBar from "$lib/components/PlayerBar.svelte";
+	import QuickFind from "$lib/components/QuickFind.svelte";
 	import SidePanel from "$lib/components/SidePanel.svelte";
 	import Sidebar from "$lib/components/Sidebar.svelte";
 	import Stars from "$lib/components/Stars.svelte";
@@ -141,5 +142,6 @@
 		</div>
 		<PlayerBar />
 	</div>
+	<QuickFind />
 	<Toaster position="bottom-right" offset={{ bottom: 104, right: 16 }} closeButton />
 </Tooltip.Provider>

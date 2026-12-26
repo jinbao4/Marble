@@ -42,6 +42,8 @@ class Ui {
 	}
 	query = $state("");
 	podcastSearch = $state(false);
+	/** Whether Quick Find is open. */
+	finder = $state(false);
 }
 
 export const ui = new Ui();

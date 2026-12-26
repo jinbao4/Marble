@@ -8,6 +8,7 @@ import {
 } from "./api";
 import { likedSongs } from "./likedSongs.svelte";
 import { playlistCache } from "./playlistCache";
+import { songIndex } from "./songIndex.svelte";
 import type { Playlist, Track } from "./types";
 
 // The last library and mixes, so Home is there as soon as Marble opens. They're replaced as
@@ -41,12 +42,14 @@ class SpotifyData {
 
 	/** Forgets the saved Home. For signing out. */
 	forget() {
+		songIndex.forget();
 		try { localStorage.removeItem(SAVED); } catch { /* Nothing was saved. */ }
 	}
 
 	clear() {
 		playlistCache.clear();
 		likedSongs.clear();
+		songIndex.clear();
 		this.#request++;
 		this.profile = null;
 		this.profileChecked = false;

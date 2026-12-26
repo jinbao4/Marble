@@ -20,6 +20,7 @@
 	import { formatTime } from "$lib/lrc";
 	import { playlistCache } from "$lib/playlistCache";
 	import { player } from "$lib/player.svelte";
+	import { songIndex } from "$lib/songIndex.svelte";
 	import type { Playlist, Track } from "$lib/types";
 
 	const uri = $derived(page.url.searchParams.get("uri") ?? "");
@@ -53,6 +54,7 @@
 		playlistTracks(uri).then((result) => {
 			if (!active) return;
 			playlistCache.set(uri, result);
+			songIndex.learn(uri, result);
 			loaded = result;
 		}).catch((e) => {
 			// What was loaded before is still worth showing.

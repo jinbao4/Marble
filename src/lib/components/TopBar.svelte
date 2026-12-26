@@ -10,6 +10,7 @@
 	import X from "@lucide/svelte/icons/x";
 	import { getCurrentWindow } from "@tauri-apps/api/window";
 	import { desktop, errorText, signIn } from "$lib/api";
+	import * as Tooltip from "$lib/components/ui/tooltip";
 	import IconButton from "$lib/components/IconButton.svelte";
 	import ProfileMenu from "$lib/components/ProfileMenu.svelte";
 	import ThemeMenu from "$lib/components/ThemeMenu.svelte";
@@ -23,6 +24,7 @@
 
 	// On a Mac, the window's own buttons sit inside this bar, except in full screen.
 	const mac = desktop() && navigator.userAgent.includes("Mac");
+	const shortcut = typeof navigator !== "undefined" && navigator.userAgent.includes("Mac") ? "⌘ K" : "Ctrl K";
 	let fullscreen = $state(false);
 	$effect(() => {
 		if (!mac) return;
@@ -101,6 +103,16 @@
 						input?.focus();
 					}}><X /></IconButton
 				>
+			{:else}
+				<Tooltip.Root>
+					<Tooltip.Trigger>
+						{#snippet child({ props })}
+							<button {...props} type="button" aria-label="Quick Find" onclick={() => (ui.finder = true)}
+								class="text-muted-foreground bg-foreground/10 hover:text-foreground focus-visible:ring-ring/50 mr-1 rounded-md px-1.5 py-0.5 text-xs outline-none focus-visible:ring-3">{shortcut}</button>
+						{/snippet}
+					</Tooltip.Trigger>
+					<Tooltip.Content sideOffset={6}>Find any song in your playlists</Tooltip.Content>
+				</Tooltip.Root>
 			{/if}
 		</form>
 	</div>
