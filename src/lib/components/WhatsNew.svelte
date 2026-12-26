@@ -15,13 +15,14 @@
 	import SkipForward from "@lucide/svelte/icons/skip-forward";
 	import Radio from "@lucide/svelte/icons/radio";
 	import Sparkles from "@lucide/svelte/icons/sparkles";
+	import Video from "@lucide/svelte/icons/video";
 	import { Button } from "$lib/components/ui/button";
 	import { ui } from "$lib/ui.svelte";
 	import { updates } from "$lib/updates.svelte";
 	import type { News } from "$lib/whatsNew";
 
 	const icons: Record<News["points"][number]["icon"], Component> = {
-		compass: Compass, radio: Radio, sparkles: Sparkles, moon: Moon, monitor: MonitorUp, sort: ArrowDownUp, clock: Clock, click: MousePointerClick, keyboard: Keyboard, next: SkipForward, screen: Maximize, saver: MoonStar, light: Feather, list: ListMusic,
+		compass: Compass, radio: Radio, video: Video, sparkles: Sparkles, moon: Moon, monitor: MonitorUp, sort: ArrowDownUp, clock: Clock, click: MousePointerClick, keyboard: Keyboard, next: SkipForward, screen: Maximize, saver: MoonStar, light: Feather, list: ListMusic,
 	};
 	const news = $derived(updates.news.map(({ version, points }) => ({ version, points: points.map((point) => ({ ...point, Icon: icons[point.icon] })) })));
 	let done = $state<HTMLElement | null>(null);

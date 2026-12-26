@@ -1,15 +1,21 @@
 export type News = {
 	version: string;
-	points: { icon: "compass" | "radio" | "sparkles" | "moon" | "monitor" | "sort" | "clock" | "click" | "keyboard" | "next" | "screen" | "saver" | "light" | "list"; name: string; text: string }[];
+	points: { icon: "compass" | "radio" | "video" | "sparkles" | "moon" | "monitor" | "sort" | "clock" | "click" | "keyboard" | "next" | "screen" | "saver" | "light" | "list"; name: string; text: string }[];
 };
 
 /** Shown once after each update, newest first. `bun run release` also uses it for the notes on GitHub. */
 export const releases: News[] = [
 	{
-		version: "0.4.0",
+		version: "0.4.1",
 		points: [
 			{ icon: "compass", name: "Discover and genres", text: "Open Search to swipe through short clips, or browse every genre." },
 			{ icon: "radio", name: "Radio, credits and follow", text: "Start a radio from any song or artist, see who made it, and follow them." },
+			{ icon: "video", name: "Cover videos", text: "Songs that have a looping video play it in place of the cover. Turn it off in Settings." },
+		],
+	},
+	{
+		version: "0.4.0",
+		points: [
 			{ icon: "moon", name: "Sleep timer", text: "Fade out after a while, or stop when the song ends. It’s in the ⋯ menu by the volume." },
 			{ icon: "monitor", name: "Lyrics window", text: "Keep the lyrics open beside your work. With a second display, they fill it." },
 			{ icon: "sparkles", name: "Lyric effects", text: "Words gather out of stars, sparks, petals, snow or bubbles. Pick one in Settings." },
