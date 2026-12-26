@@ -1,5 +1,4 @@
 <script module lang="ts">
-	// The last few artists and albums, so going back to one is instant and asks Spotify nothing.
 	const KEEP = 12;
 	const FRESH_MS = 10 * 60 * 1000;
 	const seen = new Map<string, { data: unknown; at: number }>();
@@ -12,10 +11,8 @@
 	import { Skeleton } from "$lib/components/ui/skeleton";
 	import { player } from "$lib/player.svelte";
 
-	/** Loads what a page shows, with its sign-in, loading and error states. */
 	let { uri, name, load, round = false, children }: {
 		uri: string;
-		/** What this page is, such as "artist". */
 		name: string;
 		load: (uri: string) => Promise<T>;
 		round?: boolean;

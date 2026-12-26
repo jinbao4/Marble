@@ -25,8 +25,6 @@
 		{ corner: [1, 1], left: "35%", rise: 69, sway: 55, start: 80 },
 	] as const;
 
-	// A glow from the song's cover, behind whatever contains this.
-	// With no song open, it comes from the last thing played.
 	const cover = $derived.by(() => {
 		if (player.now) return player.now.track.artwork;
 		const last = recents.entries[0];
@@ -34,7 +32,6 @@
 	});
 	const src = $derived(preferences.values.ambience ? cover : null);
 
-	// The pictures stay tiny and are only stretched on screen, so these are plain scales.
 	let width = $state(0);
 	let height = $state(0);
 	const blobScale = $derived(Math.min(480, Math.max(288, width * 0.6)) / 64);

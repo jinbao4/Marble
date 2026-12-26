@@ -1,5 +1,3 @@
-// Reads Spicetify color.ini files and turns a colour scheme into CSS variables.
-
 /** Spicetify's own key names (`main`, `button-active`…) mapped to `#rrggbb`. */
 export type Colors = Record<string, string>;
 export type Theme = { name: string; colors: Colors };
@@ -99,7 +97,6 @@ export function themeVars(colors: Colors): Record<string, string> {
 		if (!full[key] || contrast(text, full[key]) < 3) full[key] = fallback;
 	}
 	if (!full.subtext || contrast(full.subtext, main) < 2) full.subtext = mix(text, main, 0.3);
-	// Text and accents sit directly on these two.
 	for (const key of ["sidebar", "player"]) {
 		const color = full[key];
 		if (!color || contrast(text, color) < 4.5 || contrast(button, color) < 1.5) full[key] = main;

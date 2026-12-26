@@ -7,12 +7,10 @@ export interface Track {
 	durationMs: number;
 	artwork: string | null;
 	explicit?: boolean;
-	/** Who made it, so their names can open their pages. */
 	artists?: Link[];
 	albumUri?: string | null;
 }
 
-/** The name of something that has its own page. */
 export interface Link {
 	uri: string;
 	name: string;
@@ -85,21 +83,18 @@ export interface EpisodePage {
 	nextOffset: number | null;
 }
 
-/** Who made a song, grouped by what they did, such as "Written by". */
 export interface Credits {
 	groups: { role: string; people: { name: string; uri: string | null }[] }[];
 	/** Labels, such as "Columbia". */
 	sources: string[];
 }
 
-/** A song in Discover, with a short clip that plays without an unlock. */
 export interface Preview {
 	track: Track;
 	/** An https address of an MP3 or M4A on scdn.co or spotifycdn.com. */
 	clip: string;
 }
 
-/** A coloured tile in Browse, such as "Hip-Hop". */
 export interface Genre extends Link {
 	/** `#rrggbb` */
 	colour: string;
@@ -111,13 +106,10 @@ export interface GenrePage {
 	sections: { title: string; playlists: Playlist[] }[];
 }
 
-/** Somewhere the account can play music. */
 export interface Device {
 	id: string;
 	name: string;
 	kind: "Computer" | "Phone" | "Speaker" | "TV";
-	/** The music is playing on it now. */
 	active: boolean;
-	/** It's this copy of Marble. */
 	here: boolean;
 }

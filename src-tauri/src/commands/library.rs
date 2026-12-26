@@ -48,7 +48,6 @@ pub async fn library(state: State<'_, AppState>) -> Result<Vec<Playlist>> {
 
 enum Entry {
     Playlist(Playlist),
-    /// Where the folder is, ending with the folder itself.
     Folder(Vec<Link>),
 }
 
@@ -163,7 +162,6 @@ fn valid_playlist(uri: &str) -> bool {
         .is_some_and(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_alphanumeric()))
 }
 
-/// The user's most recently played tracks.
 #[tauri::command]
 pub async fn recently_played(state: State<'_, AppState>) -> Result<Vec<Track>> {
     // TODO: your code here. Fetch recently played and map them to `Track`s.
@@ -171,7 +169,6 @@ pub async fn recently_played(state: State<'_, AppState>) -> Result<Vec<Track>> {
     Err(Error::NotImplemented("recently_played"))
 }
 
-/// The user's Daily Mix playlists ("Made for you").
 #[tauri::command]
 pub async fn daily_mixes(state: State<'_, AppState>) -> Result<Vec<Playlist>> {
     let mut mixes = Vec::new();
@@ -243,7 +240,6 @@ fn playlist(data: &Value) -> Option<Playlist> {
         .flatten()
         .filter_map(|src| Some((src["width"].as_u64().unwrap_or(0), src["url"].as_str()?)))
         .filter(|(_, url)| url.starts_with("https://"))
-        // The smallest that's big enough, or else the biggest there is.
         .min_by_key(|(width, _)| (*width < COVER, width.abs_diff(COVER)))
         .map(|(_, url)| url.to_owned());
     Some(Playlist {
@@ -343,7 +339,6 @@ mod tests {
         };
         assert_eq!(path.len(), 2);
         assert_eq!(path[1].name, "Folder");
-        // Saved artists, albums and removed items aren't playlists.
         assert!(
             entry(
                 &item(json!({"__typename":"Artist","uri":"spotify:artist:abc","name":"A"})),
@@ -352,7 +347,6 @@ mod tests {
             .is_none()
         );
         assert!(entry(&item(json!({"__typename":"NotFound"})), &[]).is_none());
-        // Playlists outside folders look the same as before to the rest of the app.
         let Some(Entry::Playlist(top)) = entry(&song_list, &[]) else {
             panic!("expected a playlist")
         };

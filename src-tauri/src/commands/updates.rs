@@ -19,7 +19,6 @@ pub struct NewVersion {
     notes: String,
 }
 
-/// The newer version on GitHub, if there is one.
 #[tauri::command]
 pub async fn check_update(app: AppHandle) -> Result<Option<NewVersion>> {
     Ok(find(&app).await?.map(|update| NewVersion {
@@ -28,8 +27,6 @@ pub async fn check_update(app: AppHandle) -> Result<Option<NewVersion>> {
     }))
 }
 
-/// Downloads the newer version, checks its signature and swaps the app for it.
-/// The old version keeps running until Marble restarts.
 #[tauri::command]
 pub async fn install_update(app: AppHandle) -> Result<()> {
     if INSTALLING.swap(true, Ordering::SeqCst) {

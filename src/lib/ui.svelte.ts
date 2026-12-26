@@ -23,7 +23,6 @@ class Ui {
 		this.#open = open;
 		try { localStorage.setItem("ssc:nowPlayingOpen", String(open)); } catch { /* Session only. */ }
 	}
-	/** What the right-hand panel shows now, if anything. */
 	get panel() {
 		if (this.#hidden) return null;
 		return this.#queue ? "queue" : this.#open ? "playing" : null;
@@ -44,17 +43,12 @@ class Ui {
 	}
 	query = $state("");
 	podcastSearch = $state(false);
-	/** Full screen: opened by you, or by itself as the screen saver. */
 	stage = $state<"open" | "saver" | null>(null);
 	/** Full screen has finished fading in, so nothing behind it needs drawing. */
 	covered = $state(false);
-	/** Whether What’s new is open. */
 	news = $state(false);
-	/** The song whose credits are open. */
 	credits = $state.raw<Track | null>(null);
-	/** Whether the right-click menu is open. */
 	menu = $state(false);
-	/** Whether Quick Find is open. */
 	finder = $state(false);
 }
 

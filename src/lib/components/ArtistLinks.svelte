@@ -1,7 +1,6 @@
 <script lang="ts">
 	import type { Track } from "$lib/types";
 
-	/** A song's artists. Each opens its page once Spotify's data includes who they are. */
 	let { track }: { track: Pick<Track, "artist" | "artists"> } = $props();
 </script>
 

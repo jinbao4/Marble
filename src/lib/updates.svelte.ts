@@ -15,16 +15,12 @@ const usedBefore = (() => {
 	try { return Object.keys(localStorage).some((key) => key.startsWith("ssc:") && !FROM_START.includes(key)); } catch { return false; }
 })();
 
-/** Looks for new versions on GitHub. Marble never restarts by itself. */
 class Updates {
 	status = $state<"idle" | "checking" | "current" | "available" | "installing" | "ready" | "failed">("idle");
-	/** The version that's running. */
 	current = $state("");
-	/** The newer one, once found. */
 	version = $state("");
 	notes = $state("");
 	error = $state("");
-	/** What the What’s new pop-up shows. */
 	news = $state<News[]>([]);
 
 	get busy() { return this.status === "checking" || this.status === "installing"; }
@@ -67,7 +63,6 @@ class Updates {
 		return restartApp();
 	}
 
-	/** Opens What's new the first time a new version runs. Someone new to Marble doesn't need it. */
 	welcome(version: string, used = usedBefore) {
 		this.current = version;
 		try {
@@ -79,7 +74,6 @@ class Updates {
 		} catch { /* Without storage it would open on every launch. */ }
 	}
 
-	/** The latest changes again, from Settings. */
 	openNews() {
 		this.news = newsSince(null, this.current);
 		if (!this.news.length) this.news = releases.slice(0, 1);
@@ -94,7 +88,6 @@ class Updates {
 	start() {
 		if (!desktop()) return;
 		void getVersion().then((version) => this.welcome(version), () => {});
-		// A development build isn't an app that can be swapped.
 		if (import.meta.env.DEV) return;
 		const first = window.setTimeout(() => void this.check(true), FIRST_MS);
 		const timer = window.setInterval(() => void this.check(true), EVERY_MS);

@@ -8,12 +8,10 @@
 	const track = $derived(player.now?.track);
 </script>
 
-<!-- Fills the page area edge to edge, over its padding. -->
 <div
 	class="bg-background relative isolate -m-6 flex h-[calc(100%+3rem)] items-center justify-center gap-[6%] overflow-hidden px-[6%] [--muted-foreground:color-mix(in_oklab,var(--foreground)_80%,transparent)]"
 >
 	<Ambience />
-	<!-- Keeps the words readable over a white cover. -->
 	<div class="bg-background/55 absolute inset-0 -z-10"></div>
 	<h1 class="sr-only">Lyrics</h1>
 	{#if track}

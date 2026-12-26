@@ -164,7 +164,6 @@
 	}
 }
 
-/* No scroll bars anywhere. Everything still scrolls. */
 * {
 	scrollbar-width: none;
 }
@@ -183,7 +182,6 @@
 	content-visibility: hidden;
 }
 
-/* Only the page area cross-fades on navigation; the shell stays still. */
 ::view-transition-old(root),
 ::view-transition-new(root) {
 	animation: none;

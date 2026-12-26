@@ -15,7 +15,6 @@
 	const hour12 = $derived({ Automatic: undefined, "12 hours": true, "24 hours": false }[preferences.values.clockHours]);
 	const clock = $derived(new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", hour12 }));
 	const day = new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "long" });
-	// Just the digits. Whether it's morning is easy to tell.
 	const time = $derived(
 		clock.formatToParts(now).filter(({ type }) => type === "hour" || type === "minute").map(({ value }) => value).join(":"),
 	);

@@ -5,13 +5,11 @@ export type Clicked = { track: Track; at?: number } | { uri: string | null; href
 
 const songs = new WeakMap<Element, () => { track: Track; at?: number }>();
 
-/** Attach to a song's row, so right-clicking anywhere on it opens the song's menu. */
 export const songMenu = (get: () => { track: Track; at?: number }) => (row: Element) => {
 	songs.set(row, get);
 	return () => void songs.delete(row);
 };
 
-/** The playlist, album, artist or podcast a Marble address opens. */
 export function placeIn(address: string, base: string): string | null {
 	const url = new URL(address, base);
 	if (url.origin !== new URL(base).origin || !/^\/(playlist|album|artist|podcast)$/.test(url.pathname)) return null;

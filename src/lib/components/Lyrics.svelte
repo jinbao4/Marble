@@ -16,11 +16,9 @@
 		class?: string;
 		/** These are the full-screen lyrics. The others rest behind them. */
 		stage?: boolean;
-		/** These fill a page, so there's room for the effect you picked. */
 		big?: boolean;
 		/** Something sits right above, so lines already sung fade out before they reach it. */
 		fadeAbove?: boolean;
-		/** Set when the song has no lyrics to show. */
 		none?: boolean;
 	} = $props();
 
@@ -30,7 +28,6 @@
 	let list = $state<HTMLElement>();
 	let active = $state(-1);
 	let sung = $state(0);
-	// Scrolling by hand shows every line clearly and holds off the automatic scrolling.
 	let browsing = $state(false);
 	let atTop = $state(true);
 	let timer: ReturnType<typeof setTimeout>;
@@ -128,12 +125,10 @@
 	const sparks = $derived(preferences.values.lyricEffect);
 
 	function look(index: number) {
-		// Lines still to come stay hidden, apart from the very first while the intro plays.
 		if (reveal && !browsing && index > Math.max(0, active)) return "opacity:0;filter:blur(2px)";
 		// Always keep a blur, even of nothing. Adding or removing the filter redraws the line, which flashes.
 		if (index === active) return "opacity:1;filter:blur(0px)";
 		if (browsing) return "opacity:.7;filter:blur(0px)";
-		// Nothing is sung yet, so keep the opening lines easy to read.
 		if (active < 0) return `opacity:${Math.max(0.5, 1 - index * 0.12)};filter:blur(0px)`;
 		const away = Math.abs(index - active);
 		if (fadeAbove && index < active) return `opacity:${away === 1 ? 0.3 : 0};filter:blur(${away * 0.5}px)`;
@@ -194,7 +189,6 @@
 						<span class="{grow} origin-left">{@render voice(i, false)}</span>
 					{/if}
 					{#if words[i].some((word) => word.backing)}
-						<!-- Voices behind the singer go smaller, on the other side. -->
 						<span class="{grow} mt-[0.2em] origin-right pl-[20%] text-right text-[0.68em] font-bold opacity-80">
 							<span class="sr-only">Background: </span>{@render voice(i, true)}
 						</span>
@@ -237,7 +231,6 @@
 	.ready .lyric-word {
 		will-change: translate, scale, filter;
 	}
-	/* The colour sweeps across each word as it's sung. */
 	.lyric-word {
 		--dim: color-mix(in oklab, var(--foreground) 45%, transparent);
 		display: inline-block;
@@ -267,7 +260,6 @@
 		filter: drop-shadow(0 0 0.45em color-mix(in oklab, var(--foreground) 70%, transparent));
 		transition-duration: var(--sweep, 300ms), 250ms, 250ms, 250ms;
 	}
-	/* A long word keeps swelling for as long as it's sung. */
 	[aria-current="true"] .lyric-word.now.held {
 		scale: 1.04;
 		filter: drop-shadow(0 0 0.6em color-mix(in oklab, var(--foreground) 85%, transparent));

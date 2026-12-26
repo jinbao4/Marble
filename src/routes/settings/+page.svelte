@@ -48,7 +48,6 @@
 		failed: updates.error,
 	}[updates.status]);
 
-	// Refresh on playback changes and age out old entries while Settings is open.
 	$effect(() => {
 		if (!local) return;
 		void playing;

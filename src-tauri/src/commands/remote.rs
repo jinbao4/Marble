@@ -35,7 +35,6 @@ pub struct Rows {
     previous: MenuItem<Wry>,
 }
 
-/// Set while the icon is showing.
 #[derive(Default)]
 pub struct MenuBar(Mutex<Option<Rows>>);
 
@@ -74,7 +73,6 @@ impl Rows {
 
 fn menu_text(song: Option<&str>) -> String {
     let name = match song {
-        // A menu as wide as the longest title looks broken.
         Some(song) if song.chars().count() > 48 => {
             format!("{}…", song.chars().take(47).collect::<String>())
         }
@@ -113,7 +111,6 @@ pub fn menu_bar(
     let (rows, menu) = Rows::new(&app).map_err(failed)?;
     rows.show(song.as_deref(), playing).map_err(failed)?;
     let builder = TrayIconBuilder::with_id(ICON).tooltip("Marble").menu(&menu);
-    // macOS colours a plain black picture to suit the menu bar. Elsewhere the app's icon is clearer.
     #[cfg(target_os = "macos")]
     let builder = builder.icon_templated(tauri::include_image!("icons/menu-bar.png"));
     #[cfg(not(target_os = "macos"))]

@@ -5,24 +5,19 @@ import { likedSongs } from "./likedSongs.svelte";
 import { songStore } from "./songStore";
 import type { Playlist } from "./types";
 
-// Playlists are read again once their copy is this old.
 const FRESH_MS = 6 * 60 * 60 * 1000;
 // One at a time with a short rest between, so opening Quick Find never floods Spotify.
 const REST_MS = 200;
 const GIVE_UP = 2;
 
-/** Every song in the library's playlists, for Quick Find. Read the first time it's opened. */
 class SongIndex {
 	#lists = $state.raw(new Map<string, SongList & { at: number }>());
 	#library = $state.raw<Playlist[]>([]);
-	/** How far reading the playlists has got, or null when it isn't. */
 	progress = $state.raw<{ done: number; total: number } | null>(null);
-	/** Playlists that couldn't be read. */
 	missing = $state(0);
 	#account = "";
 	#session = 0;
 
-	/** The playlists read so far, in library order. */
 	get lists(): SongList[] {
 		return this.#library.flatMap(({ uri }) => {
 			const list = uri === LIKED_URI && likedSongs.detail ? likedSongs.detail : this.#lists.get(uri);
@@ -39,13 +34,11 @@ class SongIndex {
 		this.missing = 0;
 	}
 
-	/** Also removes the copy on this device. For signing out. */
 	forget() {
 		this.clear();
 		void songStore.clear();
 	}
 
-	/** Keeps a playlist that was just loaded, for Quick Find and for opening it at once next time. */
 	learn(uri: string, { playlist, tracks }: SongList, account = this.#account) {
 		if (!account) return;
 		const list = { playlist, tracks, at: Date.now() };
@@ -53,7 +46,6 @@ class SongIndex {
 		void songStore.save({ ...list, uri, account });
 	}
 
-	/** The copy of a playlist on this device, to show while Spotify answers. */
 	async saved(uri: string, account: string): Promise<SongList | undefined> {
 		if (!account) return;
 		const list = (account === this.#account && this.#lists.get(uri)) || await songStore.get(uri);

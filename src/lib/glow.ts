@@ -12,7 +12,6 @@ function canvas(size: number) {
 	return { made, context };
 }
 
-/** A tiny copy of a cover. Every glow shows the same song, so only the last one is kept. */
 export function tinyCover(src: string): Promise<HTMLCanvasElement> {
 	if (last?.src === src) return last.cover;
 	const cover = new Promise<HTMLCanvasElement>((resolve, reject) => {

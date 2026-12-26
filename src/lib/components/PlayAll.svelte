@@ -5,7 +5,6 @@
 	import { prepareTrack } from "$lib/actions";
 	import type { TrackSet } from "$lib/trackSet.svelte";
 
-	/** The big play button under a page's title. */
 	let { set, name, children }: { set: TrackSet; name: string; children?: Snippet } = $props();
 </script>
 

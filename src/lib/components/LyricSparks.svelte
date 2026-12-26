@@ -116,7 +116,6 @@
 		const text = word.textContent ?? "";
 		const size = (40 * canvas.width) / Math.max(1, g.measureText(text).width);
 		g.font = `${fontWeight} ${size}px ${fontFamily}`;
-		// Sits in its box the way the page sets it.
 		const { fontBoundingBoxAscent: up, fontBoundingBoxDescent: down } = g.measureText(text);
 		g.fillText(text, 0, (canvas.height + up - down) / 2);
 		const { data } = g.getImageData(0, 0, canvas.width, canvas.height);
@@ -132,7 +131,6 @@
 <script lang="ts">
 	import { onDestroy } from "svelte";
 
-	/** Pieces fly in and gather on each word as it's sung, then drift off. */
 	let { look, list, active, sung, resting }: {
 		look: Look;
 		list: HTMLElement | undefined;
@@ -167,7 +165,6 @@
 		const pieces = letterPoints(word, box.width, box.height, many).map(({ x, y }): Piece => {
 			const angle = style.side ? between(-0.9, 0.9) + (style.side < 0 ? -Math.PI / 2 : Math.PI / 2) : between(0, Math.PI * 2);
 			const far = between(0.4, 1) * style.from * scale;
-			// Pieces land from left to right, along with the colour that sweeps over the word.
 			const land = now + Math.max(170, x * time + between(0, 90));
 			return {
 				x, y, dx: Math.cos(angle) * far, dy: Math.sin(angle) * far,

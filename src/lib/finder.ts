@@ -2,12 +2,10 @@ import type { Playlist, Track } from "./types";
 
 export type SongList = { playlist: Playlist; tracks: Track[] };
 
-/** A song, with every playlist it's in and its row there. */
 export interface Song {
 	track: Track;
 	places: { list: SongList; row: number }[];
 	title: string;
-	/** Title, artist and album together. */
 	all: string;
 }
 
@@ -27,7 +25,6 @@ export function match(query: string, text: string): number {
 	return words.every((word) => text.includes(word)) ? 1 : 0;
 }
 
-/** Every song once, in the order the playlists come. */
 export function collectSongs(lists: Iterable<SongList>): Song[] {
 	const songs = new Map<string, Song>();
 	for (const list of lists) {
@@ -48,7 +45,6 @@ function best<T>(found: Found<T>[], limit: number) {
 	return found.filter(({ score }) => score > 0).sort((a, b) => b.score - a.score).slice(0, limit);
 }
 
-/** The best songs first. A match in the title beats one in the artist or album. */
 export function findSongs(songs: Song[], query: string, limit: number): Found<Song>[] {
 	const wanted = plain(query);
 	return best(songs.map((item) => {
@@ -62,7 +58,6 @@ export function findNamed<T extends { name: string }>(items: readonly T[], query
 	return best(items.map((item) => ({ item, score: match(wanted, plain(item.name)) })), limit);
 }
 
-/** Up to `limit` songs in a random order. */
 export function shuffled(songs: Song[], limit: number, random = Math.random): Track[] {
 	const tracks = songs.map((song) => song.track);
 	const count = Math.min(limit, tracks.length);

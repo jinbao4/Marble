@@ -14,14 +14,12 @@ pub struct Track {
     pub artwork: Option<String>,
     #[serde(default)]
     pub explicit: bool,
-    /// Who made it, so their names can open their pages.
     #[serde(default)]
     pub artists: Vec<Link>,
     #[serde(default)]
     pub album_uri: Option<String>,
 }
 
-/// The name of something that has its own page, such as an artist.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Link {
@@ -123,7 +121,6 @@ pub enum PlayerAction {
     Repeat(bool),
 }
 
-/// Who made a song.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Credits {
@@ -148,7 +145,6 @@ pub struct Person {
     pub uri: Option<String>,
 }
 
-/// A song in Discover with a short clip.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Preview {
@@ -157,7 +153,6 @@ pub struct Preview {
     pub clip: String,
 }
 
-/// A coloured tile in Browse.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Genre {
@@ -182,16 +177,13 @@ pub struct GenreSection {
     pub playlists: Vec<Playlist>,
 }
 
-/// Somewhere the account can play music.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Device {
     pub id: String,
     pub name: String,
     pub kind: DeviceKind,
-    /// The music is playing on it now
     pub active: bool,
-    /// It's this copy of Marble
     pub here: bool,
 }
 

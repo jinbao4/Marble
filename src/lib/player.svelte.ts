@@ -73,7 +73,6 @@ const MAX_STREAMS = 5;
 // A looked-up song keeps for a minute, or this long when its audio links say they last.
 const LOOKUP_MS = 60_000;
 const LONG_LOOKUP_MS = 10 * 60_000;
-// The next song is looked up once this one is clearly being listened to, so Next starts sooner.
 const SETTLED_MS = 5000;
 // Listening this long counts as a play. Songs skipped sooner don't.
 const PLAY_MS = 30_000;
@@ -118,10 +117,8 @@ class Player {
 	get shuffle() { return this.#queue.shuffled; }
 	get index() { return this.#queue.current?.sourceIndex ?? -1; }
 	get canNext() { return this.#queue.adjacent(1, this.repeat) >= 0; }
-	/** Whether Next does something. With autoplay on, it finds another song after the last one. */
 	get canSkip() { return !this.#looping && (this.canNext || this.#canContinue); }
 	get canGoBack() { return !this.#looping && this.canPrevious; }
-	/** A single song on repeat only ever leads back to itself. */
 	get #looping() { return this.repeat && this.#queue.items.length < 2; }
 	get #canContinue() {
 		const track = this.#queue.current?.track;
@@ -227,7 +224,6 @@ class Player {
 		this.applyAudioSettings();
 	}
 
-	/** Pauses, or calls off a song that's about to start. */
 	pause() {
 		// Autoplay may be looking for another song. Its answer no longer counts.
 		if (this.#continuing) this.#request++;
@@ -273,7 +269,6 @@ class Player {
 	#missedKey = false;
 	#restoreSeek = false;
 
-	/** Only counts down a wait that Spotify gave. */
 	get retrySeconds() { return this.#waiting && !this.#estimated ? this.#remainingWait : 0; }
 	get readyToTry() { return this.#estimated && this.#waiting === "paused"; }
 	get autoResume() { return this.#waiting === "auto"; }
@@ -330,7 +325,6 @@ class Player {
 		audio.currentTime = Number.isFinite(audio.duration) ? Math.min(seconds, audio.duration) : seconds;
 	};
 
-	// Local files play without an account.
 	#needsSignIn(track: Track) {
 		return this.sessionInterrupted && !isLocal(track.uri);
 	}
@@ -533,7 +527,6 @@ class Player {
 					this.#automaticAttempts++;
 					void this.#playCurrent();
 				}
-				// The embedded player is only relevant before Marble starts its own track.
 				if (!signedIn || this.#track) return;
 				const now = await nowPlaying();
 				if (!current() || this.#track) return;
@@ -647,7 +640,6 @@ class Player {
 		this.#queue = Queue.from(tracks, index, uri, playlist);
 		this.#cleared = null;
 		this.repeat = false;
-		// That was about the song before.
 		this.stopAfterSong = false;
 		return this.#playCurrent(start === undefined ? 1 : 0);
 	}
@@ -772,7 +764,6 @@ class Player {
 			if (!preferences.values.autoAdvance) return;
 			// Do not associate the finished song's stream with the parked selection.
 			this.#resetSessions();
-			// Have the next song ready for when the user has signed in again.
 			this.#queue = this.#queue.at(this.#queue.adjacent(1, this.repeat));
 			this.#track = next;
 			this.positionMs = 0;
@@ -787,7 +778,6 @@ class Player {
 		}
 	};
 
-	/** The Next button. */
 	skip() {
 		if (!this.canSkip) return;
 		return this.canNext ? this.step(1) : this.#continueArtist(true);
@@ -870,7 +860,6 @@ class Player {
 		this.#waiting = null;
 		this.#pausedByUser = false;
 		this.#missedKey = false;
-		// A second selection of the loaded track can use the existing audio element.
 		if (!restoring && this.#track?.uri === track.uri && !this.#failed && !this.#audio?.error) {
 			if (this.#resolving) return;
 			const audio = this.#audio;

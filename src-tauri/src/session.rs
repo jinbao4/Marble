@@ -421,7 +421,6 @@ mod tests {
         let mut reopened = Session::default();
         reopened.restore(&vault).unwrap();
         assert!(reopened.current.as_ref() == Some(&identity));
-        // A damaged file means signing in again, not an error.
         std::fs::write(&file, b"damaged").unwrap();
         assert!(vault.load().unwrap().is_none());
         reopened.sign_out(&vault).unwrap();
@@ -488,13 +487,11 @@ mod tests {
         let after = vault.load();
         let took = started.elapsed().as_secs();
         security(&["delete-generic-password"]);
-        // It can't be read, so it counts as signed out.
         assert_eq!(unknown.unwrap(), None);
         stored.unwrap();
         stored_again.unwrap();
         assert!(next.unwrap());
         signed_out.unwrap();
-        // Signing out sticks.
         assert_eq!(after.unwrap(), None);
         assert!(took < 5);
     }

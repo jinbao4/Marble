@@ -10,7 +10,6 @@
 	import { player } from "$lib/player.svelte";
 	import type { Device } from "$lib/types";
 
-	/** Where the music plays: this computer or another device on the same account. */
 	const icons = { Computer: Laptop, Phone: Smartphone, Speaker, TV: Tv };
 	let open = $state(false);
 	let list = $state.raw<Device[] | null>(null);
@@ -19,7 +18,6 @@
 	const rows = $derived((list ?? []).map((device) => ({ device, Icon: icons[device.kind] ?? Speaker })));
 	const elsewhere = $derived(list?.find((device) => device.active && !device.here));
 
-	// Asked each time it opens, since devices come and go.
 	$effect(() => {
 		if (!open) return;
 		error = "";

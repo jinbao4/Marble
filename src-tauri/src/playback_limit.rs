@@ -201,7 +201,6 @@ impl PlaybackLimit {
         }
     }
 
-    /// Notes the size of an unlock request and how it was sent, never what was in it.
     pub fn unlock_sent(&self, bytes: usize, response: &reqwest::Response) {
         if let Some(file) = &self.file
             && let Ok(_one_at_a_time) = self.lock()
@@ -536,7 +535,6 @@ mod tests {
         limit.unlock_sent(12, &refusal);
         let refused = block_on(limit.observe(License, refusal));
         assert!(matches!(refused, Err(Error::PlaybackLimited { .. })));
-        // Marble chose this wait, so the listener can still try.
         assert!(limit.check().is_ok());
         let text = std::fs::read_to_string(dir.join("playback-calls.log")).unwrap();
         let lines: Vec<_> = text.lines().collect();

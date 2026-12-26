@@ -20,8 +20,6 @@
 	const mostPlayed = playlistPlays.ranking();
 	const playlists = $derived(mostPlayed(spotifyData.library));
 
-	// Prefer Spotify's recently played; fall back to the local list until the
-	// endpoint is connected.
 	const recent = $derived(
 		spotifyData.recentlyPlayed.length ? spotifyData.recentlyPlayed : recents.entries,
 	);

@@ -7,7 +7,6 @@
 	import { ready } from "$lib/ready";
 	import { cn } from "$lib/utils";
 
-	/** The playing song's looping video, when it has one. Otherwise its cover. */
 	let { class: className, videoClass }: { class?: string; videoClass?: string } = $props();
 
 	const uri = $derived(player.now?.track.uri);

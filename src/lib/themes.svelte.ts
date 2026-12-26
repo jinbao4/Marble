@@ -3,7 +3,6 @@ import { readable } from "./accent";
 import { contrast, mix, parseColorIni, themeVars, type Theme } from "./theme";
 
 const KEY = "ssc:themes";
-/** No colours of its own: app.css already holds Marble's defaults. */
 const DEFAULT: Theme = { name: "Marble", colors: {} };
 
 export const builtIn: Theme[] = [
@@ -78,7 +77,6 @@ notification-error = eb6f92
 `),
 ];
 
-/** Community colour schemes, named "Theme / Scheme". */
 export const spicetify: Theme[] = parseColorIni(schemes);
 
 type Saved = { current: string; imported: Theme[] };
@@ -88,14 +86,12 @@ function load(): Saved {
 		const saved = JSON.parse(localStorage.getItem(KEY) ?? "null") as Saved | null;
 		if (saved && Array.isArray(saved.imported)) return saved;
 	} catch {
-		// Unreadable or unavailable storage just means the default theme.
 	}
 	return { current: DEFAULT.name, imported: [] };
 }
 
 class Themes {
 	imported = $state.raw<Theme[]>([]);
-	/** The chosen theme's name. */
 	current = $state(DEFAULT.name);
 	#applied: string[] = [];
 	#colors: Theme["colors"] = {};
@@ -111,7 +107,6 @@ class Themes {
 		const theme = [...builtIn, ...spicetify, ...this.imported].find((t) => t.name === name) ?? DEFAULT;
 		this.current = theme.name;
 
-		// Spicetify themes also change the layout: see themes.css.
 		const { dataset } = document.documentElement;
 		if (spicetify.includes(theme)) dataset.theme = theme.name.split(" / ")[0];
 		else delete dataset.theme;
@@ -165,7 +160,6 @@ class Themes {
 		return added;
 	}
 
-	/** Removes one imported theme, or all of them. */
 	remove(name?: string) {
 		this.imported = name ? this.imported.filter((t) => t.name !== name) : [];
 		this.select(this.current);
@@ -175,7 +169,6 @@ class Themes {
 		try {
 			localStorage.setItem(KEY, JSON.stringify({ current: this.current, imported: this.imported }));
 		} catch {
-			// The theme still applies; it just won't be remembered.
 		}
 	}
 }

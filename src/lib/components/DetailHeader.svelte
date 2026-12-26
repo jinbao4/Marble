@@ -4,7 +4,6 @@
 
 	let { image, kind, title, round = false, children }: {
 		image: string | null;
-		/** The small label over the title, such as "Album". */
 		kind: string;
 		title: string;
 		round?: boolean;

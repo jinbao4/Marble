@@ -5,13 +5,11 @@ import { ui } from "./ui.svelte";
 
 const EVENTS = ["pointermove", "pointerdown", "wheel", "keydown"] as const;
 
-/** Minutes to wait before the screen saver, or null when it's off. */
-export function saverMinutes(choice: string) {
+function saverMinutes(choice: string) {
 	const minutes = Number.parseInt(choice, 10);
 	return minutes > 0 ? minutes : null;
 }
 
-/** Opens full screen by itself once Marble has been left alone with music on. */
 export function bindSaver() {
 	let used = performance.now();
 	let timer: ReturnType<typeof setTimeout>;

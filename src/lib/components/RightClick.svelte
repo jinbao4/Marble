@@ -18,7 +18,6 @@
 	import { copyLink, copyText } from "$lib/share";
 	import { ui } from "$lib/ui.svelte";
 
-	/** Marble's own right-click menu, in place of the web view's. */
 	let point = $state({ x: 0, y: 0 });
 	let what = $state.raw<Clicked | null>(null);
 	let selected = $state("");
@@ -38,7 +37,6 @@
 		// Typing keeps the system's menu, which can paste and fix spelling.
 		if (target?.closest("input, textarea, [contenteditable]")) return;
 		event.preventDefault();
-		// Not on top of a dialog or another menu.
 		if (target?.closest("[role=menu], [role=listbox], [role=dialog]:not([aria-label='Full screen'])")) return;
 		// The keyboard's menu key has no position, so use what's focused.
 		const box = event.clientX || event.clientY ? null : target?.getBoundingClientRect();

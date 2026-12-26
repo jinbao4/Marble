@@ -107,7 +107,6 @@ function decode(owner: string): Playback | null {
 	return { queue, repeat: point.repeat === true, positionMs: progress(point.ms, queue.current.track) };
 }
 
-/** Keep the infrequently changed queue separate from the small playhead record. */
 export class PlaybackMemory {
 	#saved?: { owner: string; items: Queue["items"]; id: string; indices: Map<QueueItem, number> };
 	#last = "";

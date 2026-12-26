@@ -5,7 +5,6 @@ export interface LyricLine {
 
 const STAMP = /\[(\d+):(\d{1,2})(?:[.:](\d{1,3}))?\]/g;
 
-/** Parses LRC text. A line may carry several timestamps. */
 export function parseLrc(lrc: string): LyricLine[] {
 	const lines: LyricLine[] = [];
 	for (const raw of lrc.split(/\r?\n/)) {
@@ -110,7 +109,6 @@ const LINE_LEAD_MS = 300;
 // Light needs a head start too, or a word looks late.
 const WORD_LEAD_MS = 100;
 
-/** The line and how many of its words to light up now, and how long until that changes. */
 export function cue(lines: LyricLine[], words: LyricWord[][], nowMs: number) {
 	const active = activeLine(lines, nowMs + LINE_LEAD_MS);
 	const sung = active < 0 ? 0 : words[active].filter((word) => word.startMs <= nowMs + WORD_LEAD_MS).length;

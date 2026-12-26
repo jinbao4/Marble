@@ -61,7 +61,6 @@
 		error = "";
 		if (!player.signedIn) return;
 		let active = true;
-		// Your own playlists are kept on this device, so they open at once.
 		const mine = untrack(() => spotifyData.library.some((playlist) => playlist.uri === uri) ? spotifyData.profile?.account ?? "" : "");
 		if (!known) void songIndex.saved(uri, mine).then((copy) => { if (active && copy) loaded ??= copy; });
 		if (collection) {
@@ -76,7 +75,6 @@
 			if (mine) songIndex.learn(uri, result, mine);
 			loaded = result;
 		}).catch((e) => {
-			// What was loaded before is still worth showing.
 			if (active && !loaded) error = errorText(e);
 		});
 		return () => { active = false; };

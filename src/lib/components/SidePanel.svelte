@@ -12,7 +12,6 @@
 	const leave = $derived({ duration: still ? 0 : 160 });
 </script>
 
-<!-- The panel and its colours stay put. Both views share one grid cell, so they fade across in place. -->
 <aside
 	aria-label={ui.queueOpen ? "Play queue" : "Now playing"}
 	data-part="now-playing"

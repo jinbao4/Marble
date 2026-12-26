@@ -45,7 +45,6 @@
 		| { kind: "action"; action: Action }
 	);
 
-	// Enough for a long evening without filling the saved queue.
 	const MIX = 500;
 	const SONGS = 30;
 
@@ -91,7 +90,6 @@
 			findNamed(actions, wanted, 4).map(({ item, score }) => ({ score, item: { kind: "action", id: item.name, group: "Do something", action: item } })),
 			findNamed([...builtIn, ...spicetify, ...themes.imported], wanted, 5).map(({ item, score }) => ({ score, item: { kind: "theme", id: `theme ${item.name}`, group: "Themes", theme: item } })),
 		];
-		// The group with the closest match goes first.
 		const found = groups.filter((group) => group.length).sort((a, b) => Math.floor(b[0].score) - Math.floor(a[0].score)).flat().map(({ item }) => item);
 		return [...found, { kind: "action", id: "search spotify", group: "Spotify", action: { name: `Search Spotify for “${wanted}”`, icon: Search, run: () => {
 			ui.podcastSearch = false;
@@ -101,7 +99,6 @@
 	});
 	const current = $derived(rows[Math.min(selected, rows.length - 1)]);
 
-	// Reads the playlists the first time, and again when they're a few hours old.
 	$effect(() => {
 		const account = spotifyData.profile?.account;
 		if (ui.finder && player.signedIn && account) void songIndex.open(account, spotifyData.library);
@@ -118,7 +115,6 @@
 	function run(row: Row | undefined, how: "play" | "queue" | "place" = "play") {
 		if (!row) return;
 		if (row.kind === "theme") {
-			// Stays open, so you can try one after another.
 			themes.select(row.theme.name);
 			return;
 		}

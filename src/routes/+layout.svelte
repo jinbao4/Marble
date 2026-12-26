@@ -6,7 +6,6 @@
 	let { children } = $props();
 </script>
 
-<!-- The lyrics window has no player, library or bars of its own. -->
 {#if page.url.pathname === "/screen"}
 	{@render children()}
 {:else}

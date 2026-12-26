@@ -17,7 +17,6 @@ function insert<T>(list: readonly T[], at: number, extra: T[]) {
 	return [...list.slice(0, at), ...extra, ...list.slice(at)];
 }
 
-/** Immutable snapshots. Stepping shares the arrays even for large playlists. */
 export class Queue {
 	constructor(
 		readonly items: readonly QueueItem[] = [],
@@ -88,7 +87,6 @@ export class Queue {
 		return new Queue(items, this.cursor, this.original?.filter((item) => kept.has(item)) ?? null, this.playlist, this.uri);
 	}
 
-	/** Rebuild unique entries from a validated snapshot in play order. */
 	static restore(
 		rows: {track: Track; sourceIndex: number | null}[], cursor: number, order: number[] | null,
 		playlist: Playlist | null, uri: string,

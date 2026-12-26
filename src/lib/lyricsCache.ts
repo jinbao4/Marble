@@ -4,7 +4,6 @@ import type { Lyrics, Track } from "./types";
 const KEEP = 8;
 const found = new Map<string, Promise<Lyrics | null>>();
 
-/** Lyrics for a song. Everything that shows them shares one request, and the last few are kept. */
 export function loadLyrics(track: Track): Promise<Lyrics | null> {
 	const known = found.get(track.uri);
 	if (known) return known;

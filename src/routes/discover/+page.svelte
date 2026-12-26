@@ -108,7 +108,6 @@
 	<div class="relative -m-6 h-[calc(100%+3rem)]">
 		<div bind:this={feed} onscroll={scrolled} class="h-full snap-y snap-mandatory overflow-y-auto">
 			{#each list as { track }, i (i)}
-				<!-- Only the ones next to this one are built, so a long feed stays light. -->
 				<section aria-label="{track.title} by {track.artist}" class="relative isolate flex h-full snap-start snap-always items-center justify-center overflow-hidden">
 					{#if Math.abs(i - at) <= 1}
 						{#if track.artwork}<img src={track.artwork} alt="" class="absolute inset-0 -z-10 size-full scale-125 object-cover opacity-50 blur-3xl" />{/if}

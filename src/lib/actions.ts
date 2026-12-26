@@ -1,7 +1,6 @@
 import { player } from "./player.svelte";
 import type { Track } from "./types";
 
-// Play a track and record it in the local recently-played list.
 export function playTrack(track: Track) {
 	void player.play(track);
 }

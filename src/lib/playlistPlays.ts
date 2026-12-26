@@ -38,7 +38,6 @@ const score = (play: Plays[string] | undefined, now: number) =>
 	play ? play.score * 0.5 ** (Math.max(0, now - play.at) / HALF_LIFE_MS) : 0;
 
 export const playlistPlays = {
-	/** Counts one song listened to from a playlist. Anything else is ignored. */
 	add(uri: string, now = Date.now()) {
 		if (!counts(uri)) return;
 		const plays = load(now);
@@ -46,7 +45,6 @@ export const playlistPlays = {
 		const kept = Object.entries(plays).sort(([, a], [, b]) => score(b, now) - score(a, now)).slice(0, MAX);
 		try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(kept))); } catch { /* Losing a count is harmless. */ }
 	},
-	/** Sorts by most played as of now. Playlists that never get played keep their order at the end. */
 	ranking(now = Date.now()) {
 		const plays = load(now);
 		return (playlists: Playlist[]) => playlists.toSorted((a, b) => score(plays[b.uri], now) - score(plays[a.uri], now));

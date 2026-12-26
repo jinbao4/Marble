@@ -14,7 +14,6 @@ const compare: Record<Exclude<Order, "Playlist order">, (a: Track, b: Track) => 
 	Length: (a, b) => a.durationMs - b.durationMs,
 };
 
-/** The songs in the chosen order. Equal ones keep the playlist's own order. */
 export function sortTracks(tracks: Track[], { by, reversed }: Sort): Track[] {
 	if (by === "Playlist order") return reversed ? tracks.toReversed() : tracks;
 	const sorted = tracks.toSorted(compare[by]);
@@ -31,7 +30,6 @@ function load(): Saved {
 	return [];
 }
 
-/** How a playlist was last sorted. */
 export function savedSort(uri: string): Sort {
 	const found = load().find(([saved]) => saved === uri);
 	return { by: found?.[1] ?? "Playlist order", reversed: !!found?.[2] };

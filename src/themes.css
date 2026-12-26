@@ -3,11 +3,9 @@
  * looks, set by `data-theme` on <html> (see themes.svelte.ts).
  */
 :root {
-	/* The space between the library, page and now-playing panel, and their corners. */
 	--gap: 0.5rem;
 	--panel-radius: calc(var(--radius) * 1.4);
 	--line: color-mix(in oklab, var(--foreground) 10%, transparent);
-	/* The accent colour, kept light or dark enough to read as a heading. */
 	--heading: color-mix(in oklab, var(--primary), var(--foreground) 40%);
 }
 

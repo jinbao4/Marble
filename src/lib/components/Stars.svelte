@@ -1,9 +1,7 @@
 <script lang="ts">
-	// A night sky behind the whole window: twinkling stars and the odd shooting star.
 	const random = (min: number, max: number) => min + Math.random() * (max - min);
 	const stars = Array.from({ length: 130 }, (_, i) => ({
 		style: `left:${random(0, 100)}%;top:${random(0, 100)}%;--size:${random(1, 2.6)}px;--bright:${random(0.4, 1)};--time:${random(2.5, 7)}s;--wait:${random(-7, 0)}s`,
-		// Only some of them move, which is enough to feel alive and costs less.
 		twinkles: i % 2 === 0,
 	}));
 	const shooting = Array.from({ length: 4 }, (_, i) => ({
@@ -51,7 +49,6 @@
 			opacity: 0.12;
 		}
 	}
-	/* Crosses the sky in the first tenth of each round, then waits. */
 	@keyframes shoot {
 		0% {
 			opacity: 0;

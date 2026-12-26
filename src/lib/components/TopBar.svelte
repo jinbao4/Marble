@@ -35,7 +35,6 @@
 		return () => void stop.then((unlisten) => unlisten(), () => {});
 	});
 
-	// Results update as you type; the search page reads the same query.
 	function openSearch() {
 		if (page.url.pathname !== "/search") void goto("/search", { keepFocus: true });
 	}

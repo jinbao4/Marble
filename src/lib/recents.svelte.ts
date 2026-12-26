@@ -1,6 +1,5 @@
 import type { Playlist, Track } from "./types";
 
-// Recently played songs and playlists, kept locally in the browser. No token, no server.
 const KEY = "ssc:recents";
 const ENTRIES = "ssc:recent-entries";
 const MAX = 16;
@@ -16,7 +15,6 @@ function load<T>(key: string): T[] | null {
 }
 
 class Recents {
-	/** Every song, newest first. */
 	items = $state<Track[]>(load<Track>(KEY) ?? []);
 	/** The same, but songs played from a playlist are shown as that playlist. */
 	entries = $state<(Track | Playlist)[]>(load<Track | Playlist>(ENTRIES) ?? this.items);
@@ -39,7 +37,6 @@ class Recents {
 			localStorage.setItem(KEY, JSON.stringify(this.items));
 			localStorage.setItem(ENTRIES, JSON.stringify(this.entries));
 		} catch {
-			// Storage can be unavailable or full; losing history is harmless.
 		}
 	}
 }

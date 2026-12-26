@@ -7,7 +7,6 @@
 	let { src, alt = "", small = false, class: className }: {
 		src?: string | null;
 		alt?: string;
-		/** For rows in a list, which only need a tiny picture. */
 		small?: boolean;
 		class?: string;
 	} = $props();

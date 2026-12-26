@@ -61,7 +61,6 @@ pub fn lyrics_screen(app: AppHandle, window: WebviewWindow, on: bool) -> Result<
     Ok(())
 }
 
-/// Tells the main window when the lyrics close, and closes them along with it.
 pub fn window_event(window: &Window, event: &WindowEvent) {
     if !matches!(event, WindowEvent::Destroyed) {
         return;

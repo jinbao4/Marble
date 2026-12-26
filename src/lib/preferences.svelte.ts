@@ -63,7 +63,6 @@ function load() {
 		}
 		if (stored?.zoom >= zoom.min && stored?.zoom <= zoom.max) values.zoom = Number(stored.zoom);
 	} catch {
-		// Storage can be unavailable or contain an older, unreadable value.
 	}
 	return values;
 }

@@ -46,23 +46,19 @@ function load(): Keys {
 	}
 }
 
-/** Shortcuts that work while you use other apps. None are set until you pick them. */
 class Shortcuts {
 	keys = $state.raw<Keys>(load());
-	/** Actions whose keys another app already took. */
 	taken = $state.raw<string[]>([]);
 
 	async start() {
 		if (desktop()) this.taken = await setShortcuts(this.keys as Record<string, string>);
 	}
 
-	/** Lets go of every shortcut while new keys are being pressed. */
 	async pause() {
 		if (desktop()) await setShortcuts({});
 	}
 
 	async set(action: ShortcutAction, keys: string | null) {
-		// The same keys can only do one thing.
 		const rest = Object.entries(this.keys).filter(([id, used]) => id !== action && used !== keys);
 		this.keys = Object.fromEntries(keys ? [...rest, [action, keys]] : rest);
 		try { localStorage.setItem(KEY, JSON.stringify(this.keys)); } catch { /* This session only. */ }

@@ -8,7 +8,6 @@
 	/** Puts the time across the top. Whatever contains this sets `--clock` and leaves room for it. */
 	let { clock = false }: { clock?: boolean } = $props();
 
-	/** A big cover beside huge lyrics, for full screen and the lyrics window. */
 	const track = $derived(player.now?.track);
 	let noLyrics = $state(false);
 </script>

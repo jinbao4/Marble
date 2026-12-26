@@ -1,4 +1,3 @@
-// The only file that calls Rust. One function per command.
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { isLocal } from "./localFiles.svelte";
 import type { Quality } from "./preferences.svelte";
@@ -11,7 +10,6 @@ export const signOut = () => invoke<void>("sign_out");
 export const spotifyProfile = () => invoke<{ name: string; image: string | null; account: string | null }>("spotify_profile");
 export const openSpotifyAccount = () => invoke<void>("open_spotify_account");
 
-// Boolean only: whether Marble holds a usable Spotify identity. No token crosses.
 export const authStatus = () => invoke<boolean>("auth_status");
 
 export type UnlockUsage = { count: number; hours: number; saved: boolean };
@@ -52,18 +50,14 @@ export const album = (uri: string) => invoke<AlbumDetail>("album", { uri });
 
 export const dailyMixes = () => invoke<Playlist[]>("daily_mixes");
 
-// Waiting for their Spotify requests: see ready.ts.
-/** Songs that go with a song or an artist. */
 export const radio = (uri: string) => invoke<{ playlist: Playlist; tracks: Track[] }>("radio", { uri });
 export const credits = (uri: string) => invoke<Credits>("credits", { uri });
 export const following = (uri: string) => invoke<boolean>("following", { uri });
 export const setFollowing = (uri: string, following: boolean) => invoke<void>("set_following", { uri, following });
-/** The looping video for a song, or null when it has none. */
 export const coverVideo = (uri: string) => invoke<string | null>("cover_video", { uri });
 export const previews = () => invoke<Preview[]>("previews");
 export const genres = () => invoke<Genre[]>("genres");
 export const devices = () => invoke<Device[]>("devices");
-/** Moves the music to a device. */
 export const playOn = (id: string) => invoke<void>("play_on", { id });
 export const genre = (uri: string) => invoke<GenrePage>("genre", { uri });
 
@@ -85,10 +79,8 @@ export function errorText(e: unknown): string {
 }
 
 export const desktop = () => typeof window !== "undefined" && isTauri();
-/** Whether this is a Mac. Otherwise it's Windows or Linux. */
 export const mac = typeof navigator !== "undefined" && navigator.userAgent.includes("Mac");
 export const loginStart = () => invoke<boolean>("login_start");
-/** Stops the display from dimming. */
 export const keepAwake = (on: boolean) => (desktop() ? invoke<void>("keep_awake", { on }) : Promise.resolve());
 /** Opens or closes the lyrics window. With a second display, it fills that one. */
 export const lyricsScreen = (on: boolean) => invoke<void>("lyrics_screen", { on });

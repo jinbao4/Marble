@@ -11,7 +11,6 @@ use crate::{
 
 const API: &str = "https://lrclib.net/api";
 
-/// One song on LRCLIB, a free, open lyrics library.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 struct Entry {
@@ -47,7 +46,6 @@ impl Entry {
     }
 }
 
-/// Lyrics for one song. `None` when there are none.
 #[tauri::command]
 pub async fn get_lyrics(
     state: State<'_, AppState>,
@@ -59,7 +57,6 @@ pub async fn get_lyrics(
     find(&state.http()?, &title, &artist, &album, duration_ms).await
 }
 
-/// How long to hold back lyrics we already have while looking for other copies.
 const COMPARE_WAIT: Duration = Duration::from_millis(1500);
 
 /// Prefers the exact song. If that has no timed lyrics, or an untidy copy, uses the same
@@ -78,7 +75,6 @@ async fn find(
     let seconds = (duration_ms as f64 / 1000.0).round();
     let length = seconds.to_string();
     let (base, main) = (base_title(title), main_artist(artist));
-    // Both at once, so comparing copies costs little time.
     let search = tauri::async_runtime::spawn({
         let http = http.clone();
         let query = [("track_name", base), ("artist_name", main)].map(|(k, v)| (k, v.to_owned()));
@@ -108,7 +104,6 @@ async fn find(
     };
     let found = match tokio::time::timeout(wait, search).await {
         Ok(Ok(Ok(found))) => usable(found.unwrap_or_default()),
-        // What we have is better than an error.
         _ if exact.is_some() => Vec::new(),
         Ok(Ok(Err(error))) => return Err(error),
         _ => return Err(Error::Network("Couldn’t reach the lyrics service.".into())),
@@ -132,7 +127,6 @@ async fn find(
         .and_then(Entry::lyrics))
 }
 
-/// `None` when LRCLIB doesn't have it.
 async fn request<T: serde::de::DeserializeOwned>(
     http: &reqwest::Client,
     path: &str,
@@ -154,7 +148,6 @@ async fn request<T: serde::de::DeserializeOwned>(
     }
 }
 
-/// Some copies have no length or title. Leave those out and keep the rest.
 fn usable(found: Vec<serde_json::Value>) -> Vec<Entry> {
     found
         .into_iter()
@@ -176,7 +169,6 @@ fn same_recording(entries: Vec<Entry>, title: &str, artist: &str, seconds: f64) 
         .collect()
 }
 
-/// Timed and tidy lyrics first, then the closest length.
 fn best(copies: Vec<Entry>, seconds: f64) -> Option<Entry> {
     let off = |entry: &Entry| (entry.duration - seconds).abs();
     copies.into_iter().min_by(|a, b| {
@@ -187,7 +179,6 @@ fn best(copies: Vec<Entry>, seconds: f64) -> Option<Entry> {
     })
 }
 
-/// Copies this close together count as agreeing.
 const AGREE_MS: i64 = 700;
 
 /// People time these by hand, and some copies run seconds late. Keeps `chosen` unless more
@@ -231,7 +222,6 @@ fn well_timed(chosen: Entry, copies: Vec<Entry>) -> Entry {
     timed.swap_remove(better.map_or(0, |(other, _)| other)).1
 }
 
-/// When each sung line starts, in milliseconds, with its first words to know it by.
 fn starts(entry: &Entry) -> Vec<(i64, String)> {
     let mut lines = Vec::new();
     for line in entry.synced_lyrics.as_deref().unwrap_or_default().lines() {
@@ -255,7 +245,6 @@ fn starts(entry: &Entry) -> Vec<(i64, String)> {
         }
     }
     lines.sort_by_key(|line| line.0);
-    // Plenty for any song, and keeps comparing quick.
     lines.truncate(300);
     lines
 }

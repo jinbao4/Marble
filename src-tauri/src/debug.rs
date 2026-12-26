@@ -171,7 +171,6 @@ fn token_status(page: &Page) -> String {
     )
 }
 
-/// The first step that isn't working.
 fn diagnose(page: &Page, ssc_has_song: bool) -> &'static str {
     if page.host != "open.spotify.com" {
         "WAITING: not on Spotify's player page yet (still signing in?)"

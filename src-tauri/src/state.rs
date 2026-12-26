@@ -8,7 +8,6 @@ use crate::{
     models::{Link, NowPlaying, Track},
 };
 
-/// Shared authentication, web-player and playback state.
 pub struct AppState {
     session: Mutex<crate::session::Session>,
     pub web_player: Mutex<Option<WebviewWindow>>,

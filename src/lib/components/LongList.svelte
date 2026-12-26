@@ -2,10 +2,8 @@
 	import type { Snippet } from "svelte";
 	import { rowsInView } from "$lib/rows";
 
-	/** A list that only builds the rows near the screen, so a huge playlist costs no more than a short one. */
 	let { items, height, row }: {
 		items: T[];
-		/** Every row's height in pixels. */
 		height: number;
 		row: Snippet<[T, number]>;
 	} = $props();

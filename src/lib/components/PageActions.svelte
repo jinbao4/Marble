@@ -4,7 +4,6 @@
 	import IconButton from "$lib/components/IconButton.svelte";
 	import { ready } from "$lib/ready";
 
-	/** The small buttons beside a page's play button. */
 	let { uri, name }: { uri: string; name: string } = $props();
 	const artist = $derived(uri.startsWith("spotify:artist:"));
 </script>

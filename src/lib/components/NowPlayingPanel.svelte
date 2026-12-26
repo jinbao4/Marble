@@ -42,7 +42,6 @@
 					<Lyrics class="max-h-72 text-xl" />
 				</div>
 			{/if}
-			<!-- Kept quiet on purpose, at the very bottom. -->
 			<button
 				class="text-foreground/40 hover:text-foreground/80 focus-visible:text-foreground mx-auto mt-auto pt-6 text-[11px] transition-colors duration-200 outline-none focus-visible:underline"
 				onclick={() => {

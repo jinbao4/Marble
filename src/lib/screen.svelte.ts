@@ -5,7 +5,6 @@ import type { NowPlaying } from "./types";
 
 type Showing = { now: NowPlaying | null; positionMs: number; buffering: boolean };
 
-/** The lyrics window, as the main window sees it. The music stays in the main window. */
 class Screen {
 	open = $state(false);
 
@@ -16,7 +15,6 @@ class Screen {
 		this.open = on;
 	}
 
-	/** Keeps the lyrics window up to date. Runs in the main window. */
 	bind() {
 		if (!desktop()) return;
 		const stops = [
@@ -39,7 +37,6 @@ class Screen {
 
 export const screen = new Screen();
 
-/** Makes this window follow the main one. Runs in the lyrics window. */
 export function followMain() {
 	player.remote = (action) => void emitTo("main", "lyrics-screen-action", action).catch(() => {});
 	const stop = listen<Showing>("lyrics-screen", ({ payload }) => {

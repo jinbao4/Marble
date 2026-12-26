@@ -36,7 +36,6 @@ export function fillScreen(onError: (error: unknown) => void) {
 	if (!desktop()) return () => {};
 	const current = getCurrentWindow();
 	let left = false;
-	// Already full screen the usual way, so there's nothing to change or put back.
 	const filled = current.isFullscreen().then(async (already) => {
 		if (already || left) return false;
 		await current.setSimpleFullscreen(true);

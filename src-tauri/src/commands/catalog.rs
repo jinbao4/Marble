@@ -6,7 +6,6 @@ use crate::{
     state::AppState,
 };
 
-/// Songs matching `query`.
 #[tauri::command]
 pub async fn search(state: State<'_, AppState>, query: String) -> Result<Vec<Track>> {
     let query = query.trim();

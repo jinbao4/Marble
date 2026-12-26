@@ -36,7 +36,6 @@ export function mainColour(pixels: ArrayLike<number>): string | null {
 	return hex(rgb.map((n) => n / weight));
 }
 
-/** The same colour, moved towards white or black until it's easy to see on `background`. */
 export function readable(colour: string, background: string): string {
 	const towards = contrast("#ffffff", background) > contrast("#000000", background) ? "#ffffff" : "#000000";
 	for (let amount = 0; amount < 1; amount += 0.05) {
@@ -48,7 +47,6 @@ export function readable(colour: string, background: string): string {
 
 const SIZE = 32;
 
-/** Reads the main colour of a cover. Null when it's grey or the picture can't be read. */
 export function coverColour(src: string): Promise<string | null> {
 	return new Promise((resolve) => {
 		const image = new Image();

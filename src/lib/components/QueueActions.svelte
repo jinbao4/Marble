@@ -12,7 +12,6 @@
 	let open = $state(false);
 	const look = $derived(`text-muted-foreground hover:bg-foreground/10 hover:text-foreground focus-visible:ring-ring/50 data-[state=open]:bg-foreground/10 grid size-8 shrink-0 place-items-center rounded-lg outline-none focus-visible:ring-3 ${className}`);
 
-	/** The row around this button opens the same menu when it's right-clicked. */
 	const row = (node: HTMLElement) => (node.parentElement ? songMenu(() => ({ track, at }))(node.parentElement) : undefined);
 </script>
 

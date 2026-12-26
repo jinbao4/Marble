@@ -1,7 +1,6 @@
 import { player } from "./player.svelte";
 import type { Track } from "./types";
 
-/** The songs on a page, played in order from that page. */
 export class TrackSet {
 	#source: () => { uri: string; tracks: Track[] };
 
@@ -12,7 +11,6 @@ export class TrackSet {
 	get tracks() {
 		return this.#source().tracks;
 	}
-	/** Whether the player is on this page's songs. */
 	get current() {
 		return player.playlistUri === this.#source().uri;
 	}
@@ -24,7 +22,6 @@ export class TrackSet {
 		return this.current && this.tracks[player.index]?.uri === player.now?.track.uri ? player.index : -1;
 	}
 
-	/** Plays from a row, or from the start. On the current song, plays or pauses it. */
 	select(index?: number) {
 		if (this.current && (index === undefined || index === this.selected)) {
 			player.send({ action: "toggle" });

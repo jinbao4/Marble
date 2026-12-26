@@ -1,7 +1,6 @@
 <script lang="ts">
 	import type { Track } from "$lib/types";
 
-	/** Text that opens the song's album, once Spotify's data includes which one it is. */
 	let { track, text }: { track: Track; text: string } = $props();
 </script>
 

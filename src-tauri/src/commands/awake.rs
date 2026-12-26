@@ -1,6 +1,5 @@
 use std::{process::Child, sync::Mutex};
 
-/// Keeps the display on while the full-screen view is playing.
 #[derive(Default)]
 pub struct Awake(Mutex<Option<Child>>);
 

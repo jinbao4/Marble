@@ -42,13 +42,11 @@ export function bindMediaKeys(notify: (label: string) => void) {
 	}
 	window.addEventListener("keydown", key);
 	return {
-		/** Runs a button from the menu bar or a shortcut in another app. */
 		run(action: string) {
 			if (action === "toggle") run(canPause() ? "pause" : "play");
 			else if (action === "next") run("nexttrack");
 			else if (action === "previous") run("previoustrack");
 		},
-		/** Tells the system what's playing, for its media controls. */
 		show(track: Track | undefined, playing: boolean) {
 			if (!session) return;
 			session.playbackState = track ? (playing ? "playing" : "paused") : "none";

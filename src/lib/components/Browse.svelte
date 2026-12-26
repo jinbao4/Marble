@@ -1,6 +1,5 @@
 <script module lang="ts">
 	import type { Genre } from "$lib/types";
-	// The tiles hardly ever change, so once per run is enough.
 	let kept: Genre[] | undefined;
 </script>
 
@@ -10,7 +9,6 @@
 	import { Skeleton } from "$lib/components/ui/skeleton";
 	import { ready } from "$lib/ready";
 
-	/** What Search shows before you type: Discover and a tile for every genre. */
 	let list = $state.raw(kept);
 	let error = $state("");
 	$effect(() => {

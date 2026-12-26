@@ -31,7 +31,6 @@ class SpotifyData {
 	library = $state<Playlist[]>([]);
 	recentlyPlayed = $state<Track[]>([]);
 	dailyMixes = $state<Playlist[]>([]);
-	/** Songs for Home, taken in turn from the first two Daily Mixes. */
 	songs = $state.raw<Track[]>([]);
 
 	mixesError = $state("");
@@ -40,7 +39,6 @@ class SpotifyData {
 	#request = 0;
 	#songsFrom = "";
 
-	/** Forgets the saved Home. For signing out. */
 	forget() {
 		songIndex.forget();
 		try { localStorage.removeItem(SAVED); } catch { /* Nothing was saved. */ }
@@ -85,14 +83,12 @@ class SpotifyData {
 			}
 			this.#remember(arrived);
 		}).catch(() => {
-			// The menu works with the fallback avatar even when the profile is unavailable.
 		}).finally(() => {
 			if (request === this.#request) this.profileChecked = true;
 		});
 		this.loading = true;
 		this.mixesError = "";
 		this.libraryError = "";
-		// Each part shows as soon as it arrives.
 		// A response from a previous account must never repopulate Home.
 		const show = async <T>(from: Promise<T>, done: (value: T) => unknown, failed?: (message: string) => void) => {
 			try {
@@ -131,7 +127,6 @@ class SpotifyData {
 		const mixes = this.dailyMixes.slice(0, 2);
 		const from = mixes.map((mix) => mix.uri).join();
 		if (from === this.#songsFrom) return;
-		// Home is fine without these, so a mix that doesn't load is just left out.
 		const lists = await Promise.all(mixes.map((mix) => playlistTracks(mix.uri).then((found) => {
 			if (request === this.#request) playlistCache.set(mix.uri, found);
 			return found.tracks;

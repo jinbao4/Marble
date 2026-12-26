@@ -6,7 +6,6 @@
 	import * as Menu from "$lib/components/ui/dropdown-menu";
 	import { orders, type Sort } from "$lib/sort";
 
-	/** Picking the order that's already on turns it around. */
 	let { sort, onchange }: { sort: Sort; onchange: (sort: Sort) => void } = $props();
 </script>
 

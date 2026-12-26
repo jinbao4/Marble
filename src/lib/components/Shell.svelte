@@ -47,7 +47,6 @@
 	onMount(bindSaver);
 	$effect(() => void document.documentElement.toggleAttribute("data-resting", attention.resting));
 
-	// F goes full screen, unless you're typing or in a menu.
 	function key(event: KeyboardEvent) {
 		if (event.key.toLowerCase() !== "f" || event.metaKey || event.ctrlKey || event.altKey || event.repeat || event.defaultPrevented) return;
 		if (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable], [role=menu], [role=listbox], [role=dialog]")) return;
@@ -58,7 +57,6 @@
 	onMount(() => watchWindow((error) => toast.error(errorText(error))));
 	$effect(() => player.applyAudioSettings());
 
-	// Pull Spotify library/home data once signed in (falls back to local recents).
 	$effect(() => {
 		// Only signing in or out should start this, not the lists it fills.
 		const signedIn = player.signedIn;
@@ -68,7 +66,6 @@
 		});
 	});
 
-	// Bring back the last queue, paused, once Spotify says whose it is.
 	$effect(() => {
 		const account = spotifyData.profile?.account;
 		if (account && player.signedIn) untrack(() => player.connectAccount(account));
@@ -78,7 +75,6 @@
 		untrack(() => player.updateHistorySettings());
 	});
 
-	// Opening the lyrics hides the right-hand panel until they close.
 	$effect.pre(() => ui.setLyrics(page.url.pathname === "/lyrics"));
 
 	// Derived, so it only fires when the song changes and not on every time update.
@@ -110,7 +106,6 @@
 		untrack(() => screen.send());
 	});
 
-	// The display stays on while there's music to show.
 	const showing = $derived(isPlaying && (screen.open || (!!ui.stage && attention.visible)));
 	$effect(() => {
 		if (!showing) return;
@@ -118,7 +113,6 @@
 		return () => void keepAwake(false).catch(() => {});
 	});
 
-	// The menu bar's icon, with the song in its menu.
 	const song = $derived(player.now ? `${player.now.track.title} · ${player.now.track.artist}` : null);
 	let icon = false;
 	$effect(() => {
@@ -128,7 +122,6 @@
 		void menuBar(on, song, isPlaying || player.buffering).catch((error) => toast.error(errorText(error)));
 	});
 
-	// Buttons and highlights in the cover's colour, if that's on.
 	const tinted = $derived(preferences.values.coverAccent ? (player.now?.track.artwork ?? null) : null);
 	$effect(() => {
 		if (!tinted) return themes.tint(null);
@@ -145,7 +138,6 @@
 		return () => clearTimeout(wait);
 	});
 
-	// A new version says so once. Restarting is always up to you.
 	const update = $derived(updates.status);
 	$effect(() => {
 		if (update !== "ready" && update !== "available") return;
@@ -162,7 +154,6 @@
 		}));
 	});
 
-	// Errors pop up as a note. Closing it, or the next action, clears the error.
 	$effect(() => {
 		const message = player.error;
 		if (!message) return;
@@ -179,10 +170,8 @@
 		};
 	});
 
-	// These pages already glow with the colours of what they show.
 	const ownColours = ["/lyrics", "/playlist", "/artist", "/album", "/radio", "/genre", "/discover"];
 
-	// Cross-fade between pages where the webview supports it.
 	onNavigate((navigation) => {
 		if (!document.startViewTransition || prefersReducedMotion.current) return;
 		return new Promise((resolve) => {
@@ -190,7 +179,6 @@
 				resolve();
 				await navigation.complete;
 			});
-			// A quick second navigation skips the first fade; that's expected.
 			transition.ready.catch(() => {});
 		});
 	});
@@ -220,7 +208,6 @@
 				{@render children()}
 			</main>
 			{#if ui.panel}
-				<!-- Floats over the page in a small window instead of squeezing it. -->
 				<div
 					class="ml-(--gap) flex min-h-0 shrink-0 rounded-(--panel-radius) max-[900px]:absolute max-[900px]:inset-y-0 max-[900px]:right-2 max-[900px]:z-10 max-[900px]:shadow-2xl"
 					transition:slide={{ axis: "x", duration }}

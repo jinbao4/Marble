@@ -16,7 +16,6 @@
 	import type { Track } from "$lib/types";
 	import { ui } from "$lib/ui.svelte";
 
-	// Typed in the top bar.
 	const query = $derived(ui.query);
 	let results = $state<Track[] | null>(null);
 	let error = $state<string | null>(null);
@@ -45,7 +44,6 @@
 			});
 	}
 
-	// Search as the user types, 250ms after they pause.
 	$effect(() => {
 		const q = query.trim();
 		clearTimeout(timer);

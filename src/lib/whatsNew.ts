@@ -29,7 +29,6 @@ export const releases: News[] = [
 	},
 ];
 
-/** Whether version `a` comes after `b`. */
 export function newer(a: string, b: string) {
 	const [left, right] = [a, b].map((version) => version.split(".").map((part) => Number.parseInt(part, 10) || 0));
 	for (let i = 0; i < 3; i++) {

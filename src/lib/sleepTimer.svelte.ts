@@ -1,18 +1,15 @@
 import { player } from "./player.svelte";
 
-/** Minutes to pick from. */
 export const SLEEP_MINUTES = [15, 30, 45, 60, 90];
 const FADE_MS = 12_000;
 // Timers stand still while the computer sleeps, so look at the clock now and then.
 const CHECK_MS = 15_000;
 
-/** Pauses the music later: after some minutes, turning down gently first, or when the song ends. */
 class SleepTimer {
 	#endsAt = $state(0);
 	#now = $state(0);
 	#timer?: ReturnType<typeof setTimeout>;
 
-	/** Whole minutes left, or null when no time is set. */
 	get minutesLeft() {
 		return this.#endsAt ? Math.max(1, Math.ceil((this.#endsAt - this.#now) / 60_000)) : null;
 	}
@@ -37,7 +34,6 @@ class SleepTimer {
 		player.soften(1);
 	}
 
-	// The clock decides, not the count of ticks, so it's still right after the computer has slept.
 	#tick = () => {
 		this.#now = Date.now();
 		const left = this.#endsAt - this.#now;

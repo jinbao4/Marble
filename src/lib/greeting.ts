@@ -19,7 +19,6 @@ function byTime(hour: number) {
 
 const KEY = "ssc:greeting";
 
-/** A greeting for Home. It's never the same twice in a row, even after a restart. */
 export function nextGreeting(hour = new Date().getHours(), random = Math.random): string {
 	let last: string | null = null;
 	try {
