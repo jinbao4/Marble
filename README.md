@@ -7,6 +7,7 @@ Free Spotify client for Mac. Windows soon.
 <img src="https://img.shields.io/github/v/release/jinbao4/Marble?label=version&style=flat-square&color=1ed760&labelColor=121212">
 <img src="https://img.shields.io/badge/macOS-14%2B-1ed760?logo=apple&logoColor=white&style=flat-square&color=1ed760&labelColor=121212">
 <img src="https://img.shields.io/badge/Windows-soon-1ed760?style=flat-square&color=1ed760&labelColor=121212">
+<img src="https://img.shields.io/github/license/jinbao4/Marble?style=flat-square&color=1ed760&labelColor=121212">
 <img src="https://img.shields.io/github/last-commit/jinbao4/Marble/macos?style=flat-square&color=1ed760&labelColor=121212">
 
 <a href="https://github.com/jinbao4/Marble/releases/latest/download/Marble-mac-arm64.app.tar.gz"><img height="46" src="docs/download.svg"></a>&nbsp;
@@ -54,13 +55,13 @@ M1 or newer, macOS 14+.
 Needs [Bun](https://bun.sh) and [Rust](https://rustup.rs).
 
 ```sh
-git clone -b macos https://github.com/jinbao4/Marble.git
+git clone https://github.com/jinbao4/Marble.git
 cd Marble
 bun install --frozen-lockfile
 bun run tauri dev
 ```
 
-Windows is on `main`. Songs don't play there yet.
+Same steps on Windows. Songs don't play there yet.
 
 ## Hopes and dreams
 
