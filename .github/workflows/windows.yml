@@ -52,7 +52,8 @@ jobs:
             src-tauri/target
           key: windows-app-${{ hashFiles('src-tauri/Cargo.lock') }}
       - name: Install and open it
-        run: bun scripts/check-windows.ts
+        shell: powershell
+        run: ./scripts/check-windows.ps1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
