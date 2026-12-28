@@ -46,7 +46,7 @@ export function playlistFinder(lists: SongList[]): (track: Track) => Playlist[] 
 	const add = (key: string, playlist: Playlist) => {
 		const known = found.get(key);
 		if (!known) found.set(key, [playlist]);
-		else if (known.at(-1) !== playlist) known.push(playlist);
+		else if (!known.some(({ uri }) => uri === playlist.uri)) known.push(playlist);
 	};
 	for (const { playlist, tracks } of lists) {
 		for (const track of tracks) add(copy(track), playlist);

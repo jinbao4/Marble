@@ -62,3 +62,8 @@ test("finds every playlist with a song, including another release of it", () => 
 	const lists = [list("one", track), list("two", { ...track, uri: "album" }), list("cover", { ...track, uri: "z", artist: "Other" })];
 	expect(playlistFinder(lists)(track).map(({ name }) => name)).toEqual(["one", "two"]);
 });
+
+test("a playlist shows once per song, however often the song or the playlist comes up", () => {
+	const track = song("Twice");
+	expect(playlistFinder([list("one", track, track), list("two", track), list("one", track)])(track).map(({ uri }) => uri)).toEqual(["one", "two"]);
+});
