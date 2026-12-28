@@ -3,6 +3,7 @@ pub mod auth;
 pub mod awake;
 pub mod catalog;
 pub mod connect;
+mod connect_command;
 pub mod discover;
 pub mod library;
 pub mod liked;

@@ -486,6 +486,8 @@ class Player {
 	}
 
 	#connect = new ConnectReporter(connectUpdate);
+	/** The paused song that was up when another app picked Marble. */
+	#invited: Track | null = null;
 	#connectSeek = 0;
 	#connectSeeking = false;
 	#connectAudible: { audio: WebKitAudio; uri: string; source: number } | null = null;
@@ -512,8 +514,20 @@ class Player {
 		if (!enabled) { this.#connect.update(false, null); return; }
 		const audio = this.#audio;
 		const track = this.#track;
+		const list = /^spotify:(playlist|album|artist):[a-zA-Z0-9]+$/.test(this.#queue.uri) ? this.#queue.uri : "";
+		const options = { context: list, shuffle: this.shuffle, repeat: this.repeat };
+		if (track && this.#invited === track && this.#parked && track.durationMs) {
+			this.#connect.update(true, {
+				uri: track.uri, source: this.#source, seek: this.#connectSeek, durationMs: track.durationMs,
+				positionMs: Math.min(this.positionMs, track.durationMs), timestampMs: Date.now(), playing: false, invited: true, ...options,
+			});
+			return;
+		}
+		// The next song is on its way. Going quiet now would make other apps drop Marble.
+		if (track && !this.#failed && !this.#waiting && !isLocal(track.uri)
+			&& (this.#resolving || audio?.ended && this.canNext && preferences.values.autoAdvance && !this.stopAfterSong)) return;
 		if (!audio || !track || !track.uri.startsWith("spotify:track:") || this.#parked || this.#resolving
-			|| this.#failed || this.#waiting || audio.error || audio.ended || !audio.src) {
+			|| this.#failed || this.#waiting || audio.error || !audio.src) {
 			this.#connect.update(true, null);
 			return;
 		}
@@ -521,15 +535,26 @@ class Player {
 		const durationMs = Math.round(Number.isFinite(audio.duration) ? audio.duration * 1000 : track.durationMs);
 		const positionMs = Math.round(audio.currentTime * 1000);
 		this.#connect.update(true, {
-			uri: track.uri, source: this.#source, seek: this.#connectSeek, positionMs,
-			durationMs, timestampMs: Date.now(),
+			uri: track.uri, source: this.#source, seek: this.#connectSeek, positionMs: Math.min(positionMs, durationMs), ...options,
+			durationMs, timestampMs: Date.now(), invited: this.#invited === track,
 			playing: this.#connectAudible?.audio === audio && this.#connectAudible.uri === track.uri
 				&& this.#connectAudible.source === this.#source
 				&& !audio.paused && audio.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA,
 		});
 	}
 
+	connectLost() { this.#connect.lost(); }
+
+	/** Another app picked Marble. A paused song here is shown there, ready to play. */
+	invite() {
+		if (!this.#track) return;
+		this.#invited = this.#track;
+		this.updateConnect();
+	}
+
 	pauseForConnect() {
+		this.#invited = null;
+		this.updateConnect();
 		if (!preferences.values.showOnSpotify || preferences.privateSession || !this.signedIn
 			|| !this.#track?.uri.startsWith("spotify:track:") || !this.#audio || this.#audio.paused) return;
 		this.#pausedByUser = true;
@@ -716,6 +741,40 @@ class Player {
 		this.repeat = false;
 		this.stopAfterSong = false;
 		return this.#playCurrent(start === undefined ? 1 : 0);
+	}
+
+	/** Plays what another device picked, from the same place in the song. */
+	playFrom({ uri, tracks, index, playlist, positionMs, paused, shuffle, repeat }: {
+		uri: string; tracks: Track[]; index: number; playlist: Playlist | null;
+		positionMs: number; paused: boolean; shuffle: boolean; repeat: boolean;
+	}) {
+		const track = tracks[index];
+		if (!track || this.#blocked(track)) return;
+		const audio = this.#audio;
+		// Loading a song again uses up an unlock, so one that's already here only moves.
+		const loaded = this.#track?.uri === track.uri && !this.#parked && !this.#failed && !this.#resolving
+			&& !this.#waiting && !!audio?.src && !audio.error && audio.readyState > 0;
+		this.#privateQueue = preferences.privateSession;
+		this.#queue = Queue.from(tracks, index, uri, playlist);
+		if (shuffle) this.#queue = this.#queue.toggleShuffle();
+		this.#cleared = null;
+		this.#nextPrepared = "";
+		this.repeat = repeat;
+		this.stopAfterSong = false;
+		if (loaded) {
+			this.#track = track;
+			this.send({ action: "seek", value: positionMs });
+			if (paused !== (audio.paused || !!audio.ended)) this.send({ action: "toggle" });
+			else this.#sync();
+			if (paused) this.invite();
+			return;
+		}
+		if (paused || positionMs > 0) {
+			// Shown on the other device at once, while the song loads.
+			this.#invited = track;
+			this.#park(track, positionMs);
+		}
+		if (!paused) return this.#playCurrent();
 	}
 
 	enqueue(track: Track, next = false) {

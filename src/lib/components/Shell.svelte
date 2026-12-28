@@ -20,7 +20,7 @@
 	import * as Tooltip from "$lib/components/ui/tooltip";
 	import { listen } from "@tauri-apps/api/event";
 	import { coverColour } from "$lib/accent";
-	import { desktop, errorText, keepAwake, menuBar } from "$lib/api";
+	import { album, artist, desktop, errorText, keepAwake, menuBar, playlistTracks, songs } from "$lib/api";
 	import { attention } from "$lib/attention.svelte";
 	import { blocks } from "$lib/blocks.svelte";
 	import { watchWindow } from "$lib/desktop";
@@ -37,20 +37,93 @@
 	import { ui } from "$lib/ui.svelte";
 	import { updates } from "$lib/updates.svelte";
 	import { applyZoom, bindZoom } from "$lib/zoom";
+	import { selection, type ConnectCommand } from "$lib/connectCommands";
+	import { playlistCache } from "$lib/playlistCache";
+	import type { Track } from "$lib/types";
 
 	let { children } = $props();
 	let main = $state<HTMLElement>();
 	const duration = $derived(prefersReducedMotion.current ? 0 : 220);
 
 	onMount(() => player.start());
+
+	// Songs picked and buttons pressed in another Spotify app, while Marble is its device.
+	let asked = 0;
+	async function obey(command: ConnectCommand) {
+		if (!preferences.values.showOnSpotify || preferences.privateSession || !player.signedIn) return;
+		if (command.action === "here") player.invite();
+		else if (command.action === "pause") player.pause();
+		else if (command.action === "resume") {
+			if (!player.now?.playing && !player.buffering && !player.autoResume) player.send({ action: "toggle" });
+		} else if (command.action === "previous") {
+			if (player.canGoBack) void player.step(-1);
+		} else if (command.action === "seek") player.send({ action: "seek", value: command.positionMs });
+		else if (command.action === "shuffle") {
+			if (player.shuffle !== command.on) player.toggleShuffle();
+		} else if (command.action === "repeat") {
+			if (player.repeat !== command.on) player.toggleRepeat();
+		} else if (command.action === "next") {
+			const { items, cursor } = player.queue;
+			const at = command.uri ? items.findIndex((item, i) => i > cursor && item.track.uri === command.uri) : -1;
+			if (at > 0) void player.jumpTo(at);
+			else if (player.canSkip) void player.skip();
+		} else {
+			// Songs take a moment to look up. A newer pick replaces one that's still loading.
+			const mine = command.action === "play" ? ++asked : asked;
+			try {
+				if (command.action === "queue") {
+					const [track] = await songs([command.uri]);
+					if (track && mine === asked) queueNext(track);
+					return;
+				}
+				const picked = await selection(command, {
+					playlist: async (uri) => {
+						const known = playlistCache.get(uri);
+						if (known) return known;
+						const found = await playlistTracks(uri);
+						playlistCache.set(uri, found);
+						return found;
+					},
+					album, artist, songs,
+				});
+				if (mine !== asked) return;
+				if (!picked) {
+					toast.error("Marble couldn’t open what you picked in Spotify.");
+					return;
+				}
+				void player.playFrom({
+					...picked, positionMs: command.positionMs, paused: command.paused,
+					shuffle: command.shuffle ?? player.shuffle, repeat: command.repeat ?? player.repeat,
+				});
+				if (!command.queued.length) return;
+				const queued = await songs(command.queued.slice(0, 50));
+				if (mine === asked) for (const track of queued) queueNext(track);
+			} catch (error) {
+				if (mine === asked) toast.error(errorText(error));
+			}
+		}
+	}
+
+	/** After the current song and anything already queued by hand, like Spotify does. */
+	function queueNext(track: Track) {
+		const { items, cursor } = player.queue;
+		let after = cursor + 1;
+		while (items[after]?.sourceIndex === null) after++;
+		player.enqueue(track, true);
+		if (after > cursor + 1) player.moveQueued(cursor + 1, after);
+	}
 	$effect(() => {
 		void [preferences.values.showOnSpotify, preferences.privateSession, player.signedIn];
 		untrack(() => player.updateConnect());
 	});
 	onMount(() => {
 		if (!desktop()) return;
-		const listener = listen("spotify-connect-takeover", () => player.pauseForConnect());
-		return () => void listener.then((off) => off(), () => {});
+		const listeners = [
+			listen("spotify-connect-takeover", () => player.pauseForConnect()),
+			listen("spotify-connect-lost", () => player.connectLost()),
+			listen<ConnectCommand>("spotify-connect-command", ({ payload }) => void obey(payload)),
+		];
+		return () => { for (const listener of listeners) void listener.then((off) => off(), () => {}); };
 	});
 	onMount(bindZoom);
 	onMount(() => attention.watch());

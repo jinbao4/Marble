@@ -3,6 +3,9 @@
 Marble reports actual audio state only, with an opt-in setting. No Discord IPC,
 playback-command POST, telemetry, licence or unlock request is used.
 
+With the setting on, other Spotify apps on the same account can also pick Marble as
+their device. It registers when it starts, not only when a song plays.
+
 ## Research and protocol decisions
 
 * Published [web-player capture notes](https://github.com/kota-zo/Orpheon/blob/main/docs/api/SESSION.md):
@@ -22,8 +25,14 @@ playback-command POST, telemetry, licence or unlock request is used.
   [player.proto](https://docs.rs/crate/librespot-protocol/0.8.0/source/proto/player.proto),
   and [devices.proto](https://docs.rs/crate/librespot-protocol/0.8.0/source/proto/devices.proto).
   MemberType CONNECT_STATE=2, reason NEW_DEVICE=3 / PLAYER_STATE_CHANGED=4,
-  DeviceType COMPUTER=1. Only known fields are encoded, and unsupported remote
-  command capabilities are not advertised.
+  DeviceType COMPUTER=1. Only known fields are encoded.
+* Commands arrive on the dealer as `{"type":"request","key","message_ident","payload":{"compressed"}}`,
+  base64 of gzipped JSON, and want `{"type":"reply","key","payload":{"success"}}` back. Shapes follow
+  librespot's [request.rs](https://github.com/librespot-org/librespot/blob/dev/core/src/dealer/protocol/request.rs)
+  and transfer_state.proto. The next report names the last command (fields 7 and 8).
+  Supported: transfer, play, pause, resume, next, previous, seek, shuffle, repeat a list, add to queue.
+  Anything else (repeat one song, reordering the queue, volume) answers success false.
+  Commands never carry audio or keys. A song picked elsewhere unlocks like one picked here.
 * Web-player POST /track-playback/v1/devices and PUT /track-playback/v1/devices/{id}/state
   are also observed; [this discussion](https://github.com/librespot-org/librespot/discussions/626)
   describes state_ref, state_machine_id, state_id and seq_num. We do not know how
@@ -40,9 +49,10 @@ playback-command POST, telemetry, licence or unlock request is used.
   as paused, as librespot does. Going inactive alone tells nobody, and Discord kept
   showing the song.
   If the dealer drops, one replacement registration using the same device ID is
-  allowed on the next real play (resume or new song), not on a seek or timer.
+  allowed on the next real play (resume or new song), and by a timer after 5, 15,
+  60 and then every 300 seconds, so Marble can be picked again after sleep.
   429 delays suppress further Connect HTTP requests until Retry-After
-  (or until restart if no valid delay); no timer retries or repeated plays.
+  (or until restart if no valid delay), including the timer's; no repeated plays.
   The manual Web API verification has its own independent Retry-After cooldown
   and never acquires the reporter lock.
 

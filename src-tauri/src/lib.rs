@@ -70,6 +70,7 @@ pub fn run() {
             media::fairplay_license,
             lyrics::get_lyrics,
             catalog::search,
+            catalog::songs,
             commands::artists::artist,
             commands::artists::album,
             library::playlist_tracks,

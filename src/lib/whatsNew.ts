@@ -9,6 +9,7 @@ export const releases: News[] = [
 		version: "0.4.3",
 		points: [
 			{ icon: "radio", name: "Show it on Discord", text: "Songs you play in Marble can show as your Spotify status, on Discord too. Turn it on under History in Settings, with Spotify linked in Discord." },
+			{ icon: "radio", name: "Pick songs on the web", text: "With that on, choose Marble as the device in Spotify’s web player. Songs you pick there play here." },
 			{ icon: "video", name: "Videos in full screen", text: "Cover videos fill the left side and fade into the background. Turn it off in Settings to keep them in a box." },
 			{ icon: "sparkles", name: "Likes work again", text: "Liking a song or following an artist no longer shows a 429 error when it worked." },
 		],

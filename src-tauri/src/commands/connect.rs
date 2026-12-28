@@ -3,7 +3,7 @@
 use std::{
     io::Read,
     sync::{
-        Arc,
+        Arc, Mutex as StdMutex,
         atomic::{AtomicBool, AtomicU64, Ordering},
     },
     time::{Duration, Instant, SystemTime},
@@ -24,6 +24,7 @@ use tokio::{
 };
 use uuid::Uuid;
 
+use super::connect_command;
 use crate::{
     auth::{Identity, now_ms},
     state::{AppState, catalog_uri},
@@ -91,6 +92,16 @@ pub struct Playback {
     // Client-local occurrence & completed-seek identifiers, not Spotify IDs.
     source: u64,
     seek: u64,
+    /// The playlist or album it's from, or empty.
+    #[serde(default)]
+    context: String,
+    #[serde(default)]
+    shuffle: bool,
+    #[serde(default)]
+    repeat: bool,
+    /// Another app picked Marble while the song was paused, so it may claim the account.
+    #[serde(default)]
+    invited: bool,
 }
 impl Playback {
     fn valid(&self) -> bool {
@@ -105,6 +116,9 @@ impl Playback {
             && self.source == other.source
             && self.seek == other.seek
             && self.playing == other.playing
+            && self.shuffle == other.shuffle
+            && self.repeat == other.repeat
+            && self.invited == other.invited
     }
 }
 
@@ -117,13 +131,13 @@ fn varint(out: &mut Vec<u8>, mut n: u64) {
     }
     out.push(n as u8);
 }
-fn number(out: &mut Vec<u8>, field: u64, n: u64) {
+pub(super) fn number(out: &mut Vec<u8>, field: u64, n: u64) {
     if n != 0 {
         varint(out, field << 3);
         varint(out, n);
     }
 }
-fn bytes(out: &mut Vec<u8>, field: u64, value: &[u8]) {
+pub(super) fn bytes(out: &mut Vec<u8>, field: u64, value: &[u8]) {
     varint(out, field << 3 | 2);
     varint(out, value.len() as u64);
     out.extend_from_slice(value);
@@ -135,21 +149,33 @@ fn double(out: &mut Vec<u8>, field: u64, value: f64) {
 fn state_body(id: &str, playback: Option<&Playback>, started: u64, new_device: bool) -> Vec<u8> {
     let mut capabilities = vec![];
     number(&mut capabilities, 2, 1); // can_be_player
+    number(&mut capabilities, 5, 1); // gaia_eq_connect_id
     number(&mut capabilities, 7, 1); // is_observable
     bytes(&mut capabilities, 9, b"audio/track");
+    number(&mut capabilities, 10, 1); // command_acks
     number(&mut capabilities, 13, 1); // disable_volume
+    number(&mut capabilities, 15, 1); // supports_playlist_v2
+    number(&mut capabilities, 16, 1); // is_controllable
+    number(&mut capabilities, 19, 1); // supports_transfer_command
+    number(&mut capabilities, 20, 1); // supports_command_request
     number(&mut capabilities, 23, 1); // supports_gzip_pushes
-    // Do not claim remote control or transfer support.
     let mut info = vec![];
     number(&mut info, 1, 1); // can_play
     bytes(&mut info, 3, b"Marble");
     bytes(&mut info, 4, &capabilities);
     bytes(&mut info, 6, env!("CARGO_PKG_VERSION").as_bytes());
     number(&mut info, 7, 1); // COMPUTER
+    bytes(&mut info, 9, b"3.2.6"); // spirc_version
     bytes(&mut info, 10, id.as_bytes());
     let mut player = vec![];
     if let Some(p) = playback {
         number(&mut player, 1, p.timestamp_ms);
+        let context = if p.context.is_empty() {
+            &p.uri
+        } else {
+            &p.context
+        };
+        bytes(&mut player, 2, context.as_bytes());
         let mut track = vec![];
         bytes(&mut track, 1, p.uri.as_bytes());
         bytes(&mut player, 7, &track);
@@ -159,6 +185,10 @@ fn state_body(id: &str, playback: Option<&Playback>, started: u64, new_device: b
         // Connect's is_playing denotes a loaded track (also when paused).
         number(&mut player, 12, 1);
         number(&mut player, 13, (!p.playing) as u64);
+        let mut options = vec![];
+        number(&mut options, 1, p.shuffle as u64);
+        number(&mut options, 2, p.repeat as u64);
+        bytes(&mut player, 16, &options);
         number(&mut player, 25, p.position_ms);
     }
     let mut device = vec![];
@@ -189,33 +219,58 @@ fn read_varint(input: &mut &[u8]) -> Option<u64> {
     }
     None
 }
-fn field(mut input: &[u8], wanted: u64) -> Option<&[u8]> {
-    while !input.is_empty() {
+enum Wire<'a> {
+    Number(u64),
+    Bytes(&'a [u8]),
+}
+/// Every field up to the first damaged one.
+fn wire(mut input: &[u8]) -> impl Iterator<Item = (u64, Wire<'_>)> {
+    std::iter::from_fn(move || {
+        if input.is_empty() {
+            return None;
+        }
         let key = read_varint(&mut input)?;
         let length = match key & 7 {
-            0 => {
-                read_varint(&mut input)?;
-                continue;
-            }
+            0 => return Some((key >> 3, Wire::Number(read_varint(&mut input)?))),
             1 => 8,
             2 => usize::try_from(read_varint(&mut input)?).ok()?,
             5 => 4,
             _ => return None,
         };
         let (value, rest) = input.split_at_checked(length)?;
-        if key >> 3 == wanted && key & 7 == 2 {
-            return Some(value);
-        }
         input = rest;
-    }
-    None
+        // Marble reads no fixed-size numbers. 0 is never a real field.
+        Some((if key & 7 == 2 { key >> 3 } else { 0 }, Wire::Bytes(value)))
+    })
+}
+pub(super) fn fields(input: &[u8], wanted: u64) -> Vec<&[u8]> {
+    wire(input)
+        .filter_map(|(n, value)| match value {
+            Wire::Bytes(value) if n == wanted => Some(value),
+            _ => None,
+        })
+        .collect()
+}
+pub(super) fn field(input: &[u8], wanted: u64) -> Option<&[u8]> {
+    wire(input).find_map(|(n, value)| match value {
+        Wire::Bytes(value) if n == wanted => Some(value),
+        _ => None,
+    })
+}
+pub(super) fn number_field(input: &[u8], wanted: u64) -> Option<u64> {
+    wire(input).find_map(|(n, value)| match value {
+        Wire::Number(value) if n == wanted => Some(value),
+        _ => None,
+    })
 }
 fn cluster_device(cluster: &[u8]) -> Option<&str> {
     std::str::from_utf8(field(cluster, 2)?).ok()
 }
 
 fn payload(message: &Value) -> Option<Vec<u8>> {
-    let encoded = message["payloads"].as_array()?.first()?.as_str()?;
+    unpack(message["payloads"].as_array()?.first()?.as_str()?)
+}
+fn unpack(encoded: &str) -> Option<Vec<u8>> {
     if encoded.len() > LIMIT * 2 {
         return None;
     }
@@ -230,6 +285,42 @@ fn payload(message: &Value) -> Option<Vec<u8>> {
     } else {
         (raw.len() <= LIMIT).then_some(raw)
     }
+}
+
+/// The command that led to the current state. Spotify wants it back with the next report.
+type LastCommand = Arc<StdMutex<Option<(u64, String)>>>;
+
+/// A request from another Spotify app on this account, and the answer it's waiting for.
+fn asked(message: &Value, now_ms: u64) -> (Option<Asked>, String) {
+    let asked = (|| {
+        if !message["message_ident"]
+            .as_str()?
+            .starts_with("hm://connect-state/v1/")
+        {
+            return None;
+        }
+        let raw = unpack(message["payload"]["compressed"].as_str()?)?;
+        let request: Value = serde_json::from_slice(&raw).ok()?;
+        Some(Asked {
+            command: connect_command::parse(&request["command"], now_ms)?,
+            id: request["message_id"].as_u64().unwrap_or(0),
+            by: request["sent_by_device_id"]
+                .as_str()
+                .unwrap_or_default()
+                .into(),
+        })
+    })();
+    let reply = serde_json::json!({
+        "type": "reply",
+        "key": message["key"],
+        "payload": {"success": asked.is_some()},
+    });
+    (asked, reply.to_string())
+}
+struct Asked {
+    command: connect_command::Command,
+    id: u64,
+    by: String,
 }
 
 // Use the existing reqwest client (including the user's proxy) for the HTTPS
@@ -282,14 +373,18 @@ impl Dealer {
         })
     }
     async fn write(&mut self, opcode: u8, data: &[u8]) -> Result<()> {
-        if data.len() > 125 {
-            return Err(Failure::Network);
-        }
+        let length = u16::try_from(data.len()).map_err(|_| Failure::Network)?;
         let mut mask = [0u8; 4];
         SystemRandom::new()
             .fill(&mut mask)
             .map_err(|_| Failure::Network)?;
-        let mut frame = vec![0x80 | opcode, 0x80 | data.len() as u8];
+        let mut frame = vec![0x80 | opcode];
+        if length > 125 {
+            frame.push(0x80 | 126);
+            frame.extend(length.to_be_bytes());
+        } else {
+            frame.push(0x80 | length as u8);
+        }
         frame.extend(mask);
         frame.extend(data.iter().enumerate().map(|(i, b)| b ^ mask[i % 4]));
         tokio::time::timeout(TIMEOUT, self.io.write_all(&frame))
@@ -432,6 +527,7 @@ struct Session {
     active: Arc<AtomicBool>,
     claiming: Arc<AtomicBool>,
     alive: Arc<AtomicBool>,
+    asked: LastCommand,
     listener: tokio::task::JoinHandle<()>,
 }
 impl Drop for Session {
@@ -440,14 +536,22 @@ impl Drop for Session {
     }
 }
 impl Session {
+    fn body(&self, playback: Option<&Playback>) -> Vec<u8> {
+        let mut body = state_body(&self.id, playback, self.started, false);
+        if let Some((id, by)) = self.asked.lock().ok().and_then(|asked| asked.clone()) {
+            bytes(&mut body, 7, by.as_bytes()); // last_command_sent_by_device_id
+            number(&mut body, 8, id); // last_command_message_id
+        }
+        body
+    }
     /// Spotify tells other apps when a song pauses, but not when a device goes away.
     /// Without this, Discord shows the song until it would have ended.
     async fn stop(&mut self) -> Result<()> {
         // After a takeover the account belongs to the other device, so say nothing.
         let ours = self.claiming.swap(false, Ordering::SeqCst);
         self.active.store(false, Ordering::SeqCst);
-        let started = std::mem::take(&mut self.started);
         let Some(mut last) = self.last.take().filter(|last| ours && last.playing) else {
+            self.started = 0;
             return Ok(());
         };
         let now = now_ms();
@@ -458,7 +562,8 @@ impl Session {
             .min(last.duration_ms);
         last.timestamp_ms = now;
         last.playing = false;
-        let body = state_body(&self.id, Some(&last), started, false);
+        let body = self.body(Some(&last));
+        self.started = 0;
         put(
             &self.http,
             &self.identity,
@@ -530,6 +635,7 @@ async fn listen(
     active: Arc<AtomicBool>,
     claiming: Arc<AtomicBool>,
     alive: Arc<AtomicBool>,
+    last: LastCommand,
 ) {
     let mut interval = tokio::time::interval_at(
         tokio::time::Instant::now() + Duration::from_secs(30),
@@ -544,6 +650,14 @@ async fn listen(
             message = dealer.message() => {
                 let Ok(message) = message else { break; };
                 if message["type"] == "pong" { last_pong = Instant::now(); }
+                if message["type"] == "request" {
+                    let (asked, reply) = asked(&message, now_ms());
+                    if let Some(asked) = asked {
+                        if let Ok(mut last) = last.lock() { *last = Some((asked.id, asked.by)); }
+                        let _ = app.emit_to("main", "spotify-connect-command", asked.command);
+                    }
+                    if dealer.write(1, reply.as_bytes()).await.is_err() { break; }
+                }
                 if message["type"] == "message" && message["uri"].as_str().is_some_and(|uri| uri.starts_with("hm://connect-state/v1/cluster")) {
                     if let Some(raw) = payload(&message)
                         && let Some(cluster) = field(&raw, 1)
@@ -555,6 +669,7 @@ async fn listen(
         }
     }
     alive.store(false, Ordering::SeqCst);
+    let _ = app.emit_to("main", "spotify-connect-lost", ());
 }
 
 #[derive(Default)]
@@ -582,6 +697,8 @@ struct Inner {
     observed: Option<Playback>,
     rate: RateLimit,
     blocked: bool,
+    /// Whether this run has registered, or tried to, since sharing was turned on.
+    tried: bool,
 }
 #[derive(Debug, PartialEq, Eq)]
 enum UpdateAction {
@@ -615,6 +732,11 @@ impl Default for Reporter {
     }
 }
 impl Inner {
+    fn connected(&self) -> bool {
+        self.session
+            .as_ref()
+            .is_some_and(|s| s.alive.load(Ordering::SeqCst))
+    }
     fn allowed(&self) -> bool {
         !self.blocked && self.rate.can_send()
     }
@@ -624,7 +746,7 @@ impl Inner {
         }
         self.rate.failed(failure);
     }
-    fn action(&mut self, playback: Option<&Playback>) -> UpdateAction {
+    fn action(&mut self, playback: Option<&Playback>, reconnect: bool) -> UpdateAction {
         let real_play = playback.is_some_and(|p| {
             p.playing
                 && self.observed.as_ref().is_none_or(|last| {
@@ -636,13 +758,11 @@ impl Inner {
         self.observed = playback.cloned();
         if !self.allowed() {
             UpdateAction::Ignore
-        } else if self
-            .session
-            .as_ref()
-            .is_some_and(|s| s.alive.load(Ordering::SeqCst))
-        {
+        } else if self.connected() {
             UpdateAction::Report
-        } else if real_play {
+        } else if real_play || reconnect || !self.tried {
+            // Without a song it still registers once, so other apps can pick Marble.
+            self.tried = true;
             // Reuse the same device ID. Keep any dead session for quit/sign-out
             // cleanup until a new registration succeeds; never reconnect in a loop.
             UpdateAction::Register
@@ -652,6 +772,7 @@ impl Inner {
     }
     async fn remove(&mut self) {
         self.observed = None;
+        self.tried = false;
         if let Some(mut session) = self.session.take() {
             session.listener.abort();
             if self.rate.can_send()
@@ -694,13 +815,14 @@ impl Reporter {
         state: &AppState,
         sequence: u64,
         enabled: bool,
+        reconnect: bool,
         playback: Option<Playback>,
-    ) {
+    ) -> bool {
         if sequence == 0
             || self.latest.fetch_max(sequence, Ordering::SeqCst) >= sequence
             || self.is_quitting()
         {
-            return;
+            return true;
         }
         let epoch = self.epoch.load(Ordering::SeqCst);
         let current = || {
@@ -710,15 +832,15 @@ impl Reporter {
         };
         let mut inner = self.inner.lock().await;
         if !current() {
-            return;
+            return true;
         }
         let Ok(identity) = state.identity() else {
             inner.remove().await;
-            return;
+            return true;
         };
         if !enabled {
             inner.remove().await;
-            return;
+            return true;
         }
         if inner
             .session
@@ -728,16 +850,16 @@ impl Reporter {
             inner.remove().await;
         }
         if !current() {
-            return;
+            return true;
         }
         let playback = playback.filter(Playback::valid);
-        let action = inner.action(playback.as_ref());
+        let action = inner.action(playback.as_ref(), reconnect);
         if action == UpdateAction::Ignore {
-            return;
+            return inner.connected();
         }
         if action == UpdateAction::Register {
             let Ok(http) = state.http() else {
-                return;
+                return false;
             };
             let setup = async {
                 let doc: Value = request(http.get(RESOLVER))
@@ -766,6 +888,7 @@ impl Reporter {
                 let active = Arc::new(AtomicBool::new(false));
                 let claiming = Arc::new(AtomicBool::new(false));
                 let alive = Arc::new(AtomicBool::new(true));
+                let asked = LastCommand::default();
                 let listener = tokio::spawn(listen(
                     dealer,
                     app.clone(),
@@ -773,6 +896,7 @@ impl Reporter {
                     active.clone(),
                     claiming.clone(),
                     alive.clone(),
+                    asked.clone(),
                 ));
                 Ok(Session {
                     id: self.id.clone(),
@@ -785,6 +909,7 @@ impl Reporter {
                     active,
                     claiming,
                     alive,
+                    asked,
                     listener,
                 })
             }
@@ -793,12 +918,12 @@ impl Reporter {
                 Ok(session) => inner.session = Some(session),
                 Err(e) => {
                     inner.failed(e);
-                    return;
+                    return false;
                 }
             }
         }
         if !current() {
-            return;
+            return true;
         }
         let session = inner.session.as_mut().unwrap();
         if playback
@@ -806,12 +931,13 @@ impl Reporter {
             .zip(session.last.as_ref())
             .is_some_and(|(a, b)| a.same_change(b))
         {
-            return;
+            return true;
         }
         let result = if let Some(p) = playback {
             // A paused selection is never a new play. After a takeover, ignore
             // the resulting pause instead of claiming the account back.
             if !p.playing
+                && !p.invited
                 && (!session.claiming.load(Ordering::SeqCst)
                     || session
                         .last
@@ -819,7 +945,7 @@ impl Reporter {
                         .is_none_or(|last| last.source != p.source || last.uri != p.uri))
             {
                 session.last = Some(p);
-                return;
+                return true;
             }
             if p.playing {
                 // Do not let a queued seek/time change take the account back
@@ -830,14 +956,16 @@ impl Reporter {
                     })
                 {
                     session.last = Some(p);
-                    return;
+                    return true;
                 }
+            }
+            if p.playing || p.invited {
                 session.claiming.store(true, Ordering::SeqCst);
             }
             if session.started == 0 || (p.playing && !session.active.load(Ordering::SeqCst)) {
                 session.started = p.timestamp_ms;
             }
-            let body = state_body(&self.id, Some(&p), session.started, false);
+            let body = session.body(Some(&p));
             session.last = Some(p);
             match put(
                 &session.http,
@@ -866,22 +994,24 @@ impl Reporter {
         if let Err(e) = result {
             inner.failed(e);
         }
+        inner.connected()
     }
 }
 
+/// Whether Marble is still connected, so the window knows when to try again.
 #[tauri::command]
 pub async fn connect_update(
     app: AppHandle,
     state: State<'_, AppState>,
     sequence: u64,
     enabled: bool,
+    reconnect: bool,
     playback: Option<Playback>,
-) -> crate::error::Result<()> {
-    state
+) -> crate::error::Result<bool> {
+    Ok(state
         .connect
-        .update(&app, &state, sequence, enabled, playback)
-        .await;
-    Ok(())
+        .update(&app, &state, sequence, enabled, reconnect, playback)
+        .await)
 }
 
 /// Manual diagnostic only, for an authenticated developer build. Never polls.
@@ -938,7 +1068,6 @@ mod tests {
     use http_body_util::{BodyExt, Full};
     use hyper::{body::Bytes, server::conn::http1, service::service_fn};
     use hyper_util::rt::TokioIo;
-    use std::sync::Mutex as StdMutex;
 
     fn sample() -> Playback {
         Playback {
@@ -949,6 +1078,10 @@ mod tests {
             timestamp_ms: now_ms(),
             source: 1,
             seek: 0,
+            context: String::new(),
+            shuffle: false,
+            repeat: false,
+            invited: false,
         }
     }
     fn identity() -> Identity {
@@ -990,6 +1123,36 @@ mod tests {
         assert!(!local.valid());
     }
     #[test]
+    fn requests_from_other_apps_are_read_and_answered() {
+        let request = serde_json::json!({"message_id":7,"sent_by_device_id":"web","command":{"endpoint":"pause"}});
+        let message = |ident: &str, body: &Value| {
+            serde_json::json!({"type":"request","key":"k","message_ident":ident,
+            "payload":{"compressed":STANDARD.encode(body.to_string())}})
+        };
+        let (got, reply) = asked(
+            &message("hm://connect-state/v1/player/command", &request),
+            0,
+        );
+        let got = got.unwrap();
+        assert_eq!(got.command, connect_command::Command::Pause);
+        assert_eq!((got.id, got.by.as_str()), (7, "web"));
+        assert_eq!(
+            reply,
+            r#"{"key":"k","payload":{"success":true},"type":"reply"}"#
+        );
+        let (got, reply) = asked(&message("hm://elsewhere", &request), 0);
+        assert!(got.is_none() && reply.contains(r#""success":false"#));
+    }
+    #[test]
+    fn registers_once_without_a_song_and_again_when_asked() {
+        let mut inner = Inner::default();
+        assert_eq!(inner.action(None, false), UpdateAction::Register);
+        assert_eq!(inner.action(None, false), UpdateAction::Ignore);
+        assert_eq!(inner.action(None, true), UpdateAction::Register);
+        inner.failed(Failure::Refused);
+        assert_eq!(inner.action(None, true), UpdateAction::Ignore);
+    }
+    #[test]
     fn takeover_requires_our_active_device_and_fires_once() {
         let active = AtomicBool::new(false);
         let claiming = AtomicBool::new(true);
@@ -1025,7 +1188,7 @@ mod tests {
     async fn dead_dealer_registers_once_on_next_real_play_not_seek_or_tick() {
         let mut inner = Inner::default();
         let p = sample();
-        assert_eq!(inner.action(Some(&p)), UpdateAction::Register);
+        assert_eq!(inner.action(Some(&p), false), UpdateAction::Register);
         let alive = Arc::new(AtomicBool::new(true));
         inner.session = Some(Session {
             id: "test".into(),
@@ -1038,48 +1201,49 @@ mod tests {
             active: Arc::new(AtomicBool::new(true)),
             claiming: Arc::new(AtomicBool::new(true)),
             alive: alive.clone(),
+            asked: LastCommand::default(),
             listener: tokio::spawn(std::future::pending()),
         });
-        assert_eq!(inner.action(Some(&p)), UpdateAction::Report);
+        assert_eq!(inner.action(Some(&p), false), UpdateAction::Report);
         alive.store(false, Ordering::SeqCst);
         let mut seek = p.clone();
         seek.seek += 1;
         seek.position_ms += 1000;
-        assert_eq!(inner.action(Some(&seek)), UpdateAction::Ignore);
-        assert_eq!(inner.action(Some(&seek)), UpdateAction::Ignore);
+        assert_eq!(inner.action(Some(&seek), false), UpdateAction::Ignore);
+        assert_eq!(inner.action(Some(&seek), false), UpdateAction::Ignore);
         let mut pause = seek.clone();
         pause.playing = false;
-        assert_eq!(inner.action(Some(&pause)), UpdateAction::Ignore);
-        assert_eq!(inner.action(Some(&seek)), UpdateAction::Register);
+        assert_eq!(inner.action(Some(&pause), false), UpdateAction::Ignore);
+        assert_eq!(inner.action(Some(&seek), false), UpdateAction::Register);
         // Even if that attempted registration failed, don't retry the same play.
         inner.failed(Failure::Network);
-        assert_eq!(inner.action(Some(&seek)), UpdateAction::Ignore);
+        assert_eq!(inner.action(Some(&seek), false), UpdateAction::Ignore);
         assert!(inner.session.is_some()); // Still available for cleanup.
         assert!(!inner.blocked);
         let mut next = seek;
         next.source += 1;
-        assert_eq!(inner.action(Some(&next)), UpdateAction::Register);
+        assert_eq!(inner.action(Some(&next), false), UpdateAction::Register);
     }
 
     #[test]
     fn reconnect_waits_for_retry_after_and_a_new_play() {
         let mut inner = Inner::default();
         let p = sample();
-        assert_eq!(inner.action(Some(&p)), UpdateAction::Register);
+        assert_eq!(inner.action(Some(&p), false), UpdateAction::Register);
         inner.failed(Failure::RateLimited(Some(
             Instant::now() + Duration::from_secs(30),
         )));
         let mut next = p;
         next.source += 1;
-        assert_eq!(inner.action(Some(&next)), UpdateAction::Ignore);
+        assert_eq!(inner.action(Some(&next), false), UpdateAction::Ignore);
         inner.rate.cooldown = Some(Instant::now()); // Cooldown expired; no timer retry.
         next.seek += 1;
-        assert_eq!(inner.action(Some(&next)), UpdateAction::Ignore);
-        assert_eq!(inner.action(None), UpdateAction::Ignore);
-        assert_eq!(inner.action(Some(&next)), UpdateAction::Register);
+        assert_eq!(inner.action(Some(&next), false), UpdateAction::Ignore);
+        assert_eq!(inner.action(None, false), UpdateAction::Ignore);
+        assert_eq!(inner.action(Some(&next), false), UpdateAction::Register);
         inner.failed(Failure::Refused);
         next.source += 1;
-        assert_eq!(inner.action(Some(&next)), UpdateAction::Ignore);
+        assert_eq!(inner.action(Some(&next), false), UpdateAction::Ignore);
     }
 
     #[tokio::test]
@@ -1092,7 +1256,7 @@ mod tests {
         )));
         assert!(!verify.can_send());
         assert!(inner.allowed());
-        assert_eq!(inner.action(Some(&sample())), UpdateAction::Register);
+        assert_eq!(inner.action(Some(&sample()), false), UpdateAction::Register);
         verify.cooldown = Some(Instant::now());
         inner.failed(Failure::RateLimited(None));
         assert!(!inner.allowed());
@@ -1101,7 +1265,7 @@ mod tests {
         let mut fresh = Inner::default();
         verify.failed(Failure::RateLimited(None));
         assert!(!verify.can_send());
-        assert_eq!(fresh.action(Some(&sample())), UpdateAction::Register);
+        assert_eq!(fresh.action(Some(&sample()), false), UpdateAction::Register);
     }
 
     #[tokio::test]
@@ -1145,6 +1309,7 @@ mod tests {
             active: Arc::new(AtomicBool::new(true)),
             claiming: Arc::new(AtomicBool::new(true)),
             alive: Arc::new(AtomicBool::new(true)),
+            asked: LastCommand::default(),
             listener: tokio::spawn(std::future::pending()),
         };
         session.leave().await.unwrap();

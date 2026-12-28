@@ -218,6 +218,26 @@ test("playlist selection, next, previous, automatic advance, repeat and shuffle"
 		expect(player.playlistUri).toBe("");
 	}));
 
+test("a song picked on another device starts at its place, and one that's loaded isn't unlocked again", () =>
+	withPlayer(async (player, audio, session, attempts) => {
+		const tracks = ["A", "B", "C"].map(uri => ({ uri, durationMs: 180000 }));
+		const from = { uri: "mix", tracks, index: 1, playlist: null, positionMs: 42000, paused: false, shuffle: false, repeat: true };
+		await player.playFrom(from);
+		expect([player.now.track.uri, player.index, player.repeat, audio.paused]).toEqual(["B", 1, true, false]);
+		audio.readyState = 4;
+		audio.duration = 180;
+		audio.dispatchEvent(new Event("loadedmetadata"));
+		expect(audio.currentTime).toBe(42);
+		expect(attempts()).toBe(1);
+		await player.playFrom({ ...from, positionMs: 9000, paused: true, shuffle: true });
+		expect([audio.currentTime, audio.paused, player.shuffle, attempts()]).toEqual([9, true, true, 1]);
+		await player.playFrom({ ...from, index: 2, paused: true });
+		expect([player.now.track.uri, player.positionMs, player.now.playing, attempts()]).toEqual(["C", 42000, false, 1]);
+		player.send({ action: "toggle" });
+		await Bun.sleep(0);
+		expect([player.now.track.uri, attempts()]).toEqual(["C", 2]);
+	}));
+
 test("blocked songs are passed over, but one chosen by hand still plays", () =>
 	withPlayer(async (player, audio, session, attempts) => {
 		const { blocks } = await import("../src/lib/blocks.svelte.ts");
@@ -1690,4 +1710,41 @@ test("coming back from another device picks up its song and position", () =>
 		expect(player.positionMs).toBe(42_000);
 		expect(attempts()).toBe(before + 1);
 		expect(player.upcoming).toEqual(["C"]);
+	}));
+
+test("other Spotify apps keep Marble between songs, and see a song they moved here while it loads", () =>
+	withPlayer(async (player, audio, session, attempts) => {
+		const { preferences } = await import("../src/lib/preferences.svelte.ts");
+		const ipc = window.__TAURI_INTERNALS__;
+		const invoke = ipc.invoke;
+		const sent = [];
+		ipc.invoke = async (command, args) => {
+			if (command !== "connect_update") return invoke(command, args);
+			sent.push(args.playback);
+			return true;
+		};
+		const song = (n) => ({ uri: `spotify:track:${String(n).padStart(22, "0")}`, durationMs: 180000 });
+		const tracks = [song(1), song(2), song(3)];
+		preferences.values.showOnSpotify = true;
+		player.signedIn = true;
+		try {
+			await player.playList("spotify:playlist:abc", tracks, 0);
+			audio.readyState = 4;
+			audio.duration = 180;
+			audio.currentTime = 1;
+			audio.dispatchEvent(new Event("playing"));
+			expect(sent.at(-1)).toMatchObject({ uri: tracks[0].uri, playing: true, context: "spotify:playlist:abc" });
+			sent.length = 0;
+			const skipping = player.step(1);
+			expect(sent).toEqual([]);
+			await skipping;
+			await player.playFrom({ uri: "", tracks, index: 2, playlist: null, positionMs: 5000, paused: true, shuffle: false, repeat: false });
+			expect(sent.at(-1)).toMatchObject({ uri: tracks[2].uri, playing: false, invited: true, positionMs: 5000 });
+			player.pauseForConnect();
+			expect(sent.at(-1)).toBeNull();
+		} finally {
+			preferences.values.showOnSpotify = false;
+			player.updateConnect();
+			ipc.invoke = invoke;
+		}
 	}));
