@@ -21,6 +21,7 @@ pub fn playlist() -> Playlist {
         image: Some("/liked-songs.svg".into()),
         folders: Vec::new(),
         editable: false,
+        owner: None,
     }
 }
 

@@ -1,7 +1,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { isLocal } from "./localFiles.svelte";
 import type { Quality } from "./preferences.svelte";
-import type { AlbumDetail, AppError, ArtistDetail, Credits, Device, EpisodePage, Genre, GenrePage, Lyrics, NowPlaying, Playlist, Podcast, Preview, Track } from "./types";
+import type { AlbumDetail, AppError, ArtistDetail, Credits, Device, EpisodePage, Genre, GenrePage, Library, Lyrics, NewRelease, NowPlaying, Playlist, Podcast, Preview, SearchResults, Track } from "./types";
 
 export const signIn = () => invoke<void>("sign_in");
 
@@ -32,7 +32,7 @@ export const fairplayLicense = (challenge: Uint8Array) =>
 export const getLyrics = ({ uri, title, artist, album, durationMs }: Track) =>
 	isLocal(uri) || uri.startsWith("spotify:episode:") ? Promise.resolve(null) : invoke<Lyrics | null>("get_lyrics", { title, artist, album, durationMs });
 
-export const search = (query: string) => invoke<Track[]>("search", { query });
+export const search = (query: string) => invoke<SearchResults>("search", { query });
 
 export const playlistTracks = (uri: string) =>
 	invoke<{ playlist: Playlist; tracks: Track[] }>("playlist_tracks", { uri });
@@ -41,7 +41,8 @@ export const removeFromPlaylist = (uri: string, uids: string[]) => invoke<void>(
 export const moveInPlaylist = (uri: string, uid: string, after: string | null) => invoke<void>("move_in_playlist", { uri, uid, after });
 export const createPlaylist = (name: string, tracks: string[]) => invoke<Playlist>("create_playlist", { name, tracks });
 export const renamePlaylist = (uri: string, name: string) => invoke<void>("rename_playlist", { uri, name });
-export const library = () => invoke<Playlist[]>("library");
+export const library = () => invoke<Library>("library");
+export const newReleases = () => invoke<NewRelease[]>("new_releases");
 
 export const setTrackLiked = (uri: string, liked: boolean) => invoke<void>("set_track_liked", { uri, liked });
 export const searchPodcasts = (query: string) => invoke<Podcast[]>("search_podcasts", { query });

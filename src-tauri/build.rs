@@ -31,6 +31,7 @@ fn main() {
         "fairplay_license",
         "get_lyrics",
         "search",
+        "new_releases",
         "artist",
         "album",
         "playlist_tracks",

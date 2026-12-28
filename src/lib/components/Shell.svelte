@@ -25,6 +25,7 @@
 	import { attention } from "$lib/attention.svelte";
 	import { blocks } from "$lib/blocks.svelte";
 	import { watchWindow } from "$lib/desktop";
+	import { keepPlace } from "$lib/episodePlaces";
 	import { effects } from "$lib/effects.svelte";
 	import { warmLyrics } from "$lib/lyricsCache";
 	import { bindMediaKeys } from "$lib/mediaKeys";
@@ -221,6 +222,18 @@
 		void check();
 		const timer = setInterval(check, 1000);
 		return () => { current = false; clearInterval(timer); };
+	});
+
+	// Podcasts are long, so each episode remembers where you were.
+	const episode = $derived(playing?.startsWith("spotify:episode:") && isPlaying ? playing : null);
+	$effect(() => {
+		if (!episode) return;
+		const keep = () => {
+			const now = player.now;
+			if (now?.track.uri === episode && player.positionMs > 0) keepPlace(episode, player.positionMs, now.track.durationMs);
+		};
+		const timer = setInterval(keep, 5000);
+		return () => { clearInterval(timer); untrack(keep); };
 	});
 
 	const song = $derived(player.now ? `${player.now.track.title} · ${player.now.track.artist}` : null);

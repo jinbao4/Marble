@@ -8,12 +8,12 @@ import {
 import { likedSongs } from "./likedSongs.svelte";
 import { playlistCache } from "./playlistCache";
 import { songIndex } from "./songIndex.svelte";
-import type { Playlist, Track } from "./types";
+import type { Album, Artist, Playlist, Track } from "./types";
 
 // The last library and mixes, so Home is there as soon as Marble opens. They're replaced as
 // soon as Spotify answers, and dropped if someone else has signed in.
 const SAVED = "ssc:home";
-type Home = { account: string; library: Playlist[]; dailyMixes: Playlist[]; songs?: Track[] };
+type Home = { account: string; library: Playlist[]; dailyMixes: Playlist[]; songs?: Track[]; albums?: Album[]; artists?: Artist[] };
 
 function savedHome(): Home | null {
 	try {
@@ -28,6 +28,8 @@ class SpotifyData {
 	profileChecked = $state(false);
 	profile = $state<Awaited<ReturnType<typeof spotifyProfile>> | null>(null);
 	library = $state<Playlist[]>([]);
+	albums = $state.raw<Album[]>([]);
+	artists = $state.raw<Artist[]>([]);
 	recentlyPlayed = $state<Track[]>([]);
 	dailyMixes = $state<Playlist[]>([]);
 	songs = $state.raw<Track[]>([]);
@@ -52,6 +54,8 @@ class SpotifyData {
 		this.profileChecked = false;
 		this.loading = false;
 		this.library = [];
+		this.albums = [];
+		this.artists = [];
 		this.recentlyPlayed = [];
 		this.dailyMixes = [];
 		this.songs = [];
@@ -69,12 +73,18 @@ class SpotifyData {
 			this.library = saved.library;
 			this.dailyMixes = saved.dailyMixes;
 			if (Array.isArray(saved.songs)) this.songs = saved.songs;
+			if (Array.isArray(saved.albums)) this.albums = saved.albums;
+			if (Array.isArray(saved.artists)) this.artists = saved.artists;
 		}
 		void spotifyProfile().then((profile) => {
 			if (request !== this.#request) return;
 			this.profile = profile;
 			if (saved && profile.account !== saved.account) {
-				if (!arrived.library) this.library = [];
+				if (!arrived.library) {
+					this.library = [];
+					this.albums = [];
+					this.artists = [];
+				}
 				if (!arrived.mixes) {
 					this.dailyMixes = [];
 					this.songs = [];
@@ -104,7 +114,9 @@ class SpotifyData {
 				return this.#loadSongs(request);
 			}, (message) => (this.mixesError = message)),
 			show(fetchLibrary(), (library) => {
-				this.library = library;
+				this.library = library.playlists;
+				this.albums = library.albums;
+				this.artists = library.artists;
 				arrived.library = true;
 			}, (message) => (this.libraryError = message)),
 			show(fetchRecentlyPlayed(), (recent) => (this.recentlyPlayed = recent)),
@@ -118,8 +130,14 @@ class SpotifyData {
 		const account = this.profile?.account;
 		if (!account || !arrived.mixes || !arrived.library) return;
 		try {
-			localStorage.setItem(SAVED, JSON.stringify({ account, library: this.library, dailyMixes: this.dailyMixes, songs: this.songs } satisfies Home));
+			localStorage.setItem(SAVED, JSON.stringify({ account, library: this.library, dailyMixes: this.dailyMixes, songs: this.songs, albums: this.albums, artists: this.artists } satisfies Home));
 		} catch { /* Home still loads from Spotify. */ }
+	}
+
+	/** Shows a saved or followed one right away. Spotify already said yes. */
+	keep(item: Album | Artist, saved: boolean) {
+		if ("kind" in item) this.albums = [...(saved ? [item] : []), ...this.albums.filter(({ uri }) => uri !== item.uri)];
+		else this.artists = [...(saved ? [item] : []), ...this.artists.filter(({ uri }) => uri !== item.uri)];
 	}
 
 	async #loadSongs(request: number) {

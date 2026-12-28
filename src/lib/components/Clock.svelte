@@ -23,9 +23,11 @@
 	$effect(() => {
 		let timer: ReturnType<typeof setTimeout>;
 		function tick() {
-			now = new Date();
+			// Reading `now` back here would start this over again and again.
+			const current = new Date();
+			now = current;
 			// Never waits long, because timers stand still while the computer sleeps.
-			timer = setTimeout(tick, Math.min(60_000 - (now.getTime() % 60_000), 10_000));
+			timer = setTimeout(tick, Math.min(60_000 - (current.getTime() % 60_000), 10_000));
 		}
 		tick();
 		return () => clearTimeout(timer);

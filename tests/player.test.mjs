@@ -67,7 +67,7 @@ async function withPlayer(run) {
 						case "auth_status": return true;
 						case "now_playing": return null;
 						case "search":
-							return [{ uri: "seed", artist: "Artist" }, { uri: "new", artist: "Artist" }];
+							return { songs: [{ uri: "seed", artist: "Artist" }, { uri: "new", artist: "Artist" }] };
 						case "resolve_episode":
 							counts.episode = args;
 							return counts.resolvePodcast?.() ?? "http://127.0.0.1:1234/test/episode";
@@ -1746,7 +1746,7 @@ test("the sleep timer also stops autoplay that's still looking for a song", () =
 			audio.dispatchEvent(new Event("ended"));
 			expect(answer).toBeDefined();
 			player.pause();
-			answer([{ uri: "new", artist: "Artist" }]);
+			answer({ songs: [{ uri: "new", artist: "Artist" }] });
 			await Bun.sleep(0);
 			expect(attempts()).toBe(1);
 			expect(player.now.track.uri).toBe("seed");

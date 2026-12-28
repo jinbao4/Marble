@@ -6,7 +6,6 @@ use crate::{
     auth::Identity,
     error::{Error, Result},
     models::{Link, NowPlaying, Track},
-    spotify,
 };
 
 pub struct AppState {
@@ -85,23 +84,9 @@ impl AppState {
             .map_err(|_| Error::Other("playback state is unavailable".into()))
             .map(|state| state.clone())
     }
-
-    pub async fn search_tracks(&self, query: &str) -> Result<Vec<Track>> {
-        let variables = serde_json::json!({
-            "searchTerm": query,
-            "offset": 0,
-            "limit": 20,
-            "numberOfTopResults": 20,
-            "includeAudiobooks": false,
-            "includePreReleases": false,
-            "includeAuthors": false
-        });
-        let response = self.query(&spotify::SEARCH_TRACKS, variables).await?;
-        parse_search_tracks(&response)
-    }
 }
 
-fn parse_search_tracks(response: &serde_json::Value) -> Result<Vec<Track>> {
+pub(crate) fn parse_search_tracks(response: &serde_json::Value) -> Result<Vec<Track>> {
     let items = response
         .pointer("/data/searchV2/tracksV2/items")
         .and_then(serde_json::Value::as_array)

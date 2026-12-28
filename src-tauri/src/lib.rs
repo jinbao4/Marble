@@ -80,6 +80,7 @@ pub fn run() {
             catalog::songs,
             commands::artists::artist,
             commands::artists::album,
+            commands::artists::new_releases,
             library::playlist_tracks,
             commands::liked::set_track_liked,
             commands::podcasts::search_podcasts,

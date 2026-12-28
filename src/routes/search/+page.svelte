@@ -33,7 +33,7 @@
 		search(q)
 			.then((r) => {
 				if (mine !== seq || q !== query.trim()) return;
-				results = preferences.values.hideExplicitSearch ? r.filter((track) => !track.explicit) : r;
+				results = preferences.values.hideExplicitSearch ? r.songs.filter((track) => !track.explicit) : r.songs;
 			})
 			.catch((e) => {
 				if (mine !== seq) return;

@@ -1,10 +1,13 @@
-use super::liked;
+use super::{
+    artists::{artist_card, release},
+    liked,
+};
 use serde_json::{Value, json};
 use tauri::State;
 
 use crate::{
     error::{Error, Result},
-    models::{Link, Playlist, Track},
+    models::{Album, AlbumKind, Artist, Library, Link, Playlist, Track},
     spotify::{self, Next},
     state::AppState,
 };
@@ -13,7 +16,7 @@ use crate::{
 const MAX_FOLDERS: usize = 100;
 
 #[tauri::command]
-pub async fn library(state: State<'_, AppState>) -> Result<Vec<Playlist>> {
+pub async fn library(state: State<'_, AppState>) -> Result<Library> {
     let mut entries = folder_entries(&state, &[]).await?;
     // Swap each folder for what's inside it, which can include more folders.
     let mut opened = std::collections::HashSet::new();
@@ -34,21 +37,33 @@ pub async fn library(state: State<'_, AppState>) -> Result<Vec<Playlist>> {
     }
     // Collection URIs are excluded by playlist(), so this card appears exactly once.
     let mut playlists = vec![liked::playlist()];
+    let mut albums = Vec::new();
+    let mut artists = Vec::new();
     let mut seen = std::collections::HashSet::new();
-    playlists.extend(entries.into_iter().filter_map(|entry| match entry {
-        Entry::Playlist(pl) if seen.insert(pl.uri.clone()) => Some(pl),
-        _ => None,
-    }));
+    for entry in entries {
+        match entry {
+            Entry::Playlist(pl) if seen.insert(pl.uri.clone()) => playlists.push(pl),
+            Entry::Album(album) if seen.insert(album.uri.clone()) => albums.push(album),
+            Entry::Artist(artist) if seen.insert(artist.uri.clone()) => artists.push(artist),
+            _ => {}
+        }
+    }
     crate::debug::log(&format!(
         "Saved playlists loaded: {} (folders: {})",
         playlists.len(),
         opened.len()
     ));
-    Ok(playlists)
+    Ok(Library {
+        playlists,
+        albums,
+        artists,
+    })
 }
 
 enum Entry {
     Playlist(Playlist),
+    Album(Album),
+    Artist(Artist),
     Folder(Vec<Link>),
 }
 
@@ -91,6 +106,12 @@ fn entry(item: &Value, path: &[Link]) -> Option<Entry> {
             name: if name.is_empty() { "Folder" } else { name }.to_owned(),
         });
         return Some(Entry::Folder(path));
+    }
+    if data["__typename"] == "Album" {
+        return release(data, &AlbumKind::Album, &[]).map(Entry::Album);
+    }
+    if data["__typename"] == "Artist" {
+        return artist_card(data).map(Entry::Artist);
     }
     let mut playlist = playlist(data)?;
     playlist.folders = path.to_vec();
@@ -265,6 +286,11 @@ pub(super) fn playlist(data: &Value) -> Option<Playlist> {
         image,
         folders: Vec::new(),
         editable: data["currentUserCapabilities"]["canEditItems"] == true,
+        owner: data["ownerV2"]["data"]["name"]
+            .as_str()
+            .map(str::trim)
+            .filter(|name| !name.is_empty())
+            .map(str::to_owned),
     })
 }
 
@@ -365,6 +391,16 @@ mod tests {
                 &[]
             )
             .is_none()
+        );
+        let saved =
+            json!({"__typename":"Album","uri":"spotify:album:abc","name":"Record","type":"EP"});
+        assert!(
+            matches!(entry(&item(saved), &[]), Some(Entry::Album(album)) if album.name == "Record")
+        );
+        let followed =
+            json!({"__typename":"Artist","uri":"spotify:artist:abc","profile":{"name":"A"}});
+        assert!(
+            matches!(entry(&item(followed), &[]), Some(Entry::Artist(artist)) if artist.name == "A")
         );
         assert!(entry(&item(json!({"__typename":"NotFound"})), &[]).is_none());
         let Some(Entry::Playlist(top)) = entry(&song_list, &[]) else {

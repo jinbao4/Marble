@@ -7,7 +7,7 @@ use tauri::State;
 
 use crate::{
     error::{Error, Result},
-    models::{Album, AlbumDetail, AlbumKind, Artist, ArtistDetail, Link, Track},
+    models::{Album, AlbumDetail, AlbumKind, Artist, ArtistDetail, Link, NewRelease, Track},
     spotify::{self, Query},
     state::{AppState, artwork, catalog_uri, credits, parse_track},
 };
@@ -62,7 +62,7 @@ fn page(data: &Value, offset: usize) -> Result<(&[Value], Option<usize>)> {
     Ok((items, next))
 }
 
-fn release(value: &Value, default: &AlbumKind, fallback: &[Link]) -> Option<Album> {
+pub(super) fn release(value: &Value, default: &AlbumKind, fallback: &[Link]) -> Option<Album> {
     let uri = value["uri"]
         .as_str()
         .filter(|uri| catalog_uri(uri, "spotify:album:"))?;
@@ -103,6 +103,82 @@ fn release(value: &Value, default: &AlbumKind, fallback: &[Link]) -> Option<Albu
         artists,
         image: artwork(&value["coverArt"], 400),
     })
+}
+
+pub(super) fn artist_card(data: &Value) -> Option<Artist> {
+    let uri = data["uri"]
+        .as_str()
+        .filter(|uri| catalog_uri(uri, "spotify:artist:"))?;
+    Some(Artist {
+        uri: uri.to_owned(),
+        name: name(&data["profile"])?.to_owned(),
+        image: artwork(&data["visuals"]["avatarImage"], 300),
+    })
+}
+
+/// Biographies come with links and line breaks as HTML. Only the words are kept.
+fn words(html: &str) -> String {
+    let mut text = String::new();
+    let mut tag = None::<String>;
+    for c in html.chars() {
+        match (&mut tag, c) {
+            (None, '<') => tag = Some(String::new()),
+            (None, c) => text.push(c),
+            (Some(name), '>') => {
+                if name.starts_with("br") || name.starts_with("/p") {
+                    text.push('\n');
+                }
+                tag = None;
+            }
+            (Some(name), c) => name.push(c),
+        }
+    }
+    for (code, letter) in [
+        ("&quot;", "\""),
+        ("&#34;", "\""),
+        ("&#39;", "'"),
+        ("&#x27;", "'"),
+        ("&nbsp;", " "),
+        ("&lt;", "<"),
+        ("&gt;", ">"),
+        ("&amp;", "&"),
+    ] {
+        text = text.replace(code, letter);
+    }
+    text.trim().to_owned()
+}
+
+fn rows(value: &Value) -> impl Iterator<Item = &Value> {
+    value["items"].as_array().into_iter().flatten()
+}
+
+/// New music from artists they follow, newest first.
+#[tauri::command]
+pub async fn new_releases(state: State<'_, AppState>) -> Result<Vec<NewRelease>> {
+    let answer = state
+        .query(
+            &spotify::WHATS_NEW,
+            json!({"offset": 0, "limit": 50, "onlyUnPlayedItems": false,
+                "includedContentTypes": ["ALBUM"], "includeEpisodeContentRatingsV2": false}),
+        )
+        .await?;
+    fresh_albums(&answer["data"]["whatsNewFeedItems"])
+}
+
+fn fresh_albums(feed: &Value) -> Result<Vec<NewRelease>> {
+    if !feed["items"].is_array() {
+        return Err(Error::Other("Spotify couldn’t load new releases.".into()));
+    }
+    let mut seen = HashSet::new();
+    Ok(rows(feed)
+        .filter_map(|item| {
+            Some(NewRelease {
+                album: release(&item["content"]["data"], &AlbumKind::Album, &[])?,
+                fresh: item["state"]["state"] == "NEW",
+            })
+        })
+        .filter(|found| seen.insert(found.album.uri.clone()))
+        .collect())
 }
 
 fn fill_track(track: &mut Track, artists: &[Link], album: Option<&Album>) {
@@ -249,6 +325,26 @@ async fn load_artist<F: Future<Output = Result<Value>>>(
         monthly_listeners: data["stats"]["monthlyListeners"].as_u64(),
         popular,
         albums,
+        appears_on: rows(&data["relatedContent"]["appearsOn"])
+            .filter_map(|row| release(&row["releases"]["items"][0], &AlbumKind::Album, &[]))
+            .collect(),
+        related: rows(&data["relatedContent"]["relatedArtists"])
+            .filter_map(artist_card)
+            .collect(),
+        about: data["profile"]["biography"]["text"]
+            .as_str()
+            .map(words)
+            .filter(|text| !text.is_empty()),
+        ai: {
+            let label = &data["onPlatformReputationTrait"]["verification"]["aiPersona"];
+            if !label["confirmed"].is_null() {
+                Some("confirmed")
+            } else if !label["likely"].is_null() {
+                Some("likely")
+            } else {
+                None
+            }
+        },
     })
 }
 
@@ -303,6 +399,27 @@ mod tests {
             "uri":format!("spotify:track:{id}"), "name":id,
             "duration":{"totalMilliseconds":125000}
         }})
+    }
+
+    #[test]
+    fn biographies_become_plain_words() {
+        assert_eq!(
+            words("Born in <a href=\"x\">Leeds</a> &amp; raised.<br>Rock &#39;n&#39; roll"),
+            "Born in Leeds & raised.\nRock 'n' roll"
+        );
+        assert_eq!(words("&amp;lt;"), "&lt;");
+        assert_eq!(words("<p></p> "), "");
+    }
+
+    #[test]
+    fn new_releases_skip_everything_that_is_not_an_album() {
+        let album = json!({"state":{"state":"NEW"},"content":{"data":{"uri":"spotify:album:a","name":"New","type":"SINGLE"}}});
+        let feed = json!({"items":[album, album, {"content":{"data":{"uri":"spotify:episode:a","name":"Talk"}}}, null]});
+        let found = fresh_albums(&feed).unwrap();
+        assert_eq!(found.len(), 1);
+        assert!(found[0].fresh);
+        assert!(fresh_albums(&json!({"items":[]})).unwrap().is_empty());
+        assert!(fresh_albums(&Value::Null).is_err());
     }
 
     #[test]

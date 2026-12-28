@@ -16,8 +16,8 @@ use crate::{
     auth::Identity,
     error::{Error, Result},
     models::{
-        CreditGroup, Credits, Device, DeviceKind, Genre, GenrePage, GenreSection, Person, Preview,
-        Spot,
+        AiNote, CreditGroup, Credits, Device, DeviceKind, Genre, GenrePage, GenreSection, Person,
+        Preview, Spot,
     },
     spotify,
     state::{AppState, artwork, catalog_uri},
@@ -37,6 +37,13 @@ fn require(uri: &str, prefix: &str) -> Result<()> {
     } else {
         Err(Error::InvalidInput("Invalid Spotify URI."))
     }
+}
+
+fn ai_note(note: &Value) -> Option<AiNote> {
+    Some(AiNote {
+        label: text(&note["label"])?.into(),
+        summary: text(&note["summary"]).unwrap_or_default().into(),
+    })
 }
 
 fn add_credits(credits: &mut Credits, data: &Value) -> Result<usize> {
@@ -88,6 +95,7 @@ pub async fn credits(state: State<'_, AppState>, uri: String) -> Result<Credits>
     let mut result = Credits {
         groups: vec![],
         sources: vec![],
+        ai: None,
     };
     let mut offset = 0;
     let identity = state.identity()?;
@@ -97,7 +105,7 @@ pub async fn credits(state: State<'_, AppState>, uri: String) -> Result<Credits>
                 &identity,
                 &spotify::CREDITS,
                 json!({"trackUri":uri,"contributorsLimit":100,"contributorsOffset":offset,
-                    "enableAiDisclosure":false}),
+                    "enableAiDisclosure":true}),
             )
             .await?;
         let song = &doc["data"]["trackUnion"];
@@ -105,6 +113,9 @@ pub async fn credits(state: State<'_, AppState>, uri: String) -> Result<Credits>
             return Err(missing("the requested track"));
         }
         let data = &song["creditsTrait"];
+        if result.ai.is_none() {
+            result.ai = ai_note(&song["experimentalAiDisclosure"]);
+        }
         let count = add_credits(&mut result, data)?;
         offset += count;
         if data["contributors"]["totalCount"]
@@ -119,15 +130,26 @@ pub async fn credits(state: State<'_, AppState>, uri: String) -> Result<Credits>
     }
 }
 
+/// What can be saved or followed besides songs.
+fn in_library(uri: &str) -> Result<()> {
+    if ["spotify:artist:", "spotify:album:", "spotify:show:"]
+        .iter()
+        .any(|kind| catalog_uri(uri, kind))
+    {
+        return Ok(());
+    }
+    Err(Error::InvalidInput("Invalid Spotify URI."))
+}
+
 #[tauri::command]
 pub async fn following(state: State<'_, AppState>, uri: String) -> Result<bool> {
-    require(&uri, "spotify:artist:")?;
+    in_library(&uri)?;
     liked::is_saved(&state, &uri).await
 }
 
 #[tauri::command]
 pub async fn set_following(state: State<'_, AppState>, uri: String, following: bool) -> Result<()> {
-    require(&uri, "spotify:artist:")?;
+    in_library(&uri)?;
     liked::set_saved(&state, &uri, following).await
 }
 
@@ -852,6 +874,7 @@ mod tests {
         let mut result = Credits {
             groups: vec![],
             sources: vec![],
+            ai: None,
         };
         let person =
             json!({"uri":"spotify:artist:p","roleGroup":{"name":"Written by"},"name":"Alex"});

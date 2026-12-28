@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-new-releases"
+description = "Enables the new_releases command without any pre-configured scope."
+commands.allow = ["new_releases"]
+
+[[permission]]
+identifier = "deny-new-releases"
+description = "Denies the new_releases command without any pre-configured scope."
+commands.deny = ["new_releases"]

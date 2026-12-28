@@ -960,7 +960,7 @@ class Player {
 		const request = this.#request;
 		this.#continuing = true;
 		try {
-			const found = await search(artist);
+			const { songs: found } = await search(artist);
 			// Anything the user did in the meantime wins.
 			if (request !== this.#request || queue !== this.#queue || !this.#canContinue || (!skipped && !this.#audio?.ended)) return;
 			const seen = new Set(this.#queue.items.map(({ track }) => track.uri));

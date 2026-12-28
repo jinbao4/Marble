@@ -33,7 +33,7 @@ macro_rules! queries {
 }
 
 queries! {
-    SEARCH_TRACKS = "searchTracks" "b02683192a98dde7966b5e6655a79eeb62713eab703eda9902c932818dd52751";
+    SEARCH = "searchDesktop" "dd4baf2c2759133c5422531bda654eadd8363589991778e0496abb8b9d9a40bc";
     SEARCH_PODCASTS = "searchPodcasts" "0195d9f61b43606d490bca64c3456e3593528cea6cc05c7e822c7c42beed0f4e";
     SONGS = "decorateContextTracks" "383de00240775c39a6afe0b1055dc562b2a3930894201f9762f3fc32a74971c7";
     PROFILE = "profileAttributes" "08ffb4730af3746e04a8301396f20875dbbce10c75243803091a9274eacc8ac0";
@@ -56,6 +56,7 @@ queries! {
     PLAYLIST_ADD = "addToPlaylist" "b907ad6b088d5bf7680fa81198996d58398c2d55dfcdf59fcc959e0be98a418a";
     PLAYLIST_REMOVE = "removeFromPlaylist" "b907ad6b088d5bf7680fa81198996d58398c2d55dfcdf59fcc959e0be98a418a";
     PLAYLIST_MOVE = "moveItemsInPlaylist" "b907ad6b088d5bf7680fa81198996d58398c2d55dfcdf59fcc959e0be98a418a";
+    WHATS_NEW = "queryWhatsNewFeed" "d889c8c936ab192af8ced595427f5ba2acdf63478fdc0a181c8d477f8322630e";
     UNSAVE = "removeFromLibrary" "896ebcb47815681340860d121cb5d494e157e2a78d3950385cd54e0393c67148";
 }
 

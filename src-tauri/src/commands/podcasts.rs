@@ -28,6 +28,9 @@ struct Episode {
     image: Option<String>,
     released: String,
     duration_ms: u64,
+    /// How far they got, in Spotify or here
+    played_ms: u64,
+    finished: bool,
 }
 
 #[derive(Serialize)]
@@ -137,6 +140,10 @@ fn episode(row: &Value) -> Option<Episode> {
         duration_ms: data["duration"]["totalMilliseconds"]
             .as_u64()
             .unwrap_or_default(),
+        played_ms: data["playedState"]["playPositionMilliseconds"]
+            .as_u64()
+            .unwrap_or_default(),
+        finished: data["playedState"]["state"] == "COMPLETED",
     })
 }
 

@@ -26,6 +26,13 @@ class Recents {
 		this.#save();
 	}
 
+	/** Takes one thing off the list, wherever it shows. */
+	remove(uri: string) {
+		this.items = this.items.filter((track) => track.uri !== uri);
+		this.entries = this.entries.filter((entry) => entry.uri !== uri);
+		this.#save();
+	}
+
 	clear() {
 		this.items = [];
 		this.entries = [];

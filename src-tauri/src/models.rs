@@ -60,6 +60,29 @@ pub struct Artist {
 }
 
 #[derive(Debug, Clone, Serialize)]
+pub struct SearchResults {
+    pub songs: Vec<Track>,
+    pub artists: Vec<Artist>,
+    pub albums: Vec<Album>,
+    pub playlists: Vec<Playlist>,
+}
+
+/// Everything saved: playlists with their folders, albums, and the artists they follow.
+#[derive(Debug, Clone, Serialize)]
+pub struct Library {
+    pub playlists: Vec<Playlist>,
+    pub albums: Vec<Album>,
+    pub artists: Vec<Artist>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct NewRelease {
+    pub album: Album,
+    /// Not seen before in Spotify either
+    pub fresh: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ArtistDetail {
     pub artist: Artist,
@@ -68,6 +91,11 @@ pub struct ArtistDetail {
     pub popular: Vec<Track>,
     /// Newest first
     pub albums: Vec<Album>,
+    pub appears_on: Vec<Album>,
+    pub related: Vec<Artist>,
+    pub about: Option<String>,
+    /// Spotify's own label: "confirmed" or "likely" not a real person
+    pub ai: Option<&'static str>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -90,6 +118,8 @@ pub struct Playlist {
     /// Whether the listener may add, remove and move its songs.
     #[serde(default)]
     pub editable: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -133,6 +163,14 @@ pub struct Credits {
     pub groups: Vec<CreditGroup>,
     /// Labels, such as "Columbia"
     pub sources: Vec<String>,
+    /// What Spotify says about AI in this song
+    pub ai: Option<AiNote>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct AiNote {
+    pub label: String,
+    pub summary: String,
 }
 
 #[derive(Debug, Clone, Serialize)]

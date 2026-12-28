@@ -25,13 +25,41 @@ export interface Album extends Link {
 	artists: Link[];
 }
 
+export interface Artist extends Link {
+	image: string | null;
+}
+
+export interface SearchResults {
+	songs: Track[];
+	artists: Artist[];
+	albums: Album[];
+	playlists: Playlist[];
+}
+
+export interface Library {
+	playlists: Playlist[];
+	albums: Album[];
+	artists: Artist[];
+}
+
+export interface NewRelease {
+	album: Album;
+	/** Not seen before in Spotify either. */
+	fresh: boolean;
+}
+
 export interface ArtistDetail {
-	artist: Link & { image: string | null };
+	artist: Artist;
 	monthlyListeners: number | null;
 	/** Most popular first. */
 	popular: Track[];
 	/** Newest first. */
 	albums: Album[];
+	appearsOn?: Album[];
+	related?: Artist[];
+	about?: string | null;
+	/** Spotify's own label for an artist who isn't a real person. */
+	ai?: "confirmed" | "likely" | null;
 }
 
 export interface AlbumDetail {
@@ -48,6 +76,7 @@ export interface Playlist {
 	folders?: Link[];
 	/** Whether you may add, remove and move its songs. */
 	editable?: boolean;
+	owner?: string;
 }
 
 export interface NowPlaying {
@@ -79,6 +108,9 @@ export interface Episode extends Link {
 	image: string | null;
 	durationMs: number;
 	released: string;
+	/** How far you got, as Spotify knows it. */
+	playedMs?: number;
+	finished?: boolean;
 }
 
 export interface EpisodePage {
@@ -91,6 +123,8 @@ export interface Credits {
 	groups: { role: string; people: { name: string; uri: string | null }[] }[];
 	/** Labels, such as "Columbia". */
 	sources: string[];
+	/** What Spotify says about AI in this song. */
+	ai?: { label: string; summary: string } | null;
 }
 
 export interface Preview {

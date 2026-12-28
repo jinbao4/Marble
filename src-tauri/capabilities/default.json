@@ -50,6 +50,7 @@
       "allow-fairplay-license",
       "allow-get-lyrics",
       "allow-search",
+      "allow-new-releases",
       "allow-daily-mixes",
       "allow-recently-played",
       "allow-artist",

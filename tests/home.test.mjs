@@ -4,6 +4,7 @@ globalThis.$state ??= (value) => value;
 globalThis.$state.raw ??= (value) => value;
 
 const mix = (name) => ({ uri: `spotify:playlist:${name}`, name, image: null, description: "" });
+const saved = (name) => ({ playlists: [mix(name)], albums: [], artists: [] });
 let answers;
 const store = new Map();
 
@@ -21,7 +22,7 @@ beforeEach(() => {
 	});
 	answers = {
 		spotify_profile: async () => ({ name: "Me", image: null, account: "me" }),
-		library: async () => [mix("new")],
+		library: async () => saved("new"),
 		daily_mixes: async () => [mix("mix")],
 		recently_played: async () => [],
 		playlist_tracks: async ({ uri }) => ({ playlist: mix("mix"), tracks: [{ uri: `song-${uri}` }] }),
@@ -46,7 +47,7 @@ test("Home shows what was saved at once, then what Spotify says", async () => {
 	const done = data.refresh();
 	expect(data.library[0].name).toBe("new");
 	await Bun.sleep(0);
-	answer([mix("newer")]);
+	answer(saved("newer"));
 	await done;
 	expect(data.library[0].name).toBe("newer");
 	expect(JSON.parse(store.get("ssc:home")).library[0].name).toBe("newer");
