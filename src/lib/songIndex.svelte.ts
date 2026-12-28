@@ -40,7 +40,8 @@ class SongIndex {
 	}
 
 	learn(uri: string, { playlist, tracks }: SongList, account = this.#account) {
-		if (!account) return;
+		// The very same songs again have nothing to teach.
+		if (!account || account === this.#account && this.#lists.get(uri)?.tracks === tracks) return;
 		const list = { playlist, tracks, at: Date.now() };
 		if (account === this.#account) this.#lists = new Map(this.#lists).set(uri, list);
 		void songStore.save({ ...list, uri, account });

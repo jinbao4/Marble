@@ -2,7 +2,7 @@
 	import { Dialog } from "bits-ui";
 	import { goto } from "$app/navigation";
 	import { page } from "$app/state";
-	import type { Component } from "svelte";
+	import { untrack, type Component } from "svelte";
 	import { toast } from "svelte-sonner";
 	import Compass from "@lucide/svelte/icons/compass";
 	import Dices from "@lucide/svelte/icons/dices";
@@ -101,7 +101,9 @@
 
 	$effect(() => {
 		const account = spotifyData.profile?.account;
-		if (ui.finder && player.signedIn && account) void songIndex.open(account, spotifyData.library);
+		const library = spotifyData.library;
+		// Reading the playlists changes its own progress, which must not start it again.
+		if (ui.finder && player.signedIn && account) untrack(() => void songIndex.open(account, library));
 	});
 
 	function setOpen(open: boolean) {

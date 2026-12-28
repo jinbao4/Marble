@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 
 test("the song list reads each playlist once, gives up on trouble and forgets on sign-out", async () => {
-	const previous = { state: globalThis.$state, window: globalThis.window, timeout: globalThis.setTimeout };
+	const previous = { state: globalThis.$state, window: globalThis.window, timeout: globalThis.setTimeout, indexedDB: globalThis.indexedDB };
 	globalThis.$state = Object.assign((value) => value, { raw: (value) => value });
 	const { setTimeout } = globalThis;
 	globalThis.setTimeout = (done, ms) => setTimeout(done, ms === 200 ? 0 : ms);
@@ -27,6 +27,16 @@ test("the song list reads each playlist once, gives up on trouble and forgets on
 		asked.length = 0;
 		await songIndex.open("me", library);
 		expect(asked).toEqual(["gone"]);
+		// Learning the very same songs again changes nothing, so a page that follows the lists can rest.
+		const list = { playlist: { uri: "a", name: "a" }, tracks: [] };
+		let saved = 0;
+		globalThis.indexedDB = { open: () => (saved++, {}) };
+		songIndex.learn("a", list);
+		songIndex.learn("a", { ...list });
+		expect(saved).toBe(1);
+		songIndex.learn("a", { ...list, tracks: [] });
+		expect(saved).toBe(2);
+		globalThis.indexedDB = previous.indexedDB;
 		// Someone else starts from nothing, and two failures in a row are enough.
 		asked.length = 0;
 		broken = true;
@@ -44,6 +54,7 @@ test("the song list reads each playlist once, gives up on trouble and forgets on
 	} finally {
 		globalThis.$state = previous.state;
 		globalThis.window = previous.window;
+		globalThis.indexedDB = previous.indexedDB;
 		globalThis.setTimeout = previous.timeout;
 	}
 });

@@ -58,29 +58,36 @@
 	let attempt = $state(0);
 
 	$effect(() => {
-		attempt;
+		// Only another page, a retry or signing in should load again. Loading fills the lists
+		// it reads, so following those would load forever.
+		void [uri, attempt, player.signedIn];
+		return untrack(load);
+	});
+
+	function load() {
 		const known = player.signedIn && !collection ? playlistCache.get(uri) : undefined;
 		loaded = known;
 		error = "";
 		if (!player.signedIn) return;
+		const list = uri;
 		let active = true;
-		const mine = untrack(() => spotifyData.library.some((playlist) => playlist.uri === uri) ? spotifyData.profile?.account ?? "" : "");
-		if (!known) void songIndex.saved(uri, mine).then((copy) => { if (active && copy) loaded ??= copy; });
+		const mine = spotifyData.library.some((playlist) => playlist.uri === list) ? spotifyData.profile?.account ?? "" : "";
+		if (!known) void songIndex.saved(list, mine).then((copy) => { if (active && copy) loaded ??= copy; });
 		if (collection) {
 			likedSongs.refresh().then(() => {
-				if (active && likedSongs.detail && mine) songIndex.learn(uri, likedSongs.detail, mine);
+				if (active && likedSongs.detail && mine) songIndex.learn(list, likedSongs.detail, mine);
 			}).catch((e) => { if (active && !detail) error = errorText(e); });
 			return () => { active = false; };
 		}
-		playlistCache.load(uri).then((result) => {
+		playlistCache.load(list).then((result) => {
 			if (!active) return;
-			if (mine) songIndex.learn(uri, result, mine);
+			if (mine) songIndex.learn(list, result, mine);
 			loaded = result;
 		}).catch((e) => {
 			if (active && !loaded) error = errorText(e);
 		});
 		return () => { active = false; };
-	});
+	}
 
 	function arrange(next: Sort) {
 		sort = next;
