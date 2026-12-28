@@ -626,22 +626,19 @@ pub struct DeviceMenu {
 pub async fn devices(
     state: State<'_, AppState>,
     playing: bool,
-    live_only: Option<bool>,
+    local_only: Option<bool>,
 ) -> Result<Option<DeviceMenu>> {
-    device_menu(&state, playing, live_only.unwrap_or(false), PLAYER).await
+    device_menu(&state, playing, local_only.unwrap_or(true), PLAYER).await
 }
 
 pub(super) async fn device_menu(
     state: &AppState,
     playing: bool,
-    live_only: bool,
+    local_only: bool,
     player_url: &str,
 ) -> Result<Option<DeviceMenu>> {
     let identity = state.identity()?;
     let live = state.connect.live_devices(&identity).await;
-    if live_only && live.is_none() {
-        return Ok(None);
-    }
     // Serialize fallback reads so rapid reopens share a result or a cooldown.
     let mut picker = state.device_picker.lock().await;
     let generation = state.session()?.generation;
@@ -663,6 +660,11 @@ pub(super) async fn device_menu(
     }
     if let Some(wait) = picker.remaining() {
         return result(with_here(vec![], playing), Some(wait));
+    }
+    // Opening the menu or receiving a dealer event is a local read. Only
+    // the explicit Find devices action can start a Web API lookup.
+    if local_only {
+        return Ok(None);
     }
     let http = state.http()?;
     let request = http.get(format!("{player_url}/devices"));
@@ -934,6 +936,13 @@ mod tests {
         };
         assert!(state.session().unwrap().signed_in(identity.clone()));
         let generation = state.session().unwrap().generation;
+        // An invalid URL would fail if opening an idle picker attempted HTTP.
+        assert!(
+            device_menu(&state, false, true, "invalid")
+                .await
+                .unwrap()
+                .is_none()
+        );
         let rows = device_list(
             &json!({"devices":[{"id":"phone","name":"Phone"}]}),
             false,
@@ -945,7 +954,7 @@ mod tests {
             at: Instant::now(),
             rows,
         });
-        let menu = device_menu(&state, false, false, "invalid")
+        let menu = device_menu(&state, false, true, "invalid")
             .await
             .unwrap()
             .unwrap();

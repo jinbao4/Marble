@@ -25,19 +25,20 @@
 	let retryUntil = $state(0);
 	let remaining = $state(0);
 
-	async function load(liveOnly = false) {
+	async function load(mode: "open" | "push" | "search") {
 		const request = ++revision;
+		if (mode === "search") list = null;
 		try {
-			const found = await devices(!!player.now?.playing, liveOnly);
+			const found = await devices(!!player.now?.playing, mode !== "search");
 			// A late response must never overwrite a newer snapshot. An empty
 			// dealer notification, however, does not cancel the initial lookup.
-			if (!found || request <= applied) return;
+			if (request <= applied || (!found && mode === "push")) return;
 			applied = request;
-			list = found.devices;
+			list = found?.devices ?? [];
 			error = "";
-			retryUntil = found.retrySeconds ? Date.now() + found.retrySeconds * 1000 : 0;
+			retryUntil = found?.retrySeconds ? Date.now() + found.retrySeconds * 1000 : 0;
 		} catch (e) {
-			if (request > applied && !liveOnly) error = errorText(e);
+			if (request > applied && mode !== "push") error = errorText(e);
 		}
 	}
 
@@ -46,14 +47,14 @@
 		if (!open) return;
 		error = "";
 		list = null;
-		untrack(() => void load());
+		untrack(() => void load("open"));
 		return () => { applied = revision; };
 	});
 
 	onMount(() => {
 		if (!desktop()) return;
 		const stop = listen("spotify-connect-devices", () => {
-			if (open && player.signedIn) void load(true);
+			if (open && player.signedIn) void load("push");
 		});
 		return () => void stop.then((off) => off(), () => {});
 	});
@@ -120,8 +121,10 @@
 			{/each}
 			{#if retryUntil && remaining}
 				<p role="status" class="text-muted-foreground px-2.5 py-2 text-sm">Spotify limited device controls. Try again in {remaining}s.</p>
-			{:else if retryUntil}
-				<Menu.Item closeOnSelect={false} onSelect={() => void load()}>Refresh devices</Menu.Item>
+			{:else if retryUntil || !rows.length}
+				<Menu.Item closeOnSelect={false} onSelect={() => void load("search")}>
+					<MonitorSpeaker class="size-4" />{retryUntil ? "Refresh devices" : "Find devices"}
+				</Menu.Item>
 			{:else if rows.length === 1}
 				<p class="text-muted-foreground px-2.5 py-2 text-sm">Open Spotify on another device to see it here.</p>
 			{/if}

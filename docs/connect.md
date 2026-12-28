@@ -66,7 +66,8 @@ Marble retains only display rows and the cluster timestamp in memory. An open
 menu receives a change notification and reads the new rows locally. Opening
 the menu never starts a connection or registers a player.
 
-Without a usable live map the menu falls back to Spotify's
+Opening the menu only reads local state. Without a live map or fresh cache,
+choosing **Find devices** checks Spotify’s
 [available devices](https://developer.spotify.com/documentation/web-api/reference/get-a-users-available-devices)
 and checks playback only when a remote device is active and Marble is idle.
 Successful lookups are reused for 10 seconds within the same sign-in. During a
