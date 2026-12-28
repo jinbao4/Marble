@@ -58,8 +58,7 @@ class Updates {
 	}
 
 	restart() {
-		// The song and the place in it come back, paused.
-		player.checkpoint(true);
+		player.prepareRestart();
 		return restartApp();
 	}
 

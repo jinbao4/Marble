@@ -1121,6 +1121,57 @@ test("a late status reply cannot reverse an explicit sign-out", () =>
 		expect(player.now).toBeNull();
 	}));
 
+test("Restart carries on playing once, and an ordinary launch stays paused", async () => {
+	const storage = globalThis.localStorage;
+	const saved = new Map();
+	globalThis.localStorage = {
+		getItem: (key) => saved.get(key) ?? null,
+		setItem: (key, value) => saved.set(key, String(value)),
+		removeItem: (key) => saved.delete(key),
+	};
+	const song = { uri: "spotify:track:one", title: "one", artist: "Someone", album: "Album", durationMs: 180_000, artwork: null };
+	const NOTE = "ssc:restarted-playing";
+	const launch = (check) => withPlayer(async (player, audio, session, attempts) => {
+		await Bun.sleep(0);
+		player.connectAccount("me");
+		await Bun.sleep(0);
+		await check(player, audio, attempts);
+	});
+	try {
+		await launch(async (player, audio) => {
+			await player.playList("spotify:album:record", [song], 0);
+			audio.readyState = 4;
+			audio.currentTime = 42;
+			audio.dispatchEvent(new Event("playing"));
+			player.prepareRestart();
+			expect(audio.paused).toBe(true);
+			expect(saved.has(NOTE)).toBe(true);
+		});
+		await launch((player, audio, attempts) => {
+			expect(attempts()).toBe(1);
+			expect(player.positionMs).toBe(42_000);
+			expect(saved.has(NOTE)).toBe(false);
+			// Paused by the person before restarting, so it stays paused.
+			player.send({ action: "toggle" });
+			audio.dispatchEvent(new Event("pause"));
+		});
+		await launch((player, audio, attempts) => {
+			expect(player.now.track.title).toBe("one");
+			expect(attempts()).toBe(0);
+			player.prepareRestart();
+			expect(saved.has(NOTE)).toBe(false);
+		});
+		// A note left behind by a restart that never finished is too old to count.
+		saved.set(NOTE, String(Date.now() - 61_000));
+		await launch((player, audio, attempts) => {
+			expect(attempts()).toBe(0);
+			expect(saved.has(NOTE)).toBe(false);
+		});
+	} finally {
+		globalThis.localStorage = storage;
+	}
+});
+
 test("a session ending during use parks the exact position and notifies once, with no background playback", () =>
 	withPlayer(async (player, audio, session, attempts, counts) => {
 		await Bun.sleep(0);

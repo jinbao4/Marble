@@ -17,7 +17,7 @@ import { preferences, type Quality } from "./preferences.svelte";
 import { playlistPlays } from "./playlistPlays";
 import { recents } from "./recents.svelte";
 import { Queue } from "./queue";
-import { PlaybackMemory } from "./resume";
+import { keepPlaying, PlaybackMemory, wasPlaying } from "./resume";
 import type { NowPlaying, Playlist, Track } from "./types";
 
 export type PlayerAction = { action: "toggle" | "seek" | "volume"; value?: number };
@@ -136,6 +136,7 @@ class Player {
 		if (this.#account === account) return;
 		if (this.#account) this.#resetPlayback();
 		this.#account = account;
+		const resume = wasPlaying();
 		if (!preferences.values.rememberQueue || preferences.privateSession) return;
 		if (this.#queue.current) {
 			this.checkpoint();
@@ -149,6 +150,7 @@ class Player {
 		this.repeat = saved.repeat;
 		this.positionMs = saved.positionMs;
 		this.#publish(false);
+		if (resume) void this.#playCurrent();
 	}
 
 	updateHistorySettings() {
@@ -179,6 +181,13 @@ class Player {
 			this.positionMs = Math.round(audio.currentTime * 1000);
 		}
 		this.#save(true);
+	}
+
+	/** Saves the place before Marble restarts itself. If music was playing, it carries on afterwards. */
+	prepareRestart() {
+		const playing = this.now?.playing || this.buffering;
+		this.checkpoint(true);
+		if (playing) keepPlaying();
 	}
 
 	#onHide = () => this.checkpoint();

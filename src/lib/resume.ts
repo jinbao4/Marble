@@ -4,6 +4,8 @@ import type { Playlist, Track } from "./types";
 
 const CONTENT = "ssc:queue:v1";
 const PROGRESS = "ssc:position:v1";
+const RESTART = "ssc:restarted-playing";
+const RESTART_MS = 60_000;
 const MAX_ITEMS = 10_000;
 const MAX_BYTES = 3_000_000;
 const MAX_DURATION = 24 * 60 * 60 * 1000;
@@ -28,6 +30,7 @@ function picture(value: unknown) {
 
 // Persist display fields only. Local files, network locations for audio,
 // session material, and the user's play/pause intent never go into storage.
+// Pressing Restart is the one exception: see `keepPlaying`.
 function song(track: Track): Track | null {
 	if (!track || !text(track.uri, 128) || !/^spotify:(?:track|episode):[a-zA-Z0-9]+$/.test(track.uri) ||
 		!text(track.title, 1024) || !text(track.artist, 2048) || !text(track.album, 1024) ||
@@ -105,6 +108,21 @@ function decode(owner: string): Playback | null {
 	const uri = origin(body.uri);
 	const queue = Queue.restore(rows, point.cursor, order, source(body.playlist, uri), uri);
 	return { queue, repeat: point.repeat === true, positionMs: progress(point.ms, queue.current.track) };
+}
+
+/** Leaves a note for the next launch that music was playing when Restart was pressed. */
+export function keepPlaying() {
+	try { localStorage.setItem(RESTART, String(Date.now())); } catch { /* It comes back paused. */ }
+}
+
+/** Whether to carry on after a restart. The note works once, and only for a minute, so a later launch stays paused. */
+export function wasPlaying(): boolean {
+	try {
+		const at = Number(localStorage.getItem(RESTART) ?? NaN);
+		localStorage.removeItem(RESTART);
+		const age = Date.now() - at;
+		return age >= 0 && age < RESTART_MS;
+	} catch { return false; }
 }
 
 export class PlaybackMemory {
