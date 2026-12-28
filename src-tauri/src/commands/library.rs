@@ -168,10 +168,12 @@ fn playlist_track(item: &Value) -> Option<Track> {
     if data["playability"]["playable"] == false {
         return None;
     }
-    crate::state::parse_track(data)
+    let mut track = crate::state::parse_track(data)?;
+    track.uid = item["uid"].as_str().map(str::to_owned);
+    Some(track)
 }
 
-fn valid_playlist(uri: &str) -> bool {
+pub(super) fn valid_playlist(uri: &str) -> bool {
     uri.strip_prefix("spotify:playlist:")
         .is_some_and(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_alphanumeric()))
 }
@@ -262,6 +264,7 @@ pub(super) fn playlist(data: &Value) -> Option<Playlist> {
         description: data["description"].as_str().unwrap_or_default().to_owned(),
         image,
         folders: Vec::new(),
+        editable: data["currentUserCapabilities"]["canEditItems"] == true,
     })
 }
 
@@ -273,6 +276,9 @@ mod tests {
     fn retains_track_order_and_duplicates_across_unavailable_items() {
         let song = json!({"itemV2":{"data":{"uri":"spotify:track:abc","name":"Song",
             "trackDuration":{"totalMilliseconds":123000}, "artists":{"items":[{"profile":{"name":"Artist"}}]}}}});
+        let mut named = song.clone();
+        named["uid"] = json!("row1");
+        assert_eq!(playlist_track(&named).unwrap().uid.as_deref(), Some("row1"));
         let mut blocked = song.clone();
         blocked["itemV2"]["data"]["playability"]["playable"] = json!(false);
         let page = json!({"totalCount":6,"items":[song, null, blocked, song]});

@@ -9,6 +9,8 @@ export interface Track {
 	explicit?: boolean;
 	artists?: Link[];
 	albumUri?: string | null;
+	/** Its row in a playlist, which can hold the same song twice. */
+	uid?: string;
 }
 
 export interface Link {
@@ -44,6 +46,8 @@ export interface Playlist {
 	image: string | null;
 	/** The folders it's in, outermost first. */
 	folders?: Link[];
+	/** Whether you may add, remove and move its songs. */
+	editable?: boolean;
 }
 
 export interface NowPlaying {

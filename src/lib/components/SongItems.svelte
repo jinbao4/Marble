@@ -5,6 +5,8 @@
 	import Disc3 from "@lucide/svelte/icons/disc-3";
 	import Heart from "@lucide/svelte/icons/heart";
 	import Link from "@lucide/svelte/icons/link";
+	import ArrowUpToLine from "@lucide/svelte/icons/arrow-up-to-line";
+	import ListMusic from "@lucide/svelte/icons/list-music";
 	import ListEnd from "@lucide/svelte/icons/list-end";
 	import ListPlus from "@lucide/svelte/icons/list-plus";
 	import ListStart from "@lucide/svelte/icons/list-start";
@@ -13,6 +15,7 @@
 	import ScrollText from "@lucide/svelte/icons/scroll-text";
 	import Trash2 from "@lucide/svelte/icons/trash-2";
 	import { goto } from "$app/navigation";
+	import { page } from "$app/state";
 	import { toast } from "svelte-sonner";
 	import { blocks } from "$lib/blocks.svelte";
 	import { neverPlay } from "$lib/neverPlay";
@@ -20,6 +23,8 @@
 	import * as Menu from "$lib/components/ui/dropdown-menu";
 	import { likedSongs } from "$lib/likedSongs.svelte";
 	import { player } from "$lib/player.svelte";
+	import { playlistCache } from "$lib/playlistCache";
+	import { playlistEdits } from "$lib/playlistEdits.svelte";
 	import { ready } from "$lib/ready";
 	import { copyLink } from "$lib/share";
 	import { spotifyLink } from "$lib/spotifyLink";
@@ -36,6 +41,14 @@
 	const last = $derived(player.queue.items.length - 1);
 	const next = $derived(player.queue.cursor + 1);
 	const open = (page: string, uri: string) => void goto(`/${page}?uri=${encodeURIComponent(uri)}`);
+
+	// Set when this is a row of the playlist on screen and the playlist is yours to change.
+	const list = $derived(page.url.pathname === "/playlist" && at === undefined && track.uid ? page.url.searchParams.get("uri") ?? "" : "");
+	const row = $derived.by(() => {
+		void playlistEdits.version;
+		const known = list ? playlistCache.get(list) : undefined;
+		return known?.playlist.editable ? known.tracks.findIndex((one) => one.uid === track.uid) : -1;
+	});
 
 	function add(first: boolean) {
 		player.enqueue(track, first);
@@ -60,6 +73,13 @@
 	<Menu.Item disabled={likedSongs.pending(track.uri)} onSelect={() => void saveSong(track, !liked)}>
 		<Heart class={liked ? "text-primary! fill-current" : ""} />{liked ? "Remove from Liked Songs" : "Save to Liked Songs"}
 	</Menu.Item>
+{/if}
+{#if song && player.signedIn}
+	<Menu.Item onSelect={() => (ui.playlistDialog = { tracks: [track] })}><ListMusic />Add to playlist…</Menu.Item>
+{/if}
+{#if row >= 0}
+	{#if row > 0}<Menu.Item disabled={playlistEdits.busy} onSelect={() => void playlistEdits.move(list, track, 0)}><ArrowUpToLine />Move to top</Menu.Item>{/if}
+	<Menu.Item disabled={playlistEdits.busy} onSelect={() => void playlistEdits.remove(list, track)}><Trash2 />Remove from this playlist</Menu.Item>
 {/if}
 {#if artists.length || track.albumUri || (song && (ready("radio") || ready("credits")))}
 	<Menu.Separator />

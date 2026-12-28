@@ -53,6 +53,9 @@ queries! {
     ARTIST_SINGLES = "queryArtistDiscographySingles" "5e07d323febb57b4a56a42abbf781490e58764aa45feb6e3dc0591564fc56599";
     ARTIST_COMPILATIONS = "queryArtistDiscographyCompilations" "5e07d323febb57b4a56a42abbf781490e58764aa45feb6e3dc0591564fc56599";
     SAVE = "addToLibrary" "896ebcb47815681340860d121cb5d494e157e2a78d3950385cd54e0393c67148";
+    PLAYLIST_ADD = "addToPlaylist" "b907ad6b088d5bf7680fa81198996d58398c2d55dfcdf59fcc959e0be98a418a";
+    PLAYLIST_REMOVE = "removeFromPlaylist" "b907ad6b088d5bf7680fa81198996d58398c2d55dfcdf59fcc959e0be98a418a";
+    PLAYLIST_MOVE = "moveItemsInPlaylist" "b907ad6b088d5bf7680fa81198996d58398c2d55dfcdf59fcc959e0be98a418a";
     UNSAVE = "removeFromLibrary" "896ebcb47815681340860d121cb5d494e157e2a78d3950385cd54e0393c67148";
 }
 

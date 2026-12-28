@@ -29,6 +29,13 @@ export const playlistCache = {
 		loading.set(uri, request);
 		return request;
 	},
+	/** Reads it from Spotify even if it was read a moment ago. */
+	reload(uri: string): Promise<Loaded> {
+		loading.delete(uri);
+		const known = loaded.get(uri);
+		if (known) known.at = 0;
+		return playlistCache.load(uri);
+	},
 	set(uri: string, value: Loaded) {
 		loaded.delete(uri);
 		loaded.set(uri, { ...value, at: Date.now() });

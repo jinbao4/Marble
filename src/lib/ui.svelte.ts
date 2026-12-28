@@ -1,4 +1,4 @@
-import type { Track } from "./types";
+import type { Playlist, Track } from "./types";
 
 function initialPanel() {
 	if (typeof window === "undefined" || window.innerWidth < 1100) return false;
@@ -48,6 +48,8 @@ class Ui {
 	covered = $state(false);
 	news = $state(false);
 	credits = $state.raw<Track | null>(null);
+	/** Adding songs to a playlist, making an empty one, or giving one a new name. */
+	playlistDialog = $state.raw<{ tracks: Track[] } | { rename: Playlist } | null>(null);
 	menu = $state(false);
 	finder = $state(false);
 }

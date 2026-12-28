@@ -216,6 +216,7 @@ pub(crate) fn parse_track(data: &serde_json::Value) -> Option<Track> {
             || data["explicit"].as_bool() == Some(true),
         artists,
         album_uri,
+        uid: None,
     })
 }
 

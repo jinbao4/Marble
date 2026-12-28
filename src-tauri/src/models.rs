@@ -18,6 +18,9 @@ pub struct Track {
     pub artists: Vec<Link>,
     #[serde(default)]
     pub album_uri: Option<String>,
+    /// Its row in a playlist, which can hold the same song twice.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uid: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -84,6 +87,9 @@ pub struct Playlist {
     /// The library folders it's in, outermost first.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub folders: Vec<Link>,
+    /// Whether the listener may add, remove and move its songs.
+    #[serde(default)]
+    pub editable: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

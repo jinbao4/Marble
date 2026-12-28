@@ -36,6 +36,11 @@ export const search = (query: string) => invoke<Track[]>("search", { query });
 
 export const playlistTracks = (uri: string) =>
 	invoke<{ playlist: Playlist; tracks: Track[] }>("playlist_tracks", { uri });
+export const addToPlaylist = (uri: string, tracks: string[]) => invoke<void>("add_to_playlist", { uri, tracks });
+export const removeFromPlaylist = (uri: string, uids: string[]) => invoke<void>("remove_from_playlist", { uri, uids });
+export const moveInPlaylist = (uri: string, uid: string, after: string | null) => invoke<void>("move_in_playlist", { uri, uid, after });
+export const createPlaylist = (name: string, tracks: string[]) => invoke<Playlist>("create_playlist", { name, tracks });
+export const renamePlaylist = (uri: string, name: string) => invoke<void>("rename_playlist", { uri, name });
 export const library = () => invoke<Playlist[]>("library");
 
 export const setTrackLiked = (uri: string, liked: boolean) => invoke<void>("set_track_liked", { uri, liked });

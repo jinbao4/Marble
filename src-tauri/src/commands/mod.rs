@@ -10,6 +10,7 @@ pub mod liked;
 pub mod lyrics;
 pub mod media;
 pub mod others;
+pub mod playlists;
 pub mod podcasts;
 pub mod remote;
 pub mod screen;
