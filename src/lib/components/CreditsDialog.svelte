@@ -50,9 +50,15 @@
 					<div role="status" aria-label="Loading credits" class="space-y-5">
 						{#each { length: 3 }, i (i)}<div class="space-y-2"><Skeleton class="h-2.5 w-20" /><Skeleton class="h-3.5 w-40" /></div>{/each}
 					</div>
-				{:else if !found.groups.length}
+				{:else if !found.groups.length && !found.ai}
 					<p class="text-muted-foreground text-sm">Spotify has no credits for this song.</p>
 				{:else}
+					{#if found.ai}
+						<section class="bg-accent rounded-lg p-3">
+							<h3 class="text-sm font-medium">{found.ai.label}</h3>
+							{#if found.ai.summary}<p class="text-muted-foreground mt-0.5 text-sm">{found.ai.summary}</p>{/if}
+						</section>
+					{/if}
 					{#each found.groups as { role, people } (role)}
 						<section>
 							<h3 class="text-muted-foreground text-xs font-medium">{role}</h3>

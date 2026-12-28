@@ -39,6 +39,11 @@
 	});
 	const anchor = $derived({ getBoundingClientRect: () => new DOMRect(point.x, point.y, 0, 0) });
 
+	function forget(uri: string) {
+		recents.remove(uri);
+		spotifyData.recentlyPlayed = spotifyData.recentlyPlayed.filter((track) => track.uri !== uri);
+	}
+
 	function choosePicture(uri: string) {
 		const input = document.createElement("input");
 		input.type = "file";
@@ -122,7 +127,7 @@
 		{/if}
 		{#if what?.recent}
 			<Menu.Separator />
-			<Menu.Item onSelect={() => what?.recent && recents.remove(what.recent)}><X />Remove from Recently played</Menu.Item>
+			<Menu.Item onSelect={() => what?.recent && forget(what.recent)}><X />Remove from Recently played</Menu.Item>
 		{/if}
 	</Menu.Content>
 </Menu.Root>
