@@ -41,11 +41,11 @@
 	>
 		{#if sleep}<Moon class="size-4" />{#if !brief}{sleep}{/if}{:else}<Ellipsis class="size-4.5" />{/if}
 	</Menu.Trigger>
-	<Menu.Content align="end" side="top" class="min-w-56">
+	<Menu.Content align="end" side="top">
 		{@render children?.()}
 		<Menu.Sub>
 			<Menu.SubTrigger><Moon /><span class="whitespace-nowrap">Sleep timer</span>{#if sleep}<span class="text-primary text-xs whitespace-nowrap">{sleep}</span>{/if}</Menu.SubTrigger>
-			<Menu.SubContent class="min-w-44">
+			<Menu.SubContent>
 				{#if sleepTimer.on}
 					<Menu.Item onSelect={() => sleepTimer.stop()}>Turn off</Menu.Item>
 					<Menu.Separator />

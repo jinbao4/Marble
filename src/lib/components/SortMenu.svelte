@@ -18,11 +18,10 @@
 			</Button>
 		{/snippet}
 	</Menu.Trigger>
-	<Menu.Content align="end" class="min-w-48">
+	<Menu.Content align="end">
 		{#each orders as by (by)}
 			<Menu.Item
 				closeOnSelect={by !== sort.by}
-				class={by === sort.by ? "text-primary!" : ""}
 				onSelect={() => onchange({ by, reversed: by === sort.by && !sort.reversed })}
 			>
 				{by}

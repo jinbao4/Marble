@@ -16,6 +16,7 @@
 	import Play from "@lucide/svelte/icons/play";
 	import Repeat from "@lucide/svelte/icons/repeat";
 	import Search from "@lucide/svelte/icons/search";
+	import SlidersVertical from "@lucide/svelte/icons/sliders-vertical";
 	import Settings2 from "@lucide/svelte/icons/settings-2";
 	import Shuffle from "@lucide/svelte/icons/shuffle";
 	import SkipBack from "@lucide/svelte/icons/skip-back";
@@ -73,6 +74,7 @@
 		{ name: ui.panel === "queue" ? "Hide queue" : "Show queue", icon: ListMusic, run: () => (ui.queueOpen = ui.panel !== "queue") },
 		{ name: `Turn private session ${preferences.privateSession ? "off" : "on"}`, icon: EyeOff, run: () => (preferences.privateSession = !preferences.privateSession) },
 		{ name: "Go home", icon: House, run: () => goto("/") },
+		{ name: "Equalizer", icon: SlidersVertical, run: () => (ui.equalizer = true) },
 		{ name: "Marble settings", icon: Settings2, run: () => goto("/settings?tab=ssc") },
 	]);
 

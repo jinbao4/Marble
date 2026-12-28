@@ -3,6 +3,7 @@
 	import { toast } from "svelte-sonner";
 	import { desktop, errorText, proxySettings, type ProxyConfig } from "$lib/api";
 	import { Button } from "$lib/components/ui/button";
+	import { field } from "$lib/look";
 	import * as Select from "$lib/components/ui/select";
 
 	const kinds: ProxyConfig["kind"][] = ["System", "No proxy", "HTTP", "SOCKS4", "SOCKS5"];
@@ -33,7 +34,7 @@
 	if (dirty && !busy) void update({ kind, address: custom ? address.trim() : "" });
 }}>
 	<Select.Root type="single" bind:value={kind} disabled={!saved || busy}>
-		<Select.Trigger aria-label="Proxy type" size="sm">{kind}</Select.Trigger>
+		<Select.Trigger aria-label="Proxy type" size="sm" class={field}>{kind}</Select.Trigger>
 		<Select.Content align="end">
 			{#each kinds as value (value)}<Select.Item {value} label={value} />{/each}
 		</Select.Content>

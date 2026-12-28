@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ChevronDown from "@lucide/svelte/icons/chevron-down";
 	import FileUp from "@lucide/svelte/icons/file-up";
 	import LayoutGrid from "@lucide/svelte/icons/layout-grid";
 	import Palette from "@lucide/svelte/icons/palette";
@@ -8,11 +9,15 @@
 	import { toast } from "svelte-sonner";
 	import { errorText } from "$lib/api";
 	import IconButton from "$lib/components/IconButton.svelte";
+	import { Button } from "$lib/components/ui/button";
 	import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
+	import { field } from "$lib/look";
 	import { preferences } from "$lib/preferences.svelte";
 	import type { Theme } from "$lib/theme";
 	import { builtIn, spicetify, themes } from "$lib/themes.svelte";
 
+	/** Settings shows the theme's name, like its other dropdowns. The top bar only has room for an icon. */
+	let { named = false }: { named?: boolean } = $props();
 	let input = $state<HTMLInputElement>();
 	const community = $derived(spicetify.find((t) => t.name === themes.current));
 	const removable = $derived(themes.imported.some((t) => t.name === themes.current));
@@ -54,7 +59,14 @@
 <DropdownMenu.Root>
 	<DropdownMenu.Trigger>
 		{#snippet child({ props })}
-			<IconButton label="Theme" size="icon-lg" {...props}><Palette /></IconButton>
+			{#if named}
+				<Button variant="secondary" aria-label="Theme: {themes.current}" {...props} class="{field} max-w-56 justify-between pl-3 font-medium">
+					<span class="truncate">{themes.current}</span>
+					<ChevronDown class="text-muted-foreground transition-transform duration-200 in-aria-expanded:rotate-180" />
+				</Button>
+			{:else}
+				<IconButton label="Theme" size="icon-lg" {...props}><Palette /></IconButton>
+			{/if}
 		{/snippet}
 	</DropdownMenu.Trigger>
 	<DropdownMenu.Content align="end" collisionPadding={8} class="w-64 outline-none">

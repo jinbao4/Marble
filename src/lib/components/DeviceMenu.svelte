@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Check from "@lucide/svelte/icons/check";
 	import Laptop from "@lucide/svelte/icons/laptop";
 	import MonitorSpeaker from "@lucide/svelte/icons/monitor-speaker";
 	import Smartphone from "@lucide/svelte/icons/smartphone";
@@ -111,12 +112,13 @@
 			<p role="status" class="text-muted-foreground px-2.5 py-2 text-sm">Looking for devices…</p>
 		{:else}
 			{#each rows as { device, Icon } (device.id)}
-				<Menu.Item closeOnSelect={false} disabled={!!moving || !!retryUntil} class={device.active ? "text-primary!" : ""} onSelect={() => void pick(device)}>
-					<Icon class={device.active ? "text-primary!" : ""} />
+				<Menu.Item closeOnSelect={false} disabled={!!moving || !!retryUntil} onSelect={() => void pick(device)}>
+					<Icon />
 					<span class="min-w-0">
 						<span class="block truncate">{device.name}</span>
-						{#if device.active}<span class="block text-xs opacity-80">Playing here</span>{/if}
+						{#if device.active}<span class="text-muted-foreground block text-xs">Playing here</span>{/if}
 					</span>
+					{#if device.active}<Check class="text-primary! ml-auto" />{/if}
 				</Menu.Item>
 			{/each}
 			{#if retryUntil && remaining}

@@ -144,7 +144,7 @@
 	{:else}
 		<h2 class="mt-8 mb-3 text-lg font-semibold tracking-tight">Appearance</h2>
 		<section class={card}>
-			<SettingRow setting={{ label: "Theme", detail: themes.current }}><ThemeMenu /></SettingRow>
+			<SettingRow setting={{ label: "Theme", detail: "Colours for the whole app." }}><ThemeMenu named /></SettingRow>
 			<SettingRow setting={{ label: "Zoom", detail: `Make everything bigger or smaller. ${mac ? "⌘+ and ⌘− work anywhere, and ⌘0" : "Ctrl+ and Ctrl− work anywhere, and Ctrl 0"} resets it.` }}>
 				<div class="flex items-center gap-1">
 					<Button variant="secondary" size="icon" aria-label="Zoom out" disabled={preferences.values.zoom <= zoom.min} onclick={() => preferences.zoomBy(-1)}><Minus /></Button>
@@ -157,7 +157,6 @@
 			</SettingRow>
 			<SettingRow setting={{ choice: "effect", label: "Animated effects", detail: "Stars behind the window, or the cover as a spinning record. The Starry Night and Turntable themes turn these on." }} />
 			<SettingRow setting={{ choice: "saver", label: "Screen saver", detail: "Goes full screen with the cover and lyrics when music is playing and you leave Marble alone. Move the mouse to come back." }} />
-			<SettingRow setting={{ preference: "restWhenAway", label: "Rest when you switch apps", detail: "Lyrics and moving colours stop while you use something else, then catch up when you come back. The music keeps playing." }} />
 			<SettingRow setting={{ preference: "ambience", label: "Colour ambience", detail: "Glow the player and the top of each page with the cover’s colours." }} />
 			<SettingRow setting={{ preference: "coverAccent", label: "Buttons match the cover", detail: "Use the cover’s main colour for buttons and highlights, with any theme." }} />
 			{#if ready("coverVideo")}
@@ -167,6 +166,19 @@
 				{/if}
 			{/if}
 			<SettingRow setting={{ preference: "menuBar", label: mac ? "Menu bar icon" : "Taskbar icon", detail: "Play, pause and skip without opening Marble." }} />
+		</section>
+		<h2 class="mt-8 mb-3 text-lg font-semibold tracking-tight">Sound</h2>
+		<p class="text-muted-foreground -mt-2 mb-3 text-sm text-pretty">For your local files. Spotify songs use a protected player that Marble can’t change.</p>
+		<section class={card}>
+			<SettingRow setting={{ choice: "equalizer", label: "Equalizer", detail: "Pick a sound, or set the bars yourself." }} />
+			<SettingRow setting={{ preference: "normalize", label: "Even out volume", detail: "Reduce the difference between loud and quiet passages." }} />
+			<SettingRow setting={{ preference: "mono", label: "Mono audio", detail: "Play the same sound in both ears." }} />
+			<SettingRow setting={{ preference: "crossfade", label: "Crossfade songs", detail: "Overlap the last three seconds when the next song starts by itself." }} />
+		</section>
+		<h2 class="mt-8 mb-3 text-lg font-semibold tracking-tight">Playback</h2>
+		<section class={card}>
+			{#if mac}<SettingRow setting={{ choice: "otherSound", label: "When another app plays sound", detail: "For when you forget a playlist under a YouTube video. Calls and short sounds don’t count, and pressing Play keeps both." }} />{/if}
+			<SettingRow setting={{ preference: "rememberQueue", label: "Remember my queue", detail: "Reopen paused at the last Spotify song and position on this computer. Private sessions and local files stay out. Turning this off clears the saved queue." }} />
 		</section>
 		<h2 class="mt-8 mb-3 text-lg font-semibold tracking-tight">Lyrics</h2>
 		<section class={card}>
@@ -182,20 +194,6 @@
 				<SettingRow setting={{ choice: "clockHours", label: "Hours" }} />
 			{/if}
 		</section>
-		<h2 class="mt-8 mb-3 text-lg font-semibold tracking-tight">Playback</h2>
-		<section class={card}>
-			<SettingRow setting={{
-				label: usage ? `Song unlocks in the last ${usage.hours} hours` : "Recent song unlocks",
-				detail: usageHint,
-			}}>
-				<span class="bg-muted rounded-lg px-3 py-1.5 text-sm font-medium tabular-nums" aria-live="polite">
-					{unavailable ? "—" : usage?.count ?? "…"}
-				</span>
-			</SettingRow>
-			<SettingRow setting={{ preference: "autoAdvance", label: "Play next song", detail: "Continue through a playlist when the current song ends." }} />
-			<SettingRow setting={{ preference: "preload", label: "Prepare tracks in advance", detail: "Prepare songs when you point at or press them, and the next song while this one plays." }} />
-			<SettingRow setting={{ preference: "rememberQueue", label: "Remember my queue", detail: "Reopen paused at the last Spotify song and position on this computer. Private sessions and local files stay out. Turning this off clears the saved queue." }} />
-		</section>
 		<h2 class="mt-8 mb-3 text-lg font-semibold tracking-tight">Never play</h2>
 		<section class={card}>
 			<SettingRow setting={{ preference: "skipAi", label: "Skip AI artists", detail: aiHint }} />
@@ -207,6 +205,11 @@
 			{:else}
 				<p class="text-muted-foreground flex items-center gap-3 py-4 text-sm"><Ban class="size-4 shrink-0" /><span class="text-pretty">Right-click a song and choose Never play to skip it, or its artist.</span></p>
 			{/each}
+		</section>
+		<h2 class="mt-8 mb-3 text-lg font-semibold tracking-tight">History</h2>
+		<section class={card}>
+			<SettingRow setting={{ preference: "showOnSpotify", label: "Show what I’m playing on Spotify", detail: "Shows on your Spotify account and in apps linked to it, like Discord. You can also pick Marble as the device in Spotify’s web player and choose songs there. Your own files and private sessions are never shown." }} />
+			<SettingRow setting={{ preference: "saveRecents", label: "Save recently played songs", detail: "Keep the last 16 songs and how often you play each playlist on this device. Home uses it to pick your top playlists. Turning this off keeps existing history." }} />
 		</section>
 		<h2 class="mt-8 mb-3 text-lg font-semibold tracking-tight">Shortcuts</h2>
 		<p class="text-muted-foreground -mt-2 mb-3 text-sm text-pretty">These work while you use other apps. Press Escape to keep the old keys.</p>
@@ -231,10 +234,20 @@
 				<Button variant="secondary" onclick={() => updates.openNews()}>Show</Button>
 			</SettingRow>
 		</section>
-		<h2 class="mt-8 mb-3 text-lg font-semibold tracking-tight">History</h2>
+		<h2 class="mt-8 mb-3 text-lg font-semibold tracking-tight">Advanced</h2>
 		<section class={card}>
-			<SettingRow setting={{ preference: "showOnSpotify", label: "Show what I’m playing on Spotify", detail: "Shows on your Spotify account and in apps linked to it, like Discord. You can also pick Marble as the device in Spotify’s web player and choose songs there. Your own files and private sessions are never shown." }} />
-			<SettingRow setting={{ preference: "saveRecents", label: "Save recently played songs", detail: "Keep the last 16 songs and how often you play each playlist on this device. Home uses it to pick your top playlists. Turning this off keeps existing history." }} />
+			<SettingRow setting={{
+				label: usage ? `Song unlocks in the last ${usage.hours} hours` : "Recent song unlocks",
+				detail: usageHint,
+			}}>
+				<span class="bg-muted rounded-lg px-3 py-1.5 text-sm font-medium tabular-nums" aria-live="polite">
+					{unavailable ? "—" : usage?.count ?? "…"}
+				</span>
+			</SettingRow>
+			<SettingRow setting={{ preference: "preload", label: "Prepare tracks in advance", detail: "Prepare songs when you point at or press them, and the next song while this one plays." }} />
+			<SettingRow setting={{ preference: "restWhenAway", label: "Rest when you switch apps", detail: "Lyrics and moving colours stop while you use something else, then catch up when you come back. The music keeps playing." }} />
+			<SettingRow setting={{ action: "proxy", label: "Proxy type", detail: "Applies to Marble’s Spotify API requests. WebKit uses your system network settings." }} />
+			<SettingRow setting={{ value: "System", label: "Hardware acceleration", detail: "Managed by the system webview." }} />
 		</section>
 	{/if}
 </div>

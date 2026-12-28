@@ -25,7 +25,7 @@
 		class="hover:ring-foreground/20 aria-expanded:ring-foreground/30 focus-visible:ring-ring/50 rounded-lg ring-2 ring-transparent outline-none transition duration-200 active:scale-95">
 		<ProfileAvatar />
 	</Menu.Trigger>
-	<Menu.Content align="end" class="w-60">
+	<Menu.Content align="end" class="max-w-64">
 		<div class="flex items-center gap-3 px-2.5 py-2">
 			<ProfileAvatar />
 			<div class="min-w-0">

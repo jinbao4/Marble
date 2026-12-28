@@ -87,7 +87,7 @@
 <svelte:window oncontextmenu={show} />
 
 <Menu.Root bind:open={ui.menu}>
-	<Menu.Content customAnchor={anchor} side="bottom" align="start" sideOffset={2} class="min-w-52" aria-label="Menu">
+	<Menu.Content customAnchor={anchor} side="bottom" align="start" sideOffset={2} aria-label="Menu">
 		{#if selected}
 			<Menu.Item onSelect={() => void copyText(selected)}><Copy />Copy</Menu.Item>
 			<Menu.Separator />
@@ -95,12 +95,12 @@
 		{#if ui.stage}
 			<Menu.Sub>
 				<Menu.SubTrigger><Clock />Clock</Menu.SubTrigger>
-				<Menu.SubContent class="min-w-36">{@render picks("clock")}</Menu.SubContent>
+				<Menu.SubContent>{@render picks("clock")}</Menu.SubContent>
 			</Menu.Sub>
 			{#if preferences.values.clock !== "Off"}
 				<Menu.Sub>
 					<Menu.SubTrigger><Type />Clock style</Menu.SubTrigger>
-					<Menu.SubContent class="min-w-36">
+					<Menu.SubContent>
 						{@render picks("clockStyle")}
 						<Menu.Separator />
 						{@render picks("clockShows")}

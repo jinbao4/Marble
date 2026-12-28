@@ -10,3 +10,6 @@ export const card = "bg-foreground/[0.07] hover:bg-foreground/[0.12] transition-
 
 /** The end of a list fades out, so no row is cut in half. The list needs `pb-8` to scroll clear of it. */
 export const fadeEnd = "[mask-image:linear-gradient(#000_calc(100%-2rem),#0000)]";
+
+/** Dropdowns in Settings are one width, so they line up. */
+export const field = "min-w-46";

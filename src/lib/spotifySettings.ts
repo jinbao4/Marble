@@ -1,4 +1,3 @@
-import { mac } from "./api";
 import type { Choice, Preference } from "./preferences.svelte";
 
 export type Setting = {
@@ -6,7 +5,7 @@ export type Setting = {
 	detail?: string;
 	preference?: Preference;
 	choice?: Choice;
-	action?: "spotify" | "private" | "proxy" | "equalizer";
+	action?: "spotify" | "private" | "proxy";
 	value?: string;
 };
 
@@ -54,17 +53,7 @@ export const spotifySettings: { title: string; settings: Setting[] }[] = [
 		settings: [
 			{ label: "Play the next song automatically", detail: "Continue through a playlist when a song ends.", preference: "autoAdvance" },
 			{ label: "Autoplay", detail: "When your queue ends, continue with other Spotify songs by the same artist.", preference: "autoplay" },
-			...(mac ? [{ label: "When another app plays sound", choice: "otherSound" as const, detail: "For when you forget a playlist under a YouTube video. Calls and short sounds don’t count, and pressing Play keeps both." }] : []),
 			{ label: "Automix", detail: "Spotify manages transitions in supported playlists in its own app.", action: "spotify" },
-		],
-	},
-	{
-		title: "Local file playback",
-		settings: [
-			{ label: "Crossfade songs", detail: "Overlap the last three seconds of local songs when advancing automatically.", preference: "crossfade" },
-			{ label: "Even out volume", detail: "Reduce the difference between loud and quiet passages.", preference: "normalize" },
-			{ label: "Mono audio", detail: "Play the same sound in both ears.", preference: "mono" },
-			{ label: "Equalizer", detail: "Set the bass, voices, treble and loudness.", action: "equalizer" },
 		],
 	},
 	{
@@ -72,13 +61,6 @@ export const spotifySettings: { title: string; settings: Setting[] }[] = [
 		settings: [
 			{ label: "Open Marble after you log in to your computer", choice: "startup" },
 			{ label: "Close button should minimize the window", preference: "minimizeOnClose" },
-		],
-	},
-	{
-		title: "Advanced",
-		settings: [
-			{ label: "Hardware acceleration", detail: "Managed by the system webview.", value: "System" },
-			{ label: "Proxy type", detail: "Applies to Marble’s Spotify API requests. WebKit uses your system network settings.", action: "proxy" },
 		],
 	},
 ];

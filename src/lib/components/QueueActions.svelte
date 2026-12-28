@@ -37,7 +37,7 @@
 	>
 		<Ellipsis class="size-4.5" />
 	</Menu.Trigger>
-	<Menu.Content align="end" class="min-w-44">
+	<Menu.Content align="end">
 		<SongItems {track} {at} />
 	</Menu.Content>
 </Menu.Root>

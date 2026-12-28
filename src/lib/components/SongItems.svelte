@@ -88,7 +88,7 @@
 	{:else if artists.length}
 		<Menu.Sub>
 			<Menu.SubTrigger><MicVocal />Go to artist</Menu.SubTrigger>
-			<Menu.SubContent class="min-w-40">
+			<Menu.SubContent>
 				{#each artists as artist (artist.uri)}<Menu.Item onSelect={() => open("artist", artist.uri)}>{artist.name}</Menu.Item>{/each}
 			</Menu.SubContent>
 		</Menu.Sub>
@@ -101,7 +101,7 @@
 	<Menu.Separator />
 	<Menu.Sub>
 		<Menu.SubTrigger><Ban />Never play</Menu.SubTrigger>
-		<Menu.SubContent class="max-w-64 min-w-44">
+		<Menu.SubContent class="max-w-64">
 			<Menu.CheckboxItem closeOnSelect checked={blocks.blocked(track.uri)} onCheckedChange={(on) => neverPlay({ uri: track.uri, name: track.title }, on)}>This song</Menu.CheckboxItem>
 			{#each artists as artist (artist.uri)}
 				<Menu.CheckboxItem closeOnSelect checked={blocks.blocked(artist.uri)} onCheckedChange={(on) => neverPlay(artist, on)}>
