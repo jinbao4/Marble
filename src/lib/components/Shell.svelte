@@ -43,6 +43,15 @@
 	const duration = $derived(prefersReducedMotion.current ? 0 : 220);
 
 	onMount(() => player.start());
+	$effect(() => {
+		void [preferences.values.showOnSpotify, preferences.privateSession, player.signedIn];
+		untrack(() => player.updateConnect());
+	});
+	onMount(() => {
+		if (!desktop()) return;
+		const listener = listen("spotify-connect-takeover", () => player.pauseForConnect());
+		return () => void listener.then((off) => off(), () => {});
+	});
 	onMount(bindZoom);
 	onMount(() => attention.watch());
 	onMount(bindSaver);

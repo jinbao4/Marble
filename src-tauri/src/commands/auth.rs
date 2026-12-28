@@ -92,8 +92,8 @@ pub fn sign_in(app: AppHandle, state: State<'_, AppState>) -> Result<()> {
     Ok(())
 }
 
-#[tauri::command(async)]
-pub fn sign_out(app: AppHandle, state: State<'_, AppState>) -> Result<()> {
+#[tauri::command]
+pub async fn sign_out(app: AppHandle, state: State<'_, AppState>) -> Result<()> {
     {
         let mut session = state.session()?;
         session.sign_out(&SystemVault)?;
@@ -104,6 +104,7 @@ pub fn sign_out(app: AppHandle, state: State<'_, AppState>) -> Result<()> {
             .map_err(|_| Error::Other("Spotify player state is unavailable".into()))?
             .take();
     }
+    state.connect.shutdown(false).await;
     *state
         .now_playing
         .lock()

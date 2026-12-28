@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-connect-verify"
+description = "Enables the connect_verify command without any pre-configured scope."
+commands.allow = ["connect_verify"]
+
+[[permission]]
+identifier = "deny-connect-verify"
+description = "Denies the connect_verify command without any pre-configured scope."
+commands.deny = ["connect_verify"]

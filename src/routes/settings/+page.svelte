@@ -233,6 +233,7 @@
 		</section>
 		<h2 class="mt-8 mb-3 text-lg font-semibold tracking-tight">History</h2>
 		<section class={card}>
+			<SettingRow setting={{ preference: "showOnSpotify", label: "Show what I’m playing on Spotify", detail: "Share actual Spotify song playback with your Spotify account, including its connected apps. Local files and private sessions are excluded." }} />
 			<SettingRow setting={{ preference: "saveRecents", label: "Save recently played songs", detail: "Keep the last 16 songs and how often you play each playlist on this device. Home uses it to pick your top playlists. Turning this off keeps existing history." }} />
 		</section>
 	{/if}

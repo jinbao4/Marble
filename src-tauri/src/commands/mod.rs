@@ -2,6 +2,7 @@ pub mod artists;
 pub mod auth;
 pub mod awake;
 pub mod catalog;
+pub mod connect;
 pub mod discover;
 pub mod library;
 pub mod liked;

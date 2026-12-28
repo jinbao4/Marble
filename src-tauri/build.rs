@@ -17,6 +17,8 @@ fn main() {
         "spotify_playback_update",
         "now_playing",
         "auth_status",
+        "connect_update",
+        "connect_verify",
         "unlock_usage",
         "resolve_media",
         "fairplay_certificate",

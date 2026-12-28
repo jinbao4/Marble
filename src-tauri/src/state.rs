@@ -14,6 +14,7 @@ pub struct AppState {
     pub now_playing: Mutex<Option<NowPlaying>>,
     pub playback_limit: crate::playback_limit::PlaybackLimit,
     pub network: Mutex<crate::commands::settings::Network>,
+    pub connect: crate::commands::connect::Reporter,
 }
 
 impl AppState {
@@ -31,6 +32,7 @@ impl AppState {
             now_playing: Mutex::new(None),
             playback_limit: crate::playback_limit::PlaybackLimit::new(cooldown),
             network: Mutex::new(crate::commands::settings::Network::load(config)),
+            connect: Default::default(),
         }
     }
 

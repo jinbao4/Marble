@@ -34,6 +34,8 @@
       "allow-sign-out",
       "allow-now-playing",
       "allow-auth-status",
+      "allow-connect-update",
+      "allow-connect-verify",
       "allow-unlock-usage",
       "allow-player-control",
       "allow-play-uri",

@@ -1,5 +1,6 @@
 import {
 	authStatus,
+	connectUpdate,
 	errorText,
 	fairplayCertificate,
 	fairplayLicense,
@@ -10,6 +11,7 @@ import {
 	search,
 	toAppError,
 } from "./api";
+import { ConnectReporter } from "./connect";
 import { isLocal } from "./localFiles.svelte";
 import { LocalAudio } from "./localAudio";
 import { blocks } from "./blocks.svelte";
@@ -192,6 +194,7 @@ class Player {
 
 	#onHide = () => this.checkpoint();
 	#onQuit = () => {
+		this.#connect.update(false, null);
 		this.checkpoint(true);
 		this.#resetPlayback();
 	};
@@ -482,11 +485,69 @@ class Player {
 		return !!back;
 	}
 
+	#connect = new ConnectReporter(connectUpdate);
+	#connectSeek = 0;
+	#connectSeeking = false;
+	#connectAudible: { audio: WebKitAudio; uri: string; source: number } | null = null;
+	#connectPlaying = (event: Event) => {
+		const audio = this.#audio;
+		if (audio && event.target === audio && this.#track && !this.#resolving) {
+			this.#connectAudible = { audio, uri: this.#track.uri, source: this.#source };
+		}
+	};
+	#connectNotPlaying = (event: Event) => {
+		if (event.target === this.#audio) this.#connectAudible = null;
+	};
+	#connectSeeked = () => {
+		if (this.#connectSeeking) this.#connectSeek++;
+		this.#connectSeeking = false;
+		this.#sync();
+	};
+	#connectSeekingEvent = () => { this.#connectSeeking = true; };
+
+	// Read audio rather than now/positionMs: the latter can show a parked
+	// selection, an external device, or the requested (not completed) seek.
+	updateConnect() {
+		const enabled = preferences.values.showOnSpotify && !preferences.privateSession && this.signedIn;
+		if (!enabled) { this.#connect.update(false, null); return; }
+		const audio = this.#audio;
+		const track = this.#track;
+		if (!audio || !track || !track.uri.startsWith("spotify:track:") || this.#parked || this.#resolving
+			|| this.#failed || this.#waiting || audio.error || audio.ended || !audio.src) {
+			this.#connect.update(true, null);
+			return;
+		}
+		if (audio.seeking || this.#restoreSeek || audio.readyState === 0) return;
+		const durationMs = Math.round(Number.isFinite(audio.duration) ? audio.duration * 1000 : track.durationMs);
+		const positionMs = Math.round(audio.currentTime * 1000);
+		this.#connect.update(true, {
+			uri: track.uri, source: this.#source, seek: this.#connectSeek, positionMs,
+			durationMs, timestampMs: Date.now(),
+			playing: this.#connectAudible?.audio === audio && this.#connectAudible.uri === track.uri
+				&& this.#connectAudible.source === this.#source
+				&& !audio.paused && audio.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA,
+		});
+	}
+
+	pauseForConnect() {
+		if (!preferences.values.showOnSpotify || preferences.privateSession || !this.signedIn
+			|| !this.#track?.uri.startsWith("spotify:track:") || !this.#audio || this.#audio.paused) return;
+		this.#pausedByUser = true;
+		this.#audio.pause();
+		this.#sync();
+	}
+
 	#listen(audio: WebKitAudio, active: boolean) {
 		const listen = active ? "addEventListener" : "removeEventListener";
+		audio[listen]("playing", this.#connectPlaying);
+		for (const event of ["pause", "waiting", "ended", "error", "emptied"]) {
+			audio[listen](event, this.#connectNotPlaying);
+		}
 		for (const event of ["timeupdate", "durationchange", "play", "playing", "waiting", "pause"]) {
 			audio[listen](event, this.#sync);
 		}
+		audio[listen]("seeking", this.#connectSeekingEvent);
+		audio[listen]("seeked", this.#connectSeeked);
 		audio[listen]("ended", this.#ended);
 		audio[listen]("loadedmetadata", this.#seekOnMetadata);
 		audio[listen]("error", this.#onAudioError);
@@ -615,6 +676,8 @@ class Player {
 	}
 
 	#resetPlayback() {
+		this.#connectAudible = null;
+		this.#connect.update(false, null);
 		this.stopAfterSong = false;
 		this.#waiting = null;
 		this.#privateQueue = false;
@@ -1114,6 +1177,7 @@ class Player {
 	};
 
 	#publish(playing: boolean) {
+		this.updateConnect();
 		if (!this.#track) {
 			this.now = this.#spotifyNow;
 			return;

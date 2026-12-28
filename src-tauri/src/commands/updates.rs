@@ -38,8 +38,13 @@ pub async fn install_update(app: AppHandle) -> Result<()> {
 }
 
 #[tauri::command]
-pub fn restart_app(app: AppHandle) {
+pub async fn restart_app(
+    app: AppHandle,
+    state: tauri::State<'_, crate::state::AppState>,
+) -> Result<()> {
+    let _ = tokio::time::timeout(Duration::from_secs(1), state.connect.shutdown(true)).await;
     app.request_restart();
+    Ok(())
 }
 
 async fn install(app: &AppHandle) -> Result<()> {

@@ -516,7 +516,10 @@ fn playing_on(doc: &Value) -> Option<&str> {
 /// Where the account can play music, starting with this copy of Marble.
 #[tauri::command]
 pub async fn devices(state: State<'_, AppState>, playing: bool) -> Result<Vec<Device>> {
-    let list = spotify(&state, state.http()?.get(format!("{PLAYER}/devices"))).await?;
+    let mut list = spotify(&state, state.http()?.get(format!("{PLAYER}/devices"))).await?;
+    if let Some(rows) = list["devices"].as_array_mut() {
+        rows.retain(|row| row["id"].as_str() != Some(state.connect.device_id()));
+    }
     let current = if !playing
         && list["devices"]
             .as_array()
@@ -576,8 +579,11 @@ pub async fn play_on(
         return Err(Error::InvalidInput("Invalid Spotify device."));
     }
     let client = state.http()?;
-    if id == HERE {
+    if id == HERE || id == state.connect.device_id() {
         let current = spotify(&state, client.get(PLAYER)).await?;
+        if playing_on(&current) == Some(state.connect.device_id()) {
+            return Ok(None);
+        }
         let Some((device, spot)) = take_over(&current, &uris)? else {
             return Ok(None);
         };

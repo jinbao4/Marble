@@ -62,6 +62,8 @@ pub fn run() {
             commands::auth::spotify_playback_update,
             commands::auth::now_playing,
             commands::auth::auth_status,
+            commands::connect::connect_update,
+            commands::connect::connect_verify,
             unlocks::unlock_usage,
             media::resolve_media,
             media::fairplay_certificate,
@@ -94,6 +96,19 @@ pub fn run() {
             commands::discover::devices,
             commands::discover::play_on,
         ])
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())
         .expect("unable to start Marble")
+        .run(|app, event| {
+            if let tauri::RunEvent::ExitRequested { code, api, .. } = event {
+                let state = app.state::<state::AppState>();
+                if code == Some(tauri::RESTART_EXIT_CODE) || state.connect.is_quitting() { return; }
+                api.prevent_exit();
+                let app = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    let state = app.state::<state::AppState>();
+                    let _ = tokio::time::timeout(std::time::Duration::from_secs(2), state.connect.shutdown(true)).await;
+                    app.exit(code.unwrap_or(0));
+                });
+            }
+        });
 }

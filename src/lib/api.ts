@@ -17,6 +17,9 @@ export const unlockUsage = () => invoke<UnlockUsage>("unlock_usage");
 
 export const nowPlaying = () => invoke<NowPlaying | null>("now_playing");
 
+export const connectUpdate = (sequence: number, enabled: boolean, playback: import("./connect").Playback | null) =>
+	invoke<void>("connect_update", { sequence, enabled, playback });
+
 export const resolveMedia = (uri: string, quality: Quality) =>
 	invoke<{ playlistUrl: string; fileId: string; lastsMs?: number | null }>("resolve_media", { uri, quality });
 

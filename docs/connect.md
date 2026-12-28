@@ -1,0 +1,51 @@
+# Spotify Connect presence
+
+Marble reports actual audio state only, with an opt-in setting. No Discord IPC,
+playback-command POST, telemetry, licence or unlock request is used.
+
+## Research and protocol decisions
+
+* Published [web-player capture notes](https://github.com/kota-zo/Orpheon/blob/main/docs/api/SESSION.md):
+  resolve regional hosts with GET https://apresolve.spotify.com/?type=dealer-g2&type=spclient,
+  open the selected dealer WebSocket with `?access_token=...`, receive the connection
+  ID from `hm://pusher/v1/connections/` / `Spotify-Connection-Id` and send JSON ping
+  every 30 seconds. These are third-party observations, not our authenticated live capture.
+* [librespot spclient](https://github.com/librespot-org/librespot/blob/dev/core/src/spclient.rs)
+  uses protobuf PUT /connect-state/v1/devices/{device_id} with
+  X-Spotify-Connection-Id; PUT /connect-state/v1/devices/{device_id}/inactive?notify=false
+  and DELETE /connect-state/v1/devices/{device_id}. NEW_DEVICE and PLAYER_STATE_CHANGED
+  are separate reasons in [state.rs](https://github.com/librespot-org/librespot/blob/dev/connect/src/state.rs).
+  [spirc.rs](https://github.com/librespot-org/librespot/blob/dev/connect/src/spirc.rs)
+  receives ClusterUpdate on hm://connect-state/v1/cluster.
+* Exact protobuf field numbers come from the released
+  [connect.proto](https://docs.rs/crate/librespot-protocol/0.8.0/source/proto/connect.proto),
+  [player.proto](https://docs.rs/crate/librespot-protocol/0.8.0/source/proto/player.proto),
+  and [devices.proto](https://docs.rs/crate/librespot-protocol/0.8.0/source/proto/devices.proto).
+  MemberType CONNECT_STATE=2, reason NEW_DEVICE=3 / PLAYER_STATE_CHANGED=4,
+  DeviceType COMPUTER=1. Only known fields are encoded, and unsupported remote
+  command capabilities are not advertised.
+* Web-player POST /track-playback/v1/devices and PUT /track-playback/v1/devices/{id}/state
+  are also observed; [this discussion](https://github.com/librespot-org/librespot/discussions/626)
+  describes state_ref, state_machine_id, state_id and seq_num. We do not know how
+  to obtain those IDs for Marble's independent audio pipeline and do not invent
+  them or request extra playback resources.
+* The native protobuf approach with a web-player identity is **experimental**:
+  acceptance, device activity, and Discord's reaction have not been established
+  from these sources. The fake server verifies our wire contract, not Spotify.
+  The transport sends one registration per live connection; turning reporting
+  off/private removes that connection, so enabling it again may register the
+  same run-scoped device ID. One inactive update may clear previous public
+  playback on entering local playback; no local URI or private track is sent.
+  429 delays suppress all further Connect HTTP requests until Retry-After
+  (or until restart if no valid delay); no timer retries or repeated plays.
+
+## Live verification (macOS)
+
+Enable the setting and start a Spotify song in Marble. Using the existing
+authenticated session, check GET https://api.spotify.com/v1/me/player without
+printing or exporting credentials. In a development build, invoke the one-shot
+  diagnostic in Marble’s webview console: `await window.__TAURI_INTERNALS__.invoke("connect_verify")`.
+  Verify the device name, track URI, is_playing
+and progress_ms. Pause, seek, resume, and transfer playback to another device.
+Check the Spotify connection status in Discord, without enabling Rich Presence.
+Check opt-out, private session, local playback and sign-out. No synthetic plays.

@@ -7,6 +7,7 @@ const defaults = {
 	autoAdvance: true,
 	preload: true,
 	saveRecents: true,
+	showOnSpotify: false,
 	rememberQueue: true,
 	compactLibrary: false,
 	slimLibrary: false,
