@@ -49,6 +49,9 @@ pub struct ProxyConfig {
     address: String,
 }
 
+/// What Marble calls itself on its requests, with the version from package.json.
+const NAME: &str = concat!("Marble/", env!("MARBLE_VERSION"));
+
 impl ProxyConfig {
     fn proxy(&self) -> Result<Option<reqwest::Proxy>> {
         let scheme = match self.kind {
@@ -77,7 +80,7 @@ impl ProxyConfig {
 
     fn client(&self) -> Result<reqwest::Client> {
         let mut builder = reqwest::Client::builder()
-            .user_agent(concat!("ssc/", env!("CARGO_PKG_VERSION")))
+            .user_agent(NAME)
             .timeout(std::time::Duration::from_secs(15));
         if let Some(proxy) = self.proxy()? {
             builder = builder.proxy(proxy);
@@ -148,6 +151,41 @@ pub fn proxy_settings(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn requests_carry_marbles_name_and_released_version() {
+        use std::io::{Read, Write};
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = server.local_addr().unwrap();
+        let received = std::thread::spawn(move || {
+            let (mut stream, _) = server.accept().unwrap();
+            let mut request = Vec::new();
+            let mut part = [0; 1024];
+            while !request.windows(4).any(|end| end == b"\r\n\r\n") {
+                let size = stream.read(&mut part).unwrap();
+                assert!(size > 0, "the request ended early");
+                request.extend_from_slice(&part[..size]);
+            }
+            stream
+                .write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 0\r\n\r\n")
+                .unwrap();
+            String::from_utf8(request).unwrap()
+        });
+        let config = ProxyConfig {
+            kind: ProxyKind::None,
+            address: String::new(),
+        };
+        let url = format!("http://{address}");
+        config.client().unwrap().get(url).send().await.unwrap();
+
+        let package: serde_json::Value =
+            serde_json::from_str(include_str!("../../../package.json")).unwrap();
+        let name = format!(
+            "user-agent: Marble/{}\r\n",
+            package["version"].as_str().unwrap()
+        );
+        assert!(received.join().unwrap().contains(&name));
+    }
 
     #[test]
     fn validates_proxy_without_contacting_it() {

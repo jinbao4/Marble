@@ -1,4 +1,13 @@
 fn main() {
+    // Releases only raise the version in package.json, not the one in Cargo.toml.
+    println!("cargo:rerun-if-changed=../package.json");
+    let package = std::fs::read_to_string("../package.json").expect("package.json is missing");
+    let package: serde_json::Value = serde_json::from_str(&package).expect("invalid package.json");
+    let version = package["version"]
+        .as_str()
+        .expect("package.json has no version");
+    println!("cargo:rustc-env=MARBLE_VERSION={version}");
+
     // Every command is listed here, in lib.rs, and as `allow-<name>` in
     // capabilities/default.json. Miss one and the call is rejected.
     let commands = &[
