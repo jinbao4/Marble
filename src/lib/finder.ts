@@ -39,6 +39,12 @@ export function collectSongs(lists: Iterable<SongList>): Song[] {
 	return [...songs.values()];
 }
 
+/** The playlists a song is in. Singles and albums hold separate copies, so the same title and artist counts too. */
+export function playlistsWith(lists: SongList[], { uri, title, artist }: Track): Playlist[] {
+	return lists.filter(({ tracks }) => tracks.some((other) => other.uri === uri || (other.title === title && other.artist === artist)))
+		.map(({ playlist }) => playlist);
+}
+
 export type Found<T> = { item: T; score: number };
 
 function best<T>(found: Found<T>[], limit: number) {
