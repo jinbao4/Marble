@@ -18,16 +18,21 @@
 	);
 </script>
 
-<div class="flex h-14 shrink-0 items-center justify-between pr-2 pl-4">
-	<p class="truncate text-sm font-semibold">{playlist?.name ?? "Now playing"}</p>
-	<IconButton label="Close" onclick={() => ui.toggleNowPlaying()}><X /></IconButton>
-</div>
-
 <div class="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4">
-	{#if track}
-		<CoverVideo class="rounded-lg" videoClass="aspect-[3/4] w-full shrink-0" />
+	<!-- Sits on the picture and scrolls away with it. The shade keeps the name readable on bright covers. -->
+	<div class="from-background/70 relative z-10 -mx-4 flex h-14 shrink-0 items-center justify-between bg-gradient-to-b to-transparent pr-2 pl-4">
+		<p class="truncate text-sm font-semibold">{playlist?.name ?? "Now playing"}</p>
+		<IconButton label="Close" onclick={() => ui.toggleNowPlaying()}><X /></IconButton>
+	</div>
 
-		<div class="mt-4">
+	{#if track}
+		<!-- Fills the top of the panel and fades into its colours, so it has no edges of its own. -->
+		<CoverVideo
+			class="-mx-4 -mt-14 -mb-8 w-auto rounded-none bg-transparent [mask-image:linear-gradient(#000_50%,#000b_70%,#0005_85%,#0000)]"
+			videoClass="aspect-[3/4] shrink-0"
+		/>
+
+		<div class="relative mt-4">
 			<div class="flex items-center justify-between gap-2">
 				<p class="min-w-0 text-xl font-semibold tracking-tight wrap-anywhere">{track.title}</p>
 				<QueueActions {track} />
