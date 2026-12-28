@@ -21,7 +21,7 @@
 	let more = $state(false);
 </script>
 
-<DetailHeader image={detail.artist.image} kind="Artist" title={detail.artist.name} round>
+<DetailHeader image={detail.artist.image} banner={detail.banner} kind="Artist" title={detail.artist.name} round>
 	{#if detail.monthlyListeners !== null}
 		<p class="text-sm font-medium">{detail.monthlyListeners.toLocaleString()} monthly listeners</p>
 	{/if}

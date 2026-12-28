@@ -322,6 +322,7 @@ async fn load_artist<F: Future<Output = Result<Value>>>(
     }
     Ok(ArtistDetail {
         artist,
+        banner: artwork(&data["headerImage"]["data"], 1400),
         monthly_listeners: data["stats"]["monthlyListeners"].as_u64(),
         popular,
         albums,
@@ -489,6 +490,7 @@ mod tests {
                     json!({
                         "uri":uri, "profile":{"name":"Main"},"stats":{"monthlyListeners":1234},
                         "visuals":{"avatarImage":{"sources":[{"url":"http://untrusted"},{"url":"https://img.example/artist","width":500}]}},
+                        "headerImage":{"data":{"sources":[{"url":"http://untrusted"},{"url":"https://img.example/wide","maxWidth":2660}]}},
                         "discography":{
                             "topTracks":{"items":[popular, null, track("a")]},
                             "albums":{"totalCount":2,"items":[group(old.clone())]},
@@ -512,6 +514,7 @@ mod tests {
         assert_eq!(calls.borrow().len(), 2);
         let raw = serde_json::to_value(result).unwrap();
         assert_eq!(raw["artist"]["image"], "https://img.example/artist");
+        assert_eq!(raw["banner"], "https://img.example/wide");
         assert_eq!(raw["monthlyListeners"], 1234);
         let albums = raw["albums"].as_array().unwrap();
         assert_eq!(

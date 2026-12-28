@@ -50,6 +50,8 @@ export interface NewRelease {
 
 export interface ArtistDetail {
 	artist: Artist;
+	/** The wide picture for the top of the page. Not every artist has one. */
+	banner?: string | null;
 	monthlyListeners: number | null;
 	/** Most popular first. */
 	popular: Track[];

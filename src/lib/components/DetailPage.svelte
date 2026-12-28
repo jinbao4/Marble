@@ -7,7 +7,7 @@
 <script lang="ts" generics="T">
 	import type { Snippet } from "svelte";
 	import { errorText } from "$lib/api";
-	import { PICTURE } from "$lib/components/DetailHeader.svelte";
+	import { PICTURE, UNDER_BANNER } from "$lib/components/DetailHeader.svelte";
 	import { Button } from "$lib/components/ui/button";
 	import { Skeleton } from "$lib/components/ui/skeleton";
 	import { player } from "$lib/player.svelte";
@@ -53,7 +53,7 @@
 	{@render children(data)}
 {:else}
 	<div role="status" aria-label="Loading {name}">
-		<div class="flex items-end gap-4 @lg:gap-6 @lg:pt-6 short:pt-0">
+		<div class="flex items-end gap-4 @lg:gap-6 {round ? UNDER_BANNER : '@lg:pt-6 short:pt-0'}">
 			<Skeleton class="{PICTURE} shrink-0 {round ? 'rounded-full' : 'rounded-xl'}" />
 			<div class="flex-1 space-y-3"><Skeleton class="h-10 w-1/2" /><Skeleton class="h-4 w-1/3" /></div>
 		</div>

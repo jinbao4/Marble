@@ -86,6 +86,8 @@ pub struct NewRelease {
 #[serde(rename_all = "camelCase")]
 pub struct ArtistDetail {
     pub artist: Artist,
+    /// The wide picture for the top of the page. Not every artist has one
+    pub banner: Option<String>,
     pub monthly_listeners: Option<u64>,
     /// Most popular first
     pub popular: Vec<Track>,
