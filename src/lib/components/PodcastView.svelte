@@ -57,14 +57,14 @@
 	{#if show.description}<p class="text-foreground/80 mt-2 line-clamp-3 text-sm">{show.description}</p>{/if}
 </DetailHeader>
 
-<h2 class="mt-10 mb-3 text-xl font-semibold tracking-tight">Episodes{total !== null ? ` · ${total.toLocaleString()}` : ""}</h2>
-<p class="text-muted-foreground mt-1 mb-4 text-sm">Marble plays public audio from the publisher. For other episodes, use Open in Spotify.</p>
+<h2 class="mt-8 mb-1 text-xl font-semibold tracking-tight">Episodes{total !== null ? ` · ${total.toLocaleString()}` : ""}</h2>
+<p class="text-muted-foreground mb-4 text-sm">Marble plays public audio from the publisher. For other episodes, use Open in Spotify.</p>
 <ol>
 	{#each episodes as ep, i (ep.uri)}
 		<li class="hover:bg-accent flex items-center gap-1 rounded-xl p-2">
 			<button class="group flex min-w-0 flex-1 items-center gap-3 text-left" onclick={() => play(i)}
 				aria-label={`${player.now?.track.uri === ep.uri && (player.now.playing || player.buffering) ? "Pause" : "Play"} ${ep.name}`}>
-				<Artwork src={ep.image ?? show.image} class="size-14 rounded-lg" />
+				<Artwork src={ep.image ?? show.image} class="size-12 rounded-lg @sm:size-14" />
 				<span class="min-w-0 flex-1">
 					<span class="line-clamp-2 text-sm font-medium {player.now?.track.uri === ep.uri ? 'text-primary' : ''}">{ep.name}</span>
 					<span class="text-muted-foreground mt-1 block text-xs">
@@ -72,12 +72,12 @@
 					</span>
 				</span>
 				{#if player.now?.track.uri === ep.uri && (player.now.playing || player.buffering)}
-					<Pause class="text-primary size-4 fill-current" />
+					<Pause class="text-primary mx-2 hidden size-4 shrink-0 @sm:block fill-current" />
 				{:else}
-					<Play class="text-muted-foreground group-hover:text-foreground size-4 fill-current" />
+					<Play class="text-muted-foreground group-hover:text-foreground mx-2 hidden size-4 shrink-0 @sm:block fill-current" />
 				{/if}
 			</button>
-			<button class="text-muted-foreground hover:text-foreground grid size-8 place-items-center rounded-lg"
+			<button class="text-muted-foreground hover:text-foreground grid size-8 shrink-0 place-items-center rounded-lg"
 				title="Open in Spotify" aria-label={`Open ${ep.name} in Spotify`}
 				onclick={() => openEpisode(ep.uri).catch((e) => toast.error(errorText(e)))}>
 				<ExternalLink class="size-4" />

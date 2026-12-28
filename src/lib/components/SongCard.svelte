@@ -26,7 +26,7 @@
 		<span class="block truncate text-sm font-medium {active ? 'text-primary' : ''}">{track.title}</span>
 		<span class="text-muted-foreground block truncate text-xs"><SongBadges {track} /><ArtistLinks {track} /></span>
 	</span>
-	<Play class="pointer-events-none size-4 shrink-0 fill-current opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100" aria-hidden="true" />
+	<Play class="pointer-events-none hidden size-4 shrink-0 fill-current group-hover:block group-focus-within:block" aria-hidden="true" />
 </div>
 <QueueActions {track} />
 </div>

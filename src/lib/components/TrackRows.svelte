@@ -21,7 +21,7 @@
 {#if album}
 	<div class="text-muted-foreground mb-2 flex items-center gap-3 border-b px-2 pb-2 text-sm">
 		<span class="w-6 text-center">#</span><span class="flex-1">Title</span>
-		<span class="w-10"><Clock3 class="ml-auto size-4" aria-label="Duration" /></span><span class="w-8"></span>
+		<span class="hidden w-10 @xs:block"><Clock3 class="ml-auto size-4" aria-label="Duration" /></span><span class="w-8"></span>
 	</div>
 {/if}
 <ol>
@@ -35,10 +35,10 @@
 				{@attach prepareTrack(set.selected === i ? undefined : track)}
 				onclick={() => set.select(i)}
 			></button>
-			<span class="text-muted-foreground pointer-events-none relative grid w-6 place-items-center tabular-nums group-hover:hidden">
+			<span class="text-muted-foreground pointer-events-none relative w-6 shrink-0 place-items-center tabular-nums group-hover:hidden {album ? 'grid' : 'hidden @sm:grid'}">
 				{#if set.selected === i && set.playing}<Volume2 class="text-primary size-4" />{:else}{i + 1}{/if}
 			</span>
-			<span class="pointer-events-none relative hidden w-6 place-items-center group-hover:grid">
+			<span class="pointer-events-none relative hidden w-6 shrink-0 place-items-center {album ? 'group-hover:grid' : '@sm:group-hover:grid'}">
 				{#if set.selected === i && set.playing}<Pause class="size-4" />{:else}<Play class="size-4" />{/if}
 			</span>
 			{#if !album}<Artwork small src={track.artwork} class="pointer-events-none size-10" />{/if}
@@ -49,11 +49,11 @@
 				</span>
 			</span>
 			{#if !album}
-				<span class="text-muted-foreground pointer-events-none relative hidden w-1/3 truncate @xl:block">
+				<span class="text-muted-foreground pointer-events-none relative hidden w-1/4 truncate @xl:block @3xl:w-1/3">
 					<AlbumLink {track} text={track.album} />
 				</span>
 			{/if}
-			<span class="text-muted-foreground pointer-events-none relative w-10 text-right tabular-nums">{formatTime(track.durationMs)}</span>
+			<span class="text-muted-foreground pointer-events-none relative hidden w-10 shrink-0 text-right tabular-nums @xs:block">{formatTime(track.durationMs)}</span>
 			<LikeButton {track} />
 		</li>
 	{/each}

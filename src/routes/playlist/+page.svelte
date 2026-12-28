@@ -14,6 +14,7 @@
 	import Volume2 from "@lucide/svelte/icons/volume-2";
 	import { prepareTrack } from "$lib/actions";
 	import { errorText } from "$lib/api";
+	import DetailHeader, { PICTURE } from "$lib/components/DetailHeader.svelte";
 	import SortMenu from "$lib/components/SortMenu.svelte";
 	import Artwork from "$lib/components/Artwork.svelte";
 	import LongList from "$lib/components/LongList.svelte";
@@ -95,7 +96,7 @@
 	}
 
 	// A wide list has room to show where else each song is.
-	const ROOMY = 720;
+	const ROOMY = 768;
 	let width = $state(0);
 	const roomy = $derived(width >= ROOMY);
 	const placesOf = $derived(roomy ? playlistFinder(songIndex.lists) : null);
@@ -123,8 +124,8 @@
 	<Button variant="secondary" class="mt-4 px-4" onclick={() => attempt++}>Retry</Button>
 {:else if !playlist}
 	<div role="status" aria-label="Loading playlist">
-		<div class="flex items-end gap-5">
-			<Skeleton class="aspect-square w-1/4 max-w-48 rounded-lg" />
+		<div class="flex items-end gap-4 @lg:gap-5 @lg:pt-6 [@media(max-height:44rem)]:pt-0">
+			<Skeleton class="{PICTURE} shrink-0 rounded-lg" />
 			<div class="flex-1 space-y-3"><Skeleton class="h-10 w-1/2" /><Skeleton class="h-4 w-1/3" /></div>
 		</div>
 		<div class="mt-10">
@@ -138,22 +139,13 @@
 	</div>
 {:else}
 	<div class="@container" bind:clientWidth={width}>
-		<header class="relative -mx-6 -mt-6 flex items-end gap-5 overflow-hidden p-6 pt-12">
-			{#if playlist.image}
-				<img class="absolute inset-0 size-full scale-125 object-cover opacity-45 blur-3xl" src={playlist.image} alt="" />
-			{/if}
-			<div class="from-background to-background/20 absolute inset-0 bg-gradient-to-t"></div>
-			<Artwork src={playlist.image} class="w-1/4 max-w-48 rounded-lg shadow-2xl" />
-			<div class="relative min-w-0">
-				<p class="text-xs font-medium">Playlist</p>
-				<h1 class="my-2 text-2xl font-bold tracking-tight wrap-anywhere @lg:text-4xl @3xl:text-5xl">{playlist.name}</h1>
-				{#if playlist.description}<p class="line-clamp-2 text-foreground/75 text-sm">{playlist.description}</p>{/if}
-				<p class="mt-2 text-sm font-medium">{tracks.length} {tracks.length === 1 ? "song" : "songs"}</p>
-			</div>
-		</header>
+		<DetailHeader image={playlist.image} kind="Playlist" title={playlist.name}>
+			{#if playlist.description}<p class="line-clamp-2 text-foreground/75 mb-2 text-sm">{playlist.description}</p>{/if}
+			<p class="text-sm font-medium">{tracks.length} {tracks.length === 1 ? "song" : "songs"}</p>
+		</DetailHeader>
 		{#if tracks.length}
-			<div class="my-5 flex items-center gap-2">
-				<button class="bg-primary text-primary-foreground hover:bg-primary-active focus-visible:ring-ring/50 mr-2 grid size-13 place-items-center rounded-xl transition duration-200 outline-none focus-visible:ring-3 active:scale-95"
+			<div class="my-5 flex flex-wrap items-center gap-2 [@media(max-height:44rem)]:my-4">
+				<button class="bg-primary text-primary-foreground hover:bg-primary-active focus-visible:ring-ring/50 mr-2 grid size-13 shrink-0 place-items-center rounded-xl transition duration-200 outline-none focus-visible:ring-3 active:scale-95"
 					{@attach prepareTrack(current ? undefined : tracks[0])}
 					aria-label={playing ? "Pause playlist" : "Play playlist"} onclick={() => select()}>
 					{#if playing}<Pause fill="currentColor" />{:else}<Play fill="currentColor" />{/if}
@@ -164,9 +156,9 @@
 			<!-- Built like the rows, with room for their two buttons at the end, so the columns line up. -->
 			<div class="text-muted-foreground mb-2 flex border-b pr-17 pb-2 text-sm">
 				<div class="flex min-w-0 flex-1 items-center gap-3 px-2">
-					<span class="w-6 text-center">#</span><span class="min-w-0 flex-1">Title</span>
-					<span class="hidden w-1/3 @xl:block">Album</span>{#if roomy}<span class="w-32">Also in</span>{/if}
-					<span class="w-10"><Clock3 class="ml-auto size-4" aria-label="Duration" /></span>
+					<span class="hidden w-6 text-center @sm:block">#</span><span class="min-w-0 flex-1">Title</span>
+					<span class="hidden w-1/4 @xl:block @5xl:w-1/3">Album</span>{#if roomy}<span class="w-32">Also in</span>{/if}
+					<span class="hidden w-10 @xs:block"><Clock3 class="ml-auto size-4" aria-label="Duration" /></span>
 				</div>
 			</div>
 			<LongList items={tracks} height={56}>
@@ -178,10 +170,10 @@
 								aria-label={`${selectedIndex === i && playing ? "Pause" : "Play"} ${track.title} by ${track.artist}${track.explicit ? ", explicit" : ""}`}
 								{@attach prepareTrack(selectedIndex === i ? undefined : track)}
 								onclick={() => select(i)}></button>
-							<span class="text-muted-foreground pointer-events-none relative grid w-6 place-items-center tabular-nums group-hover:hidden">
+							<span class="text-muted-foreground pointer-events-none relative hidden w-6 shrink-0 place-items-center tabular-nums group-hover:hidden @sm:grid">
 								{#if selectedIndex === i && playing}<Volume2 class="text-primary size-4" />{:else}{i + 1}{/if}
 							</span>
-							<span class="pointer-events-none relative hidden w-6 place-items-center group-hover:grid">
+							<span class="pointer-events-none relative hidden w-6 shrink-0 place-items-center @sm:group-hover:grid">
 								{#if selectedIndex === i && playing}<Pause class="size-4" />{:else}<Play class="size-4" />{/if}
 							</span>
 							<Artwork small src={track.artwork} class="pointer-events-none size-10" />
@@ -189,9 +181,9 @@
 								<span class="block truncate font-medium {selectedIndex === i ? 'text-primary' : ''}">{track.title}</span>
 								<span class="text-muted-foreground block truncate"><SongBadges {track} /><ArtistLinks {track} /></span>
 							</span>
-							<span class="text-muted-foreground pointer-events-none relative hidden w-1/3 truncate @xl:block"><AlbumLink {track} text={track.album} /></span>
+							<span class="text-muted-foreground pointer-events-none relative hidden w-1/4 truncate @xl:block @5xl:w-1/3"><AlbumLink {track} text={track.album} /></span>
 							{#if roomy}<span class="text-muted-foreground pointer-events-none relative w-32"><InPlaylists playlists={elsewhere(track)} /></span>{/if}
-							<span class="text-muted-foreground pointer-events-none relative w-10 text-right tabular-nums">{formatTime(track.durationMs)}</span>
+							<span class="text-muted-foreground pointer-events-none relative hidden w-10 shrink-0 text-right tabular-nums @xs:block">{formatTime(track.durationMs)}</span>
 						</div>
 						<LikeButton {track} />
 						<QueueActions {track} />

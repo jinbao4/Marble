@@ -6,7 +6,7 @@
 	const recent = $derived(spotifyData.recentlyPlayed.length ? spotifyData.recentlyPlayed : recents.entries);
 </script>
 
-<h1 class="text-3xl font-bold tracking-tight">Recently played</h1>
+<h1 class="text-2xl font-bold tracking-tight @sm:text-3xl">Recently played</h1>
 
 {#if recent.length}
 	<div class="-mx-3 mt-4 grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-1">
