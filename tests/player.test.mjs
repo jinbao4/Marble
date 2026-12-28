@@ -1837,3 +1837,16 @@ test("other Spotify apps keep Marble between songs, and see a song they moved he
 			ipc.invoke = invoke;
 		}
 	}));
+
+test("a podcast episode carries on from where it was left", () =>
+	withPlayer(async (player, audio) => {
+		const track = { uri: "spotify:episode:one", title: "Talk", artist: "Studio", album: "Show", durationMs: 3_600_000 };
+		audio.readyState = 0;
+		await player.playFrom({ uri: "spotify:show:a", tracks: [track], index: 0, playlist: null, positionMs: 900_000, paused: false, shuffle: false, repeat: false });
+		expect(player.positionMs).toBe(900_000);
+		audio.readyState = 4;
+		audio.dispatchEvent(new Event("loadedmetadata"));
+		audio.dispatchEvent(new Event("canplay"));
+		expect(audio.currentTime).toBe(900);
+		expect(player.now.track.uri).toBe(track.uri);
+	}));
