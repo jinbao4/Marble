@@ -747,7 +747,13 @@ class Player {
 		this.#cleared = null;
 		this.repeat = false;
 		this.stopAfterSong = false;
-		return this.#playCurrent(start === undefined ? 1 : 0);
+		const direction = start === undefined ? 1 : 0;
+		// Selecting another song during an undated refusal should be as cheap as
+		// skipping. Play on the selected song still retries immediately.
+		if (this.#estimated && Date.now() < this.#retryAt && tracks[index].uri !== this.#track?.uri) {
+			return this.#navigate(direction, false);
+		}
+		return this.#playCurrent(direction);
 	}
 
 	/** Plays what another device picked, from the same place in the song. */
