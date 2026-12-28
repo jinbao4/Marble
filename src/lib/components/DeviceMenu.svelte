@@ -4,9 +4,10 @@
 	import Smartphone from "@lucide/svelte/icons/smartphone";
 	import Speaker from "@lucide/svelte/icons/speaker";
 	import Tv from "@lucide/svelte/icons/tv";
-	import { untrack } from "svelte";
+	import { listen } from "@tauri-apps/api/event";
+	import { onMount, untrack } from "svelte";
 	import { toast } from "svelte-sonner";
-	import { devices, errorText, playOn } from "$lib/api";
+	import { desktop, devices, errorText, playOn } from "$lib/api";
 	import * as Menu from "$lib/components/ui/dropdown-menu";
 	import { player } from "$lib/player.svelte";
 	import type { Device } from "$lib/types";
@@ -19,16 +20,60 @@
 	const rows = $derived((list ?? []).map((device) => ({ device, Icon: icons[device.kind] ?? Speaker })));
 	const elsewhere = $derived(list?.find((device) => device.active && !device.here));
 
+	let revision = 0;
+	let applied = 0;
+	let retryUntil = $state(0);
+	let remaining = $state(0);
+
+	async function load(liveOnly = false) {
+		const request = ++revision;
+		try {
+			const found = await devices(!!player.now?.playing, liveOnly);
+			// A late response must never overwrite a newer snapshot. An empty
+			// dealer notification, however, does not cancel the initial lookup.
+			if (!found || request <= applied) return;
+			applied = request;
+			list = found.devices;
+			error = "";
+			retryUntil = found.retrySeconds ? Date.now() + found.retrySeconds * 1000 : 0;
+		} catch (e) {
+			if (request > applied && !liveOnly) error = errorText(e);
+		}
+	}
+
 	$effect(() => {
+		if (!player.signedIn) { list = null; retryUntil = 0; return; }
 		if (!open) return;
 		error = "";
-		let current = true;
-		devices(untrack(() => !!player.now?.playing)).then((found) => { if (current) list = found; }, (e) => { if (current) error = errorText(e); });
-		return () => (current = false);
+		list = null;
+		untrack(() => void load());
+		return () => { applied = revision; };
+	});
+
+	onMount(() => {
+		if (!desktop()) return;
+		const stop = listen("spotify-connect-devices", () => {
+			if (open && player.signedIn) void load(true);
+		});
+		return () => void stop.then((off) => off(), () => {});
+	});
+
+	// Update the label locally. Only a user action can retry a Web API request.
+	$effect(() => {
+		if (!open || !retryUntil) return;
+		const deadline = retryUntil;
+		function tick() {
+			const seconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+			remaining = seconds;
+			if (!seconds) clearInterval(timer);
+		}
+		const timer = setInterval(tick, 1000);
+		tick();
+		return () => clearInterval(timer);
 	});
 
 	async function pick(device: Device) {
-		if (device.active) return;
+		if (device.active || moving || retryUntil) return;
 		moving = device.id;
 		try {
 			// Music that's already on another device keeps its own queue.
@@ -57,22 +102,29 @@
 	</Menu.Trigger>
 	<Menu.Content align="end" side="top" class="w-64">
 		<Menu.Label>Play on</Menu.Label>
-		{#if error}
+		{#if !player.signedIn}
+			<p class="text-muted-foreground px-2.5 py-2 text-sm">Sign in to see your Spotify devices.</p>
+		{:else if error}
 			<p role="alert" class="px-2.5 py-2 text-sm">{error}</p>
 		{:else if !list}
 			<p role="status" class="text-muted-foreground px-2.5 py-2 text-sm">Looking for devices…</p>
 		{:else}
 			{#each rows as { device, Icon } (device.id)}
-				<Menu.Item closeOnSelect={false} disabled={!!moving} class={device.active ? "text-primary!" : ""} onSelect={() => void pick(device)}>
+				<Menu.Item closeOnSelect={false} disabled={!!moving || !!retryUntil} class={device.active ? "text-primary!" : ""} onSelect={() => void pick(device)}>
 					<Icon class={device.active ? "text-primary!" : ""} />
 					<span class="min-w-0">
 						<span class="block truncate">{device.here ? "This computer" : device.name}</span>
 						{#if device.active}<span class="block text-xs opacity-80">Playing here</span>{/if}
 					</span>
 				</Menu.Item>
-			{:else}
-				<p class="text-muted-foreground px-2.5 py-2 text-sm">Open Spotify on another device to see it here.</p>
 			{/each}
+			{#if retryUntil && remaining}
+				<p role="status" class="text-muted-foreground px-2.5 py-2 text-sm">Spotify limited device controls. Try again in {remaining}s.</p>
+			{:else if retryUntil}
+				<Menu.Item closeOnSelect={false} onSelect={() => void load()}>Refresh devices</Menu.Item>
+			{:else if rows.length === 1}
+				<p class="text-muted-foreground px-2.5 py-2 text-sm">Open Spotify on another device to see it here.</p>
+			{/if}
 		{/if}
 	</Menu.Content>
 </Menu.Root>

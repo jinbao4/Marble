@@ -15,6 +15,7 @@ pub struct AppState {
     pub playback_limit: crate::playback_limit::PlaybackLimit,
     pub network: Mutex<crate::commands::settings::Network>,
     pub connect: crate::commands::connect::Reporter,
+    pub device_picker: tokio::sync::Mutex<crate::commands::discover::DevicePicker>,
 }
 
 impl AppState {
@@ -33,6 +34,7 @@ impl AppState {
             playback_limit: crate::playback_limit::PlaybackLimit::new(cooldown),
             network: Mutex::new(crate::commands::settings::Network::load(config)),
             connect: Default::default(),
+            device_picker: Default::default(),
         }
     }
 

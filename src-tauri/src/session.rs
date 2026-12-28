@@ -230,6 +230,8 @@ impl Vault for SystemVault {
 #[derive(Default)]
 pub struct Session {
     pub current: Option<Identity>,
+    // Scopes short-lived device results without keeping a copy of any credentials.
+    pub(crate) generation: u64,
     checked: bool,
     confirmed: bool,
     expired: Option<ExpirySource>,
@@ -280,6 +282,7 @@ impl Session {
             identity.expires_at_ms = None;
             identity.expiry_source = ExpirySource::SessionOnly;
         }
+        self.generation = self.generation.wrapping_add(1);
         self.current = Some(identity);
         self.confirmed = true;
         Ok(false)
@@ -299,6 +302,7 @@ impl Session {
             return false;
         }
         self.checked = true;
+        self.generation = self.generation.wrapping_add(1);
         self.current = Some(identity);
         self.expired = None;
         self.ended = false;

@@ -56,6 +56,26 @@ their device. It registers when it starts, not only when a song plays.
   The manual Web API verification has its own independent Retry-After cooldown
   and never acquires the reporter lock.
 
+## Play on
+
+The menu reads the current session's device map from the registration and
+state PUT replies and dealer ClusterUpdate messages. In connect.proto this is
+Cluster.device (4), with DeviceInfo values. The active ID (2) is paired with
+PlayerState (3) to distinguish a paused device from one actually playing.
+Marble retains only display rows and the cluster timestamp in memory. An open
+menu receives a change notification and reads the new rows locally. Opening
+the menu never starts a connection or registers a player.
+
+Without a usable live map the menu falls back to Spotify's
+[available devices](https://developer.spotify.com/documentation/web-api/reference/get-a-users-available-devices)
+and checks playback only when a remote device is active and Marble is idle.
+Successful lookups are reused for 10 seconds within the same sign-in. During a
+429 wait the menu can display disabled rows up to two minutes old. Device
+requests and transfers honour Retry-After, with a local 30-second pause if
+no valid wait is given. The countdown never sends a request. Actual transfers
+still use the Web API and may be refused. These waits are independent of
+Connect reporting, manual verification and FairPlay licence requests.
+
 ## Live verification (macOS)
 
 Enable the setting and start a Spotify song in Marble. Using the existing

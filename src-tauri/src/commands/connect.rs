@@ -1,6 +1,7 @@
 //! Opt-in Spotify Connect presence, completely separate from media acquisition.
 //! Protocol sources and limits: docs/connect.md.
 use std::{
+    collections::HashSet,
     io::Read,
     sync::{
         Arc, Mutex as StdMutex,
@@ -27,6 +28,7 @@ use uuid::Uuid;
 use super::connect_command;
 use crate::{
     auth::{Identity, now_ms},
+    models::{Device, DeviceKind},
     state::{AppState, catalog_uri},
 };
 
@@ -42,7 +44,7 @@ enum Failure {
     RateLimited(Option<Instant>),
 }
 
-fn retry_after(value: Option<&str>) -> Option<Instant> {
+pub(super) fn retry_after(value: Option<&str>) -> Option<Instant> {
     let value = value?;
     let delay = value
         .parse::<u64>()
@@ -263,8 +265,114 @@ pub(super) fn number_field(input: &[u8], wanted: u64) -> Option<u64> {
         _ => None,
     })
 }
+
+fn string(input: &[u8], tag: u64) -> Option<&str> {
+    std::str::from_utf8(field(input, tag)?).ok()
+}
+
 fn cluster_device(cluster: &[u8]) -> Option<&str> {
-    std::str::from_utf8(field(cluster, 2)?).ok()
+    string(cluster, 2)
+}
+
+// Only the picker projection lives beyond this message. Never cache the raw
+// cluster (it can contain account metadata, transfer data and queue contents).
+struct Snapshot {
+    timestamp: u64,
+    rows: Vec<Device>,
+}
+fn snapshot(cluster: &[u8], local_id: &str) -> Option<Snapshot> {
+    if cluster.len() > LIMIT {
+        return None;
+    }
+    let player = field(cluster, 3).unwrap_or_default();
+    let playing = number_field(player, 12) == Some(1)
+        && number_field(player, 13).unwrap_or_default() == 0
+        && number_field(player, 14).unwrap_or_default() == 0;
+    let active = cluster_device(cluster);
+    let mut seen = HashSet::from([local_id, super::discover::HERE]);
+    let mut rows = vec![];
+    let mut has_map = false;
+    // Cluster.device (4) is a protobuf map from ID (1) to DeviceInfo (2).
+    for entry in fields(cluster, 4) {
+        let id = string(entry, 1)?;
+        let info = field(entry, 2)?;
+        has_map = true;
+        let caps = field(info, 4).unwrap_or_default();
+        // Require can_play and is_controllable, and honour offline, restricted,
+        // hidden and local-only flags, including explicit disallow reasons.
+        if !super::discover::valid_device(id)
+            || !seen.insert(id)
+            || number_field(info, 1) != Some(1)
+            || number_field(info, 21) == Some(1)
+            || field(info, 27).is_some()
+            || field(info, 28).is_some()
+            || [3, 12, 14]
+                .iter()
+                .any(|&f| number_field(caps, f) == Some(1))
+            || number_field(caps, 16) != Some(1)
+        {
+            continue;
+        }
+        let kind = match number_field(info, 7).unwrap_or_default() {
+            1 | 14 => DeviceKind::Computer,
+            2 | 3 => DeviceKind::Phone,
+            5..=7 | 9 | 10 => DeviceKind::Tv,
+            102 => continue, // OBSERVER
+            _ => DeviceKind::Speaker,
+        };
+        rows.push(Device {
+            id: id.to_owned(),
+            name: string(info, 3)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .unwrap_or("Spotify device")
+                .to_owned(),
+            kind,
+            active: playing && active == Some(id),
+            here: false,
+        });
+    }
+    // Map order is unspecified. Keep an open menu stable between updates.
+    rows.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.id.cmp(&b.id)));
+    // A partial state reply without a map is not a device disappearance.
+    has_map.then(|| Snapshot {
+        timestamp: number_field(cluster, 1)
+            .or_else(|| number_field(cluster, 9))
+            .unwrap_or_default(),
+        rows,
+    })
+}
+
+#[derive(Default)]
+struct Directory(std::sync::Mutex<Option<Snapshot>>);
+impl Directory {
+    fn update(&self, cluster: &[u8], local_id: &str) -> bool {
+        let Some(next) = snapshot(cluster, local_id) else {
+            return false;
+        };
+        let Ok(mut current) = self.0.lock() else {
+            return false;
+        };
+        if let Some(old) = current.as_ref()
+            && next.timestamp != 0
+            && next.timestamp < old.timestamp
+        {
+            return false;
+        }
+        let changed = current.as_ref().is_none_or(|old| old.rows != next.rows);
+        *current = Some(next);
+        changed
+    }
+
+    fn publish(&self, app: &AppHandle, cluster: &[u8], local_id: &str) {
+        if self.update(cluster, local_id) {
+            let _ = app.emit_to("main", "spotify-connect-devices", ());
+        }
+    }
+
+    fn rows(&self) -> Option<Vec<Device>> {
+        self.0.lock().ok()?.as_ref().map(|s| s.rows.clone())
+    }
 }
 
 fn payload(message: &Value) -> Option<Vec<u8>> {
@@ -528,6 +636,7 @@ struct Session {
     claiming: Arc<AtomicBool>,
     alive: Arc<AtomicBool>,
     asked: LastCommand,
+    directory: Arc<Directory>,
     listener: tokio::task::JoinHandle<()>,
 }
 impl Drop for Session {
@@ -636,6 +745,7 @@ async fn listen(
     claiming: Arc<AtomicBool>,
     alive: Arc<AtomicBool>,
     last: LastCommand,
+    directory: Arc<Directory>,
 ) {
     let mut interval = tokio::time::interval_at(
         tokio::time::Instant::now() + Duration::from_secs(30),
@@ -661,9 +771,12 @@ async fn listen(
                 if message["type"] == "message" && message["uri"].as_str().is_some_and(|uri| uri.starts_with("hm://connect-state/v1/cluster")) {
                     if let Some(raw) = payload(&message)
                         && let Some(cluster) = field(&raw, 1)
-                        && let Some(new_id) = cluster_device(cluster)
-                        && is_takeover(&active, &claiming, &id, new_id)
-                    { let _ = app.emit_to("main", "spotify-connect-takeover", ()); }
+                    {
+                        if let Some(new_id) = cluster_device(cluster)
+                            && is_takeover(&active, &claiming, &id, new_id)
+                        { let _ = app.emit_to("main", "spotify-connect-takeover", ()); }
+                        directory.publish(&app, cluster, &id);
+                    }
                 }
             }
         }
@@ -798,6 +911,15 @@ impl Reporter {
         &self.id
     }
 
+    pub(super) async fn live_devices(&self, identity: &Identity) -> Option<Vec<Device>> {
+        let inner = self.inner.lock().await;
+        let session = inner.session.as_ref()?;
+        if &session.identity != identity || !session.alive.load(Ordering::SeqCst) {
+            return None;
+        }
+        session.directory.rows()
+    }
+
     pub async fn shutdown(&self, quit: bool) {
         if quit {
             self.quitting.store(true, Ordering::SeqCst);
@@ -877,7 +999,7 @@ impl Reporter {
                     return Err(Failure::Network);
                 }
                 let url = format!("{spclient}/connect-state/v1/devices/{}", self.id);
-                put(
+                let initial = put(
                     &http,
                     &identity,
                     &url,
@@ -885,6 +1007,8 @@ impl Reporter {
                     state_body(&self.id, None, 0, true),
                 )
                 .await?;
+                let directory = Arc::new(Directory::default());
+                directory.publish(app, &initial, &self.id);
                 let active = Arc::new(AtomicBool::new(false));
                 let claiming = Arc::new(AtomicBool::new(false));
                 let alive = Arc::new(AtomicBool::new(true));
@@ -897,6 +1021,7 @@ impl Reporter {
                     claiming.clone(),
                     alive.clone(),
                     asked.clone(),
+                    directory.clone(),
                 ));
                 Ok(Session {
                     id: self.id.clone(),
@@ -910,6 +1035,7 @@ impl Reporter {
                     claiming,
                     alive,
                     asked,
+                    directory,
                     listener,
                 })
             }
@@ -977,6 +1103,7 @@ impl Reporter {
             .await
             {
                 Ok(body) => {
+                    session.directory.publish(app, &body, &self.id);
                     if let Some(id) = cluster_device(&body)
                         && is_takeover(&session.active, &session.claiming, &self.id, id)
                     {
@@ -1184,13 +1311,8 @@ mod tests {
         assert!(!inner.allowed());
     }
 
-    #[tokio::test]
-    async fn dead_dealer_registers_once_on_next_real_play_not_seek_or_tick() {
-        let mut inner = Inner::default();
-        let p = sample();
-        assert_eq!(inner.action(Some(&p), false), UpdateAction::Register);
-        let alive = Arc::new(AtomicBool::new(true));
-        inner.session = Some(Session {
+    fn test_session(p: &Playback, alive: Arc<AtomicBool>) -> Session {
+        Session {
             id: "test".into(),
             identity: identity(),
             http: Client::new(),
@@ -1200,10 +1322,127 @@ mod tests {
             started: p.timestamp_ms,
             active: Arc::new(AtomicBool::new(true)),
             claiming: Arc::new(AtomicBool::new(true)),
-            alive: alive.clone(),
+            alive,
             asked: LastCommand::default(),
+            directory: Arc::default(),
             listener: tokio::spawn(std::future::pending()),
-        });
+        }
+    }
+
+    fn cluster_with_phone(local_id: &str, timestamp: u64, paused: bool) -> Vec<u8> {
+        let mut cluster = vec![];
+        number(&mut cluster, 1, timestamp);
+        bytes(&mut cluster, 2, b"phone");
+        let mut player = vec![];
+        number(&mut player, 12, 1);
+        number(&mut player, 13, paused as u64);
+        bytes(&mut cluster, 3, &player);
+        for id in [
+            local_id,
+            "phone",
+            "phone",
+            "bad/id",
+            "offline",
+            "hidden",
+            "restricted",
+            "readonly",
+        ] {
+            let mut entry = vec![];
+            bytes(&mut entry, 1, id.as_bytes());
+            let mut caps = vec![];
+            number(&mut caps, 12, (id == "hidden") as u64);
+            number(&mut caps, 16, (id != "readonly") as u64);
+            let mut info = vec![];
+            number(&mut info, 1, 1);
+            bytes(&mut info, 3, b"Phone");
+            bytes(&mut info, 4, &caps);
+            number(&mut info, 7, 3);
+            number(&mut info, 21, (id == "offline") as u64);
+            if id == "restricted" {
+                bytes(&mut info, 28, b"restricted");
+            }
+            bytes(&mut entry, 2, &info);
+            bytes(&mut cluster, 4, &entry);
+        }
+        cluster
+    }
+
+    #[test]
+    fn device_pushes_deduplicate_filter_and_do_not_revert_newer_state() {
+        let dir = Directory::default();
+        let first = cluster_with_phone("here", 1, false);
+        let mut update = vec![];
+        bytes(&mut update, 1, &first);
+        let message = serde_json::json!({"payloads":[STANDARD.encode(update)]});
+        let raw = payload(&message).unwrap();
+        assert!(dir.update(field(&raw, 1).unwrap(), "here"));
+        let rows = dir.rows().unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(
+            (rows[0].id.as_str(), rows[0].name.as_str()),
+            ("phone", "Phone")
+        );
+        assert!(rows[0].active && !rows[0].here);
+        assert_eq!(rows[0].kind, DeviceKind::Phone);
+        assert!(!dir.update(&first, "here"));
+        assert!(dir.update(&cluster_with_phone("here", 2, true), "here"));
+        assert!(!dir.update(&first, "here"));
+        assert!(!dir.update(&[0x22, 0xFF], "here"));
+        assert!(!dir.update(&[8, 3], "here"));
+        assert!(!dir.rows().unwrap()[0].active);
+        let mut local_only = vec![];
+        bytes(&mut local_only, 4, field(&first, 4).unwrap());
+        assert!(dir.update(&local_only, "here"));
+        assert!(dir.rows().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn opening_play_on_uses_a_live_account_snapshot_without_a_web_api_call() {
+        use crate::commands::discover::device_menu;
+        let state = AppState::new(None, None);
+        assert!(state.session().unwrap().signed_in(identity()));
+        let alive = Arc::new(AtomicBool::new(true));
+        let session = test_session(&sample(), alive.clone());
+        let id = state.connect.device_id();
+        session
+            .directory
+            .update(&cluster_with_phone(id, 1, false), id);
+        state.connect.inner.lock().await.session = Some(session);
+        // No usable URL. Either HTTP lookup would fail the test.
+        let menu = device_menu(&state, false, false, "invalid")
+            .await
+            .unwrap()
+            .unwrap();
+        let doc = serde_json::to_value(menu).unwrap();
+        assert_eq!(doc["devices"].as_array().unwrap().len(), 2);
+        assert_eq!(doc["devices"][0]["here"], true);
+        assert_eq!(doc["devices"][1]["active"], true);
+        let menu = device_menu(&state, true, true, "invalid")
+            .await
+            .unwrap()
+            .unwrap();
+        let doc = serde_json::to_value(menu).unwrap();
+        assert_eq!(doc["devices"][0]["active"], true);
+        assert_eq!(doc["devices"][1]["active"], false);
+        let mut other = identity();
+        other.access_token = "different-test-account".into();
+        assert!(state.connect.live_devices(&other).await.is_none());
+        alive.store(false, Ordering::SeqCst);
+        assert!(
+            device_menu(&state, false, true, "invalid")
+                .await
+                .unwrap()
+                .is_none()
+        );
+    }
+
+    #[tokio::test]
+    async fn dead_dealer_registers_once_on_next_real_play_not_seek_or_tick() {
+        let mut inner = Inner::default();
+        let p = sample();
+        assert_eq!(inner.action(Some(&p), false), UpdateAction::Register);
+        let alive = Arc::new(AtomicBool::new(true));
+        inner.session = Some(test_session(&p, alive.clone()));
         assert_eq!(inner.action(Some(&p), false), UpdateAction::Report);
         alive.store(false, Ordering::SeqCst);
         let mut seek = p.clone();
@@ -1310,6 +1549,7 @@ mod tests {
             claiming: Arc::new(AtomicBool::new(true)),
             alive: Arc::new(AtomicBool::new(true)),
             asked: LastCommand::default(),
+            directory: Arc::default(),
             listener: tokio::spawn(std::future::pending()),
         };
         session.leave().await.unwrap();

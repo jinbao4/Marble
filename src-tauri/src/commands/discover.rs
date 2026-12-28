@@ -1,11 +1,14 @@
 //! Metadata for the existing discovery screens. No playback license calls.
-use std::collections::HashSet;
+use std::{
+    collections::HashSet,
+    time::{Duration, Instant},
+};
 
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use tauri::State;
 
-use super::{library, liked};
+use super::{connect::retry_after, library, liked};
 use crate::{
     error::{Error, Result},
     models::{
@@ -142,14 +145,38 @@ pub async fn set_following(state: State<'_, AppState>, uri: String, following: b
 
 /// Authenticated JSON calls outside Pathfinder. Never retry refusals, including writes.
 async fn spotify(state: &AppState, request: reqwest::RequestBuilder) -> Result<Value> {
-    let identity = state.identity()?;
+    spotify_as(state, &state.identity()?, request, None).await
+}
+
+async fn spotify_as(
+    state: &AppState,
+    identity: &crate::auth::Identity,
+    request: reqwest::RequestBuilder,
+    picker: Option<&mut DevicePicker>,
+) -> Result<Value> {
+    if let Some(seconds) = picker.as_ref().and_then(|p| p.remaining()) {
+        return Err(wait_for_devices(seconds));
+    }
+    // A sign-out can race the second step of a lookup or transfer.
+    if state.session()?.current.as_ref() != Some(identity) {
+        return Err(missing("the current session"));
+    }
     let response = request
         .bearer_auth(&identity.access_token)
         .header("Accept", "application/json")
         .send()
         .await?;
+    spotify_response(state, identity, response, picker).await
+}
+
+async fn spotify_response(
+    state: &AppState,
+    identity: &crate::auth::Identity,
+    response: reqwest::Response,
+    picker: Option<&mut DevicePicker>,
+) -> Result<Value> {
     match response.status() {
-        StatusCode::UNAUTHORIZED => Err(state.unauthorized(&identity)),
+        StatusCode::UNAUTHORIZED => Err(state.unauthorized(identity)),
         StatusCode::FORBIDDEN => {
             let doc: Value = response.json().await.unwrap_or_default();
             Err(Error::Other(
@@ -162,11 +189,19 @@ async fn spotify(state: &AppState, request: reqwest::RequestBuilder) -> Result<V
             ))
         }
         StatusCode::TOO_MANY_REQUESTS => {
-            let wait = response
-                .headers()
-                .get(reqwest::header::RETRY_AFTER)
-                .and_then(|h| h.to_str().ok())
-                .and_then(|v| v.parse::<u64>().ok());
+            let until = retry_after(
+                response
+                    .headers()
+                    .get(reqwest::header::RETRY_AFTER)
+                    .and_then(|h| h.to_str().ok()),
+            );
+            if let Some(picker) = picker {
+                // No retry timer. If Spotify gave no deadline, avoid repeated
+                // lookups for 30 seconds before another user-initiated attempt.
+                picker.until =
+                    Some(until.unwrap_or_else(|| Instant::now() + Duration::from_secs(30)));
+            }
+            let wait = until.map(remaining_seconds);
             Err(Error::Network(wait.map_or_else(
                 || "Spotify is rate limiting this action (429). Try again later.".into(),
                 |s| format!("Spotify asked Marble to wait {s} seconds (429)."),
@@ -454,11 +489,11 @@ pub async fn previews(state: State<'_, AppState>) -> Result<Vec<Preview>> {
     )
 }
 
-const HERE: &str = "marble:here";
+pub(super) const HERE: &str = "marble:here";
 const PLAYER: &str = "https://api.spotify.com/v1/me/player";
 /// How much of the queue goes along to another device.
 const UPCOMING: usize = 50;
-fn valid_device(id: &str) -> bool {
+pub(super) fn valid_device(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= 256
         && id
@@ -471,13 +506,7 @@ fn device_list(doc: &Value, here: bool, active: Option<&str>) -> Result<Vec<Devi
         .as_array()
         .ok_or_else(|| missing("the list of devices"))?;
     let mut seen = HashSet::from([HERE]);
-    let mut devices = vec![Device {
-        id: HERE.into(),
-        name: "Marble".into(),
-        kind: DeviceKind::Computer,
-        active: here,
-        here: true,
-    }];
+    let mut devices = vec![];
     for item in items {
         let Some(id) = text(&item["id"]).filter(|id| valid_device(id)) else {
             continue;
@@ -503,7 +532,26 @@ fn device_list(doc: &Value, here: bool, active: Option<&str>) -> Result<Vec<Devi
             here: false,
         });
     }
-    Ok(devices)
+    Ok(with_here(devices, here))
+}
+
+fn with_here(mut rows: Vec<Device>, playing: bool) -> Vec<Device> {
+    if playing {
+        for row in &mut rows {
+            row.active = false;
+        }
+    }
+    rows.insert(
+        0,
+        Device {
+            id: HERE.into(),
+            name: "Marble".into(),
+            kind: DeviceKind::Computer,
+            active: playing,
+            here: true,
+        },
+    );
+    rows
 }
 
 fn playing_on(doc: &Value) -> Option<&str> {
@@ -513,23 +561,147 @@ fn playing_on(doc: &Value) -> Option<&str> {
     text(&doc["device"]["id"])
 }
 
-/// Where the account can play music, starting with this copy of Marble.
+#[derive(Default)]
+pub struct DevicePicker {
+    until: Option<Instant>,
+    cached: Option<CachedDevices>,
+}
+
+struct CachedDevices {
+    generation: u64,
+    at: Instant,
+    rows: Vec<Device>,
+}
+
+fn remaining_seconds(until: Instant) -> u64 {
+    until
+        .saturating_duration_since(Instant::now())
+        .as_millis()
+        .div_ceil(1000) as u64
+}
+
+fn wait_for_devices(seconds: u64) -> Error {
+    Error::Network(format!(
+        "Try switching devices again in {seconds} seconds (429)."
+    ))
+}
+
+impl DevicePicker {
+    fn remaining(&self) -> Option<u64> {
+        self.until.map(remaining_seconds).filter(|&n| n > 0)
+    }
+
+    fn cached(&self, generation: u64, playing: bool) -> Option<Vec<Device>> {
+        let cached = self.cached.as_ref()?;
+        // The REST result isn't a subscription. Keep it briefly across menu opens,
+        // and only show older results as disabled rows during a server wait.
+        let waiting = self.remaining().is_some();
+        let ttl = if waiting { 120 } else { 10 };
+        if cached.generation != generation || cached.at.elapsed() >= Duration::from_secs(ttl) {
+            return None;
+        }
+        let mut rows = cached.rows.clone();
+        if !waiting && rows.first()?.active != playing {
+            return None;
+        }
+        if waiting {
+            for row in &mut rows {
+                row.active = row.here && playing;
+            }
+        }
+        Some(rows)
+    }
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeviceMenu {
+    devices: Vec<Device>,
+    retry_seconds: Option<u64>,
+}
+
+/// Opening the picker never registers a device. Read the current Connect
+/// session first. Dealer notifications must never trigger an HTTP fallback.
 #[tauri::command]
-pub async fn devices(state: State<'_, AppState>, playing: bool) -> Result<Vec<Device>> {
-    let mut list = spotify(&state, state.http()?.get(format!("{PLAYER}/devices"))).await?;
+pub async fn devices(
+    state: State<'_, AppState>,
+    playing: bool,
+    live_only: Option<bool>,
+) -> Result<Option<DeviceMenu>> {
+    device_menu(&state, playing, live_only.unwrap_or(false), PLAYER).await
+}
+
+pub(super) async fn device_menu(
+    state: &AppState,
+    playing: bool,
+    live_only: bool,
+    player_url: &str,
+) -> Result<Option<DeviceMenu>> {
+    let identity = state.identity()?;
+    let live = state.connect.live_devices(&identity).await;
+    if live_only && live.is_none() {
+        return Ok(None);
+    }
+    // Serialize fallback reads so rapid reopens share a result or a cooldown.
+    let mut picker = state.device_picker.lock().await;
+    let generation = state.session()?.generation;
+    let result = |rows, wait| {
+        let session = state.session()?;
+        if session.generation != generation || session.current.as_ref() != Some(&identity) {
+            return Err(missing("the current session"));
+        }
+        Ok(Some(DeviceMenu {
+            devices: rows,
+            retry_seconds: wait,
+        }))
+    };
+    if let Some(rows) = live {
+        return result(with_here(rows, playing), picker.remaining());
+    }
+    if let Some(rows) = picker.cached(generation, playing) {
+        return result(rows, picker.remaining());
+    }
+    if let Some(wait) = picker.remaining() {
+        return result(with_here(vec![], playing), Some(wait));
+    }
+    let http = state.http()?;
+    let request = http.get(format!("{player_url}/devices"));
+    let mut list = match spotify_as(state, &identity, request, Some(&mut picker)).await {
+        Ok(list) => list,
+        Err(_) if picker.remaining().is_some() => {
+            let rows = picker
+                .cached(generation, playing)
+                .unwrap_or_else(|| with_here(vec![], playing));
+            return result(rows, picker.remaining());
+        }
+        Err(e) => return Err(e),
+    };
     if let Some(rows) = list["devices"].as_array_mut() {
         rows.retain(|row| row["id"].as_str() != Some(state.connect.device_id()));
     }
     let current = if !playing
-        && list["devices"]
-            .as_array()
-            .is_some_and(|rows| rows.iter().any(|r| r["is_active"] == true))
-    {
-        spotify(&state, state.http()?.get(PLAYER)).await?
+        && list["devices"].as_array().is_some_and(|rows| {
+            rows.iter()
+                .any(|r| r["is_active"] == true && r["is_restricted"] != true)
+        }) {
+        // is_active alone can mean a paused player. Preserve the list if the
+        // optional playback lookup is throttled.
+        match spotify_as(state, &identity, http.get(player_url), Some(&mut picker)).await {
+            Ok(doc) => doc,
+            Err(_) if picker.remaining().is_some() => Value::Null,
+            Err(e) => return Err(e),
+        }
     } else {
         Value::Null
     };
-    device_list(&list, playing, playing_on(&current))
+    let rows = device_list(&list, playing, playing_on(&current))?;
+    let menu = result(rows.clone(), picker.remaining())?;
+    picker.cached = Some(CachedDevices {
+        generation,
+        at: Instant::now(),
+        rows,
+    });
+    Ok(menu)
 }
 
 /// The song to start with and what follows it. Files on this computer can't play elsewhere.
@@ -578,9 +750,11 @@ pub async fn play_on(
     if !valid_device(&id) {
         return Err(Error::InvalidInput("Invalid Spotify device."));
     }
+    let mut picker = state.device_picker.lock().await;
+    let identity = state.identity()?;
     let client = state.http()?;
     if id == HERE || id == state.connect.device_id() {
-        let current = spotify(&state, client.get(PLAYER)).await?;
+        let current = spotify_as(&state, &identity, client.get(PLAYER), Some(&mut picker)).await?;
         if playing_on(&current) == Some(state.connect.device_id()) {
             return Ok(None);
         }
@@ -591,7 +765,8 @@ pub async fn play_on(
             .put(format!("{PLAYER}/pause"))
             .query(&[("device_id", device)])
             .header("Content-Length", "0");
-        spotify(&state, pause).await?;
+        spotify_as(&state, &identity, pause, Some(&mut picker)).await?;
+        picker.cached = None;
         return Ok(Some(spot));
     }
     let uris = playable(uris)?;
@@ -605,7 +780,8 @@ pub async fn play_on(
             .query(&[("device_id", &id)])
             .json(&json!({"uris":uris,"position_ms":position_ms}))
     };
-    spotify(&state, request).await?;
+    spotify_as(&state, &identity, request, Some(&mut picker)).await?;
+    picker.cached = None;
     Ok(None)
 }
 
@@ -743,6 +919,70 @@ mod tests {
         assert!(rows[0].active && !rows[1].active);
         assert!(device_list(&doc, false, Some("desk")).unwrap()[1].active);
         assert!(!valid_device("a&b"));
+    }
+
+    #[tokio::test]
+    async fn fallback_reuses_the_list_and_obeys_429_across_reopens_without_leaking_devices() {
+        use crate::auth::{ExpirySource, Identity};
+        let state = AppState::new(None, None);
+        let mut identity = Identity {
+            access_token: "test-account".into(),
+            client_token: "test-client".into(),
+            expires_at_ms: None,
+            expiry_source: ExpirySource::SessionOnly,
+            anonymous: false,
+        };
+        assert!(state.session().unwrap().signed_in(identity.clone()));
+        let generation = state.session().unwrap().generation;
+        let rows = device_list(
+            &json!({"devices":[{"id":"phone","name":"Phone"}]}),
+            false,
+            Some("phone"),
+        )
+        .unwrap();
+        state.device_picker.lock().await.cached = Some(CachedDevices {
+            generation,
+            at: Instant::now(),
+            rows,
+        });
+        let menu = device_menu(&state, false, false, "invalid")
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(menu.devices[1].active);
+        let mut picker = state.device_picker.lock().await;
+        picker.cached.as_mut().unwrap().at -= Duration::from_secs(15);
+        assert!(picker.cached(generation, false).is_none());
+        let response = hyper::Response::builder()
+            .status(429)
+            .header("Retry-After", "57")
+            .body("")
+            .unwrap()
+            .into();
+        assert!(
+            spotify_response(&state, &identity, response, Some(&mut picker))
+                .await
+                .is_err()
+        );
+        drop(picker);
+        for _ in 0..3 {
+            let menu = device_menu(&state, false, false, "invalid")
+                .await
+                .unwrap()
+                .unwrap();
+            assert!(matches!(menu.retry_seconds, Some(56..=57)));
+            assert_eq!(menu.devices[1].id, "phone");
+            assert!(!menu.devices[1].active);
+        }
+        identity.access_token = "other-test-account".into();
+        assert!(state.session().unwrap().signed_in(identity));
+        let menu = device_menu(&state, false, false, "invalid")
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(menu.devices.len(), 1);
+        assert!(menu.devices[0].here);
+        assert!(state.playback_limit.check().is_ok());
     }
 
     #[test]
