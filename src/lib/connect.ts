@@ -34,12 +34,13 @@ export class ConnectReporter {
 
 	/** The connection dropped, for example while the computer slept. */
 	lost() {
-		if (Date.now() - this.#connectedAt > 600_000) this.#tries = 0;
 		this.#later();
 	}
 
 	#later() {
 		if (!this.#enabled || this.#retry) return;
+		if (Date.now() - this.#connectedAt > 600_000 && this.#connectedAt) this.#tries = 0;
+		this.#connectedAt = 0;
 		const seconds = RETRY_SECONDS[Math.min(this.#tries++, RETRY_SECONDS.length - 1)];
 		this.#retry = setTimeout(() => {
 			this.#retry = undefined;
@@ -59,7 +60,7 @@ export class ConnectReporter {
 		}
 		void this.send(this.#sequence, this.#enabled, reconnect, last).then((connected) => {
 			if (connected === false) this.#later();
-			else if (reconnect) this.#connectedAt = Date.now();
+			else this.#connectedAt ||= Date.now();
 		}, () => {});
 	}
 

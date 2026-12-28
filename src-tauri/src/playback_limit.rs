@@ -65,6 +65,10 @@ pub enum Event {
     SignedOut,
     Unauthorized,
     Expired(crate::auth::ExpirySource),
+    SharingOn,
+    SharingLost,
+    SharingRefused,
+    SharingLimited,
 }
 
 impl Event {
@@ -77,6 +81,10 @@ impl Event {
             Self::SessionOnly => "Session active (current run only)",
             Self::SignedOut => "Signed out",
             Self::Unauthorized => "Session ended (HTTP 401)",
+            Self::SharingOn => "Sharing connected",
+            Self::SharingLost => "Sharing lost its connection",
+            Self::SharingRefused => "Sharing refused",
+            Self::SharingLimited => "Sharing 429",
             Self::Expired(ExpirySource::SessionOnly) => "Session ended (invalid session)",
             Self::Expired(ExpirySource::Reported) => "Session ended (reported expiry)",
             Self::Expired(ExpirySource::Estimated) => "Session ended (estimated expiry)",

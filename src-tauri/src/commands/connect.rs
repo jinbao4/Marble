@@ -29,11 +29,15 @@ use super::connect_command;
 use crate::{
     auth::{Identity, now_ms},
     models::{Device, DeviceKind},
+    playback_limit::Event,
     state::{AppState, catalog_uri},
 };
 
 const LIMIT: usize = 2 * 1024 * 1024;
 const TIMEOUT: Duration = Duration::from_secs(5);
+/// How long sharing rests after Spotify refuses it without naming a time. Doubles up to an hour.
+const REST: Duration = Duration::from_secs(5 * 60);
+const LONGEST_REST: Duration = Duration::from_secs(60 * 60);
 const RESOLVER: &str = "https://apresolve.spotify.com/?type=dealer-g2&type=spclient";
 type Result<T> = std::result::Result<T, Failure>;
 
@@ -42,6 +46,16 @@ enum Failure {
     Network,
     Refused,
     RateLimited(Option<Instant>),
+}
+
+impl From<Failure> for Event {
+    fn from(failure: Failure) -> Self {
+        match failure {
+            Failure::Network => Self::SharingLost,
+            Failure::Refused => Self::SharingRefused,
+            Failure::RateLimited(_) => Self::SharingLimited,
+        }
+    }
 }
 
 pub(super) fn retry_after(value: Option<&str>) -> Option<Instant> {
@@ -880,17 +894,21 @@ async fn listen(
 #[derive(Default)]
 struct RateLimit {
     cooldown: Option<Instant>,
-    rate_without_deadline: bool,
+    refusals: u32,
 }
 impl RateLimit {
     fn can_send(&self) -> bool {
-        !self.rate_without_deadline && self.cooldown.is_none_or(|t| Instant::now() >= t)
+        self.cooldown.is_none_or(|t| Instant::now() >= t)
     }
     fn failed(&mut self, failure: Failure) {
         match failure {
             Failure::RateLimited(Some(until)) => self.cooldown = Some(until),
-            Failure::RateLimited(None) => self.rate_without_deadline = true,
-            _ => {}
+            Failure::RateLimited(None) | Failure::Refused => {
+                let rest = (REST * 2u32.pow(self.refusals.min(4))).min(LONGEST_REST);
+                self.refusals += 1;
+                self.cooldown = Some(Instant::now() + rest);
+            }
+            Failure::Network => {}
         }
     }
 }
@@ -901,7 +919,6 @@ struct Inner {
     // Last real audio snapshot, even if a request was skipped or failed.
     observed: Option<Playback>,
     rate: RateLimit,
-    blocked: bool,
     /// Whether this run has registered, or tried to, since sharing was turned on.
     tried: bool,
 }
@@ -948,13 +965,22 @@ impl Inner {
             .filter(|s| &s.identity == identity && s.alive.load(Ordering::SeqCst))
     }
     fn allowed(&self) -> bool {
-        !self.blocked && self.rate.can_send()
+        self.rate.can_send()
     }
+    /// A connection that couldn't take a report is given up, so the next try starts a new one.
     fn failed(&mut self, failure: Failure) {
-        if matches!(failure, Failure::Refused) {
-            self.blocked = true;
+        if let Some(session) = &self.session {
+            session.alive.store(false, Ordering::SeqCst);
+            session.listener.abort();
         }
         self.rate.failed(failure);
+    }
+    /// Saying goodbye often fails because that sign-in has just ended, which says nothing about
+    /// the next one. Only a rate limit carries over.
+    fn goodbye_failed(&mut self, failure: Failure) {
+        if matches!(failure, Failure::RateLimited(_)) {
+            self.rate.failed(failure);
+        }
     }
     fn action(&mut self, playback: Option<&Playback>, reconnect: bool) -> UpdateAction {
         let real_play = playback.is_some_and(|p| {
@@ -988,7 +1014,7 @@ impl Inner {
             if self.rate.can_send()
                 && let Err(e) = session.stop().await
             {
-                self.failed(e);
+                self.goodbye_failed(e);
             }
             if self.rate.can_send() {
                 if let Err(e) = request(authenticated(
@@ -997,7 +1023,7 @@ impl Inner {
                 ))
                 .await
                 {
-                    self.failed(e);
+                    self.goodbye_failed(e);
                 }
             }
         }
@@ -1178,8 +1204,12 @@ impl Reporter {
             }
             .await;
             match setup {
-                Ok(session) => inner.session = Some(session),
+                Ok(session) => {
+                    state.playback_limit.event(Event::SharingOn);
+                    inner.session = Some(session);
+                }
                 Err(e) => {
+                    state.playback_limit.event(e.into());
                     inner.failed(e);
                     return false;
                 }
@@ -1255,8 +1285,12 @@ impl Reporter {
         } else {
             Ok(())
         };
-        if let Err(e) = result {
-            inner.failed(e);
+        match result {
+            Ok(()) => inner.rate.refusals = 0,
+            Err(e) => {
+                state.playback_limit.event(e.into());
+                inner.failed(e);
+            }
         }
         inner.connected()
     }
@@ -1595,7 +1629,7 @@ mod tests {
         inner.failed(Failure::Network);
         assert_eq!(inner.action(Some(&seek), false), UpdateAction::Ignore);
         assert!(inner.session.is_some()); // Still available for cleanup.
-        assert!(!inner.blocked);
+        assert!(inner.allowed());
         let mut next = seek;
         next.source += 1;
         assert_eq!(inner.action(Some(&next), false), UpdateAction::Register);
@@ -1620,6 +1654,55 @@ mod tests {
         inner.failed(Failure::Refused);
         next.source += 1;
         assert_eq!(inner.action(Some(&next), false), UpdateAction::Ignore);
+        assert_eq!(inner.action(Some(&next), true), UpdateAction::Ignore);
+        // A refusal used to switch sharing off until Marble was restarted.
+        inner.rate.cooldown = Some(Instant::now());
+        assert_eq!(inner.action(Some(&next), true), UpdateAction::Register);
+    }
+
+    #[tokio::test]
+    async fn a_sign_in_that_ran_out_does_not_stop_the_next_one_from_sharing() {
+        let server = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = server.local_addr().unwrap();
+        tokio::spawn(async move {
+            while let Ok((mut stream, _)) = server.accept().await {
+                let mut request = [0; 4096];
+                let _ = stream.read(&mut request).await;
+                let _ = stream
+                    .write_all(b"HTTP/1.1 401 Unauthorized\r\ncontent-length: 0\r\nconnection: close\r\n\r\n")
+                    .await;
+            }
+        });
+        let p = sample();
+        let mut session = test_session(&p, Arc::new(AtomicBool::new(true)));
+        session.http = Client::builder().no_proxy().build().unwrap();
+        session.url = format!("http://{address}/connect-state/v1/devices/test-device");
+        let mut inner = Inner {
+            session: Some(session),
+            ..Default::default()
+        };
+        inner.remove().await;
+        assert!(inner.session.is_none());
+        assert_eq!(inner.action(Some(&p), false), UpdateAction::Register);
+    }
+
+    #[tokio::test]
+    async fn a_failed_report_starts_over_and_refusals_rest_longer_each_time() {
+        let p = sample();
+        let mut inner = Inner {
+            session: Some(test_session(&p, Arc::new(AtomicBool::new(true)))),
+            ..Default::default()
+        };
+        assert_eq!(inner.action(Some(&p), false), UpdateAction::Report);
+        inner.failed(Failure::Network);
+        assert!(!inner.connected());
+        assert_eq!(inner.action(Some(&p), true), UpdateAction::Register);
+        let mut rest = || {
+            inner.rate.failed(Failure::RateLimited(None));
+            inner.rate.cooldown.unwrap() - Instant::now()
+        };
+        let waits: Vec<_> = (0..7).map(|_| rest().as_secs().div_ceil(60)).collect();
+        assert_eq!(waits, [5, 10, 20, 40, 60, 60, 60]);
     }
 
     #[tokio::test]
