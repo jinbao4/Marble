@@ -95,8 +95,9 @@ pub async fn credits(state: State<'_, AppState>, uri: String) -> Result<Credits>
             .pathfinder_as(
                 &identity,
                 "queryTrackCreditsGroupedModal",
-                "f135fb9be58a72d041ab5d214d817021a272405d883860468e2627afb01a3ca9",
-                json!({"trackUri":uri,"contributorsLimit":100,"contributorsOffset":offset}),
+                "c5ac6204bd7548b8c191923166af82bd119ae3ac6d775354d56ed0dbe54bba3d",
+                json!({"trackUri":uri,"contributorsLimit":100,"contributorsOffset":offset,
+                    "enableAiDisclosure":false}),
             )
             .await?;
         let song = &doc["data"]["trackUnion"];
@@ -242,7 +243,7 @@ pub async fn radio(state: State<'_, AppState>, uri: String) -> Result<library::P
 }
 
 const BROWSE_ALL: &str = "dbd8b55e09a58afc52eab438bc228ba28fd72ac2f2148c6c26354980e4579001";
-const BROWSE_PAGE: &str = "f5c4e6d668f5716464a231c1cc8b22c1cbf6ad68b09929fd7de813a30581298b";
+const BROWSE_PAGE: &str = "b59fec47e2f28e739e0932e3213132c4feea2d7b0c931872d7d636e83f9d4796";
 
 fn colour(v: &Value) -> String {
     let hex = text(v).unwrap_or("").trim_start_matches('#');
@@ -304,6 +305,7 @@ async fn browse(state: &AppState, uri: Option<&str>) -> Result<(Value, Vec<Value
             "browseEndUserIntegration":"INTEGRATION_WEB_PLAYER"});
         if let Some(id) = uri {
             vars["uri"] = id.into();
+            vars["includeEpisodeContentRatingsV2"] = false.into();
         }
         let doc = state.pathfinder_as(&identity, op, hash, vars).await?;
         let page = &doc["data"][key];

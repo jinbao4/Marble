@@ -9,7 +9,7 @@ use std::collections::HashSet;
 use tauri::State;
 
 const SEARCH: &str = "0195d9f61b43606d490bca64c3456e3593528cea6cc05c7e822c7c42beed0f4e";
-const SHOW: &str = "b475447846f37cc426add800b995a7859c169c53c72b62de6338c0c40a5dacea";
+const SHOW: &str = "7bf63b90dd8f0390e0973bf9ad40ee340732153ee45d942d251183aaa35d4714";
 const EPISODES: &str = "3539d746cf882f3909660de40b4ef472b3f5893a0761d617c282541de5d412c5";
 const PAGE: usize = 50;
 

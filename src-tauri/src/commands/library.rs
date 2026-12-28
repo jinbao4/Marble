@@ -60,7 +60,7 @@ async fn folder_entries(state: &AppState, path: &[Link]) -> Result<Vec<Entry>> {
         let response = state
             .pathfinder(
                 "libraryV3",
-                "390c78e5b951029bad359785e69b07b536a509c581cbcd0aded5e5067f187455",
+                "83c39c86ce0bd2f045ba068154ef1bf7a75483951fa1c7f1bf28a77b9540f38c",
                 json!({
                     "filters": [], "order": null, "textFilter": "", "features": ["LIKED_SONGS"],
                     "limit": 50, "offset": offset, "flatten": false, "expandedFolders": [],
@@ -126,8 +126,9 @@ pub async fn playlist_tracks(state: State<'_, AppState>, uri: String) -> Result<
         let response = state
             .pathfinder(
                 "fetchPlaylist",
-                "21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf",
-                json!({"uri": uri,"offset":offset,"limit":100,"enableWatchFeedEntrypoint":false}),
+                "5c94045b048151be305a86df3e5c339309cbe07082e2f7975dbf14b055b06e6b",
+                json!({"uri": uri,"offset":offset,"limit":100,"enableWatchFeedEntrypoint":false,
+                    "includeEpisodeContentRatingsV2":false}),
             )
             .await?;
         let data = &response["data"]["playlistV2"];
@@ -178,12 +179,13 @@ pub async fn daily_mixes(state: State<'_, AppState>) -> Result<Vec<Playlist>> {
         let page = state
             .pathfinder(
                 "browsePage",
-                "f5c4e6d668f5716464a231c1cc8b22c1cbf6ad68b09929fd7de813a30581298b",
+                "b59fec47e2f28e739e0932e3213132c4feea2d7b0c931872d7d636e83f9d4796",
                 json!({
                     "uri": "spotify:page:0JQ5DAt0tbjZptfcdMSKl3",
                     "pagePagination": {"offset": offset, "limit": 20},
                     "sectionPagination": {"offset": 0, "limit": 20},
-                    "browseEndUserIntegration": "INTEGRATION_WEB_PLAYER"
+                    "browseEndUserIntegration": "INTEGRATION_WEB_PLAYER",
+                    "includeEpisodeContentRatingsV2": false
                 }),
             )
             .await?;
