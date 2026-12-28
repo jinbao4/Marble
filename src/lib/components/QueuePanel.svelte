@@ -10,6 +10,7 @@
 	import { Button } from "$lib/components/ui/button";
 	import { blocks } from "$lib/blocks.svelte";
 	import { formatTime } from "$lib/lrc";
+	import { card, fadeEnd } from "$lib/look";
 	import { player } from "$lib/player.svelte";
 	import { ui } from "$lib/ui.svelte";
 	import type { Track } from "$lib/types";
@@ -60,7 +61,7 @@
 		<h3 class="text-muted-foreground mb-2 short:mb-1 text-xs font-medium">
 			{player.parked ? "Ready to play" : player.retrySeconds ? "Waiting for Spotify" : active ? "Now playing" : "Paused"}
 		</h3>
-		<button class="bg-accent hover:bg-muted focus-visible:ring-ring/50 flex w-full items-center gap-3 rounded-lg p-2 pr-3 text-left outline-none focus-visible:ring-3"
+		<button class="{card} focus-visible:ring-ring/50 flex w-full items-center gap-3 rounded-xl p-2 pr-3 text-left outline-none focus-visible:ring-3"
 			aria-label={`${active ? "Pause" : "Play"} ${current.title}`} onclick={() => player.send({ action: "toggle" })}>
 			<Artwork small src={current.artwork} class="size-12 short:size-10" />
 			{@render label(current)}
@@ -78,7 +79,7 @@
 		</div>
 	</div>
 	{#if upcoming.length}
-		<ol bind:this={list} aria-label="Up next" class="min-h-0 flex-1 overflow-y-auto px-2 pb-4">
+		<ol bind:this={list} aria-label="Up next" class="min-h-0 flex-1 overflow-y-auto px-2 pb-8 {fadeEnd}">
 			{#each upcoming as { item, at } (item.id)}
 				<li class="hover:bg-accent focus-within:bg-accent flex items-center gap-1 rounded-lg pr-1 {blocks.has(item.track) ? 'opacity-45' : ''}">
 					<button

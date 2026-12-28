@@ -7,6 +7,7 @@
 	import { Button } from "$lib/components/ui/button";
 	import { Input } from "$lib/components/ui/input";
 	import { findNamed } from "$lib/finder";
+	import { fadeEnd } from "$lib/look";
 	import { playlistCache } from "$lib/playlistCache";
 	import { playlistEdits } from "$lib/playlistEdits.svelte";
 	import { choices, missingFrom } from "$lib/playlistRows";
@@ -76,7 +77,7 @@
 <Dialog.Root bind:open={() => !!asked, setOpen}>
 	<Dialog.Portal>
 		<Dialog.Overlay class="data-open:animate-in data-closed:animate-out data-open:fade-in-0 data-closed:fade-out-0 fixed inset-0 z-50 bg-black/50 duration-150" />
-		<Dialog.Content class="data-open:animate-in data-closed:animate-out data-open:fade-in-0 data-closed:fade-out-0 data-open:zoom-in-95 data-closed:zoom-out-95 bg-popover text-popover-foreground ring-foreground/10 fixed top-1/2 left-1/2 z-50 flex max-h-[80vh] w-[min(25rem,calc(100vw-2rem))] -translate-1/2 flex-col overflow-hidden rounded-2xl shadow-2xl ring-1 shadow-black/50 duration-150 outline-none">
+		<Dialog.Content class="data-open:animate-in data-closed:animate-out data-open:fade-in-0 data-closed:fade-out-0 data-open:zoom-in-95 data-closed:zoom-out-95 bg-popover text-popover-foreground ring-foreground/10 fixed top-1/2 left-1/2 z-50 flex max-h-[min(85vh,36rem)] w-[min(25rem,calc(100vw-2rem))] -translate-1/2 flex-col overflow-hidden rounded-2xl shadow-2xl ring-1 shadow-black/50 duration-150 outline-none">
 			<div class="px-5 pt-5 pb-4">
 				<Dialog.Title class="text-xl font-bold tracking-tight">{title}</Dialog.Title>
 				<Dialog.Description class={tracks.length ? "text-muted-foreground truncate text-sm" : "sr-only"}>{tracks.length === 1 ? tracks[0].title : tracks.length ? `${tracks.length} songs` : title}</Dialog.Description>
@@ -104,7 +105,7 @@
 						<Input bind:value={query} aria-label="Find a playlist" placeholder="Find a playlist" autocomplete="off" class="h-9 pl-9" />
 					</div>
 				{/if}
-				<div class="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+				<div class="min-h-0 flex-1 overflow-y-auto px-3 pb-8 {fadeEnd}">
 					{#if !query.trim()}
 						<button class="hover:bg-foreground/10 focus-visible:ring-ring/50 flex w-full items-center gap-3 rounded-lg p-2 text-left text-sm font-medium outline-none focus-visible:ring-3" onclick={() => (naming = true)}>
 							<span class="bg-foreground/10 grid size-10 shrink-0 place-items-center rounded-md"><Plus class="size-4.5" /></span>New playlist

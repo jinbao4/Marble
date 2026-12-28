@@ -31,6 +31,7 @@
 	import { playlistFinder } from "$lib/finder";
 	import { songIndex } from "$lib/songIndex.svelte";
 	import { spotifyData } from "$lib/spotifyData.svelte";
+	import { songFacts } from "$lib/songFacts";
 	import type { Playlist, Track } from "$lib/types";
 
 	const uri = $derived(page.url.searchParams.get("uri") ?? "");
@@ -169,8 +170,8 @@
 	<Button variant="secondary" class="mt-4 px-4" onclick={() => attempt++}>Retry</Button>
 {:else if !playlist}
 	<div role="status" aria-label="Loading playlist">
-		<div class="flex items-end gap-4 @lg:gap-5 @lg:pt-6 short:pt-0">
-			<Skeleton class="{PICTURE} shrink-0 rounded-lg" />
+		<div class="flex items-end gap-4 @lg:gap-6 @lg:pt-6 short:pt-0">
+			<Skeleton class="{PICTURE} shrink-0 rounded-xl" />
 			<div class="flex-1 space-y-3"><Skeleton class="h-10 w-1/2" /><Skeleton class="h-4 w-1/3" /></div>
 		</div>
 		<div class="mt-10">
@@ -186,7 +187,7 @@
 	<div class="@container" bind:clientWidth={width}>
 		<DetailHeader image={playlist.image} kind="Playlist" title={playlist.name}>
 			{#if playlist.description}<p class="line-clamp-2 text-foreground/75 mb-2 text-sm">{playlist.description}</p>{/if}
-			<p class="text-sm font-medium">{tracks.length} {tracks.length === 1 ? "song" : "songs"}</p>
+			<p class="text-sm font-medium">{songFacts(tracks).join(" · ")}</p>
 		</DetailHeader>
 		{#if tracks.length}
 			<div class="my-5 flex flex-wrap items-center gap-2 short:my-4">

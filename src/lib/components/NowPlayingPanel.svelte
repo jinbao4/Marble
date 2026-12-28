@@ -31,25 +31,25 @@
 
 	{#if track}
 		<!-- The artwork leaves room for the song's name under it. A video keeps the full width and is cut shorter. -->
-		<div class={video ? "contents" : "w-full max-w-[max(6rem,100dvh-22rem)] shrink-0"}>
+		<div class={video ? "contents" : "mx-auto w-full max-w-[max(6rem,100dvh-20rem)] shrink-0"}>
 			<CoverVideo
 				bind:showing={video}
-				class="rounded-lg"
+				class="rounded-xl shadow-xl shadow-black/30"
 				videoClass="aspect-[3/4] max-h-[max(10rem,100dvh-22rem)] shrink-0 {fade ? '-mx-4 -mt-14 short:-mt-12 -mb-8 rounded-none bg-transparent [mask-repeat:no-repeat] [mask-image:linear-gradient(#000_50%,#000b_70%,#0005_85%,#0000)]' : 'w-full'}"
 			/>
 		</div>
 
 		<div class="relative mt-4">
 			<div class="flex items-center justify-between gap-2">
-				<p class="min-w-0 text-xl font-semibold tracking-tight wrap-anywhere">{track.title}</p>
+				<p class="min-w-0 text-xl leading-tight font-bold tracking-tight wrap-anywhere">{track.title}</p>
 				<QueueActions {track} />
 			</div>
-			<p class="text-muted-foreground"><SongBadges {track} /><ArtistLinks {track} /></p>
+			<p class="text-muted-foreground mt-1"><SongBadges {track} /><ArtistLinks {track} /></p>
 		</div>
 
 		{#if !track.uri.startsWith("spotify:episode:")}
 			{#if page.url.pathname !== "/lyrics"}
-				<div data-card class="bg-foreground/5 mt-5 rounded-lg p-4">
+				<div data-card class="bg-foreground/[0.07] mt-5 rounded-xl p-4">
 					<p class="mb-3 text-sm font-semibold">Lyrics</p>
 					<Lyrics class="max-h-72 text-xl" />
 				</div>

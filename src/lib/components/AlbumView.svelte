@@ -4,6 +4,7 @@
 	import PageActions from "$lib/components/PageActions.svelte";
 	import PlayAll from "$lib/components/PlayAll.svelte";
 	import TrackRows from "$lib/components/TrackRows.svelte";
+	import { songFacts } from "$lib/songFacts";
 	import { TrackSet } from "$lib/trackSet.svelte";
 	import type { AlbumDetail } from "$lib/types";
 
@@ -11,12 +12,7 @@
 
 	const album = $derived(detail.album);
 	const set = new TrackSet(() => ({ uri: detail.album.uri, tracks: detail.tracks }));
-	const minutes = $derived(Math.round(detail.tracks.reduce((sum, t) => sum + t.durationMs, 0) / 60000));
-	const facts = $derived([
-		album.year,
-		`${detail.tracks.length} ${detail.tracks.length === 1 ? "song" : "songs"}`,
-		minutes >= 60 ? `${Math.floor(minutes / 60)} hr ${minutes % 60} min` : `${Math.max(1, minutes)} min`,
-	].filter(Boolean).map((fact) => fact!.replaceAll(" ", "\u00a0")));
+	const facts = $derived([album.year, ...songFacts(detail.tracks)].filter(Boolean));
 </script>
 
 <DetailHeader image={album.image} kind={album.kind} title={album.name}>

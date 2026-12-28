@@ -2,6 +2,7 @@
 	import DetailHeader from "$lib/components/DetailHeader.svelte";
 	import PlayAll from "$lib/components/PlayAll.svelte";
 	import TrackRows from "$lib/components/TrackRows.svelte";
+	import { songFacts } from "$lib/songFacts";
 	import { TrackSet } from "$lib/trackSet.svelte";
 	import type { Playlist, Track } from "$lib/types";
 
@@ -11,7 +12,7 @@
 
 <DetailHeader image={detail.playlist.image} kind="Radio" title={detail.playlist.name}>
 	{#if detail.playlist.description}<p class="text-foreground/75 line-clamp-2 text-sm">{detail.playlist.description}</p>{/if}
-	<p class="mt-2 text-sm font-medium">{detail.tracks.length} {detail.tracks.length === 1 ? "song" : "songs"}</p>
+	<p class="mt-2 text-sm font-medium">{songFacts(detail.tracks).join(" · ")}</p>
 </DetailHeader>
 
 {#if detail.tracks.length}

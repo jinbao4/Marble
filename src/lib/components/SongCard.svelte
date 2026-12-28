@@ -5,6 +5,7 @@
 	import ArtistLinks from "$lib/components/ArtistLinks.svelte";
 	import Artwork from "$lib/components/Artwork.svelte";
 	import SongBadges from "$lib/components/SongBadges.svelte";
+	import { card } from "$lib/look";
 	import { player } from "$lib/player.svelte";
 	import type { Track } from "$lib/types";
 
@@ -12,7 +13,7 @@
 	const active = $derived(player.now?.track.uri === track.uri);
 </script>
 
-<div data-card class="bg-accent hover:bg-muted flex min-w-0 items-center rounded-lg pr-1">
+<div data-card class="group/card flex min-w-0 items-center rounded-lg pr-1 {card}">
 <!-- The button covers the card. The names sit on top of it, so they can be links. -->
 <div class="group relative flex min-w-0 flex-1 items-center gap-3 overflow-hidden rounded-lg">
 	<button
@@ -28,5 +29,5 @@
 	</span>
 	<Play class="pointer-events-none hidden size-4 shrink-0 fill-current group-hover:block group-focus-within:block" aria-hidden="true" />
 </div>
-<QueueActions {track} />
+<QueueActions {track} class="opacity-0 group-focus-within/card:opacity-100 group-hover/card:opacity-100 data-[state=open]:opacity-100" />
 </div>

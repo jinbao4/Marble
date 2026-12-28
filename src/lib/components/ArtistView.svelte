@@ -30,7 +30,7 @@
 
 {#if detail.popular.length}
 	<PlayAll {set} name={detail.artist.name}><PageActions uri={detail.artist.uri} name={detail.artist.name} item={detail.artist} /></PlayAll>
-	<h2 class="mb-3 text-xl font-semibold tracking-tight">Popular</h2>
+	<h2 class="mb-3 text-xl font-bold tracking-tight">Popular</h2>
 	<TrackRows {set} limit={all ? 10 : 5} />
 	{#if detail.popular.length > 5}
 		<Button variant="ghost" class="text-muted-foreground mt-2" onclick={() => (all = !all)}>
@@ -42,7 +42,7 @@
 {#each sections as { title, albums } (title)}
 	{#if albums.length}
 		<section class="mt-8 @3xl:mt-10">
-			<h2 class="mb-1 text-xl font-semibold tracking-tight">{title}</h2>
+			<h2 class="mb-1 text-xl font-bold tracking-tight">{title}</h2>
 			<div class="-mx-3 grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] @3xl:grid-cols-[repeat(auto-fill,minmax(10rem,1fr))]">
 				{#each albums as album (album.uri)}<AlbumTile {album} />{/each}
 			</div>
@@ -52,21 +52,21 @@
 
 {#if detail.appearsOn?.length}
 	<section class="mt-8 @3xl:mt-10">
-		<h2 class="mb-1 text-xl font-semibold tracking-tight">Appears on</h2>
+		<h2 class="mb-1 text-xl font-bold tracking-tight">Appears on</h2>
 		<OneLine items={detail.appearsOn}>{#snippet tile(album)}<AlbumTile {album} by />{/snippet}</OneLine>
 	</section>
 {/if}
 
 {#if detail.related?.length}
 	<section class="mt-8 @3xl:mt-10">
-		<h2 class="mb-1 text-xl font-semibold tracking-tight">Similar artists</h2>
+		<h2 class="mb-1 text-xl font-bold tracking-tight">Similar artists</h2>
 		<OneLine items={detail.related}>{#snippet tile(artist)}<ArtistTile {artist} />{/snippet}</OneLine>
 	</section>
 {/if}
 
 {#if detail.about}
 	<section class="mt-8 max-w-prose @3xl:mt-10">
-		<h2 class="mb-2 text-xl font-semibold tracking-tight">About</h2>
+		<h2 class="mb-2 text-xl font-bold tracking-tight">About</h2>
 		<p class="text-muted-foreground text-sm leading-relaxed whitespace-pre-line {more ? '' : 'line-clamp-4'}">{detail.about}</p>
 		{#if detail.about.length > 280}<Button variant="ghost" class="text-muted-foreground mt-2 -ml-2.5" onclick={() => (more = !more)}>{more ? "Show less" : "Read more"}</Button>{/if}
 	</section>

@@ -26,7 +26,7 @@
 	</a>
 {/if}
 {#if ready("genres")}
-	<h2 class="mt-8 mb-3 text-xl font-semibold tracking-tight">Browse all</h2>
+	<h2 class="mt-8 mb-3 text-xl font-bold tracking-tight">Browse all</h2>
 	{#if error}
 		<p role="alert" class="text-muted-foreground text-sm">{error}</p>
 	{:else}

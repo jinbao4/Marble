@@ -79,7 +79,7 @@
 {/if}
 {#if row >= 0}
 	{#if row > 0}<Menu.Item disabled={playlistEdits.busy} onSelect={() => void playlistEdits.move(list, track, 0)}><ArrowUpToLine />Move to top</Menu.Item>{/if}
-	<Menu.Item disabled={playlistEdits.busy} onSelect={() => void playlistEdits.remove(list, track)}><Trash2 />Remove from this playlist</Menu.Item>
+	<Menu.Item disabled={playlistEdits.busy} onSelect={() => void playlistEdits.remove(list, track)}><Trash2 />Remove from playlist</Menu.Item>
 {/if}
 {#if artists.length || track.albumUri || (song && (ready("radio") || ready("credits")))}
 	<Menu.Separator />

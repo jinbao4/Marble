@@ -15,6 +15,7 @@
 	import { folderLook } from "$lib/folderLook.svelte";
 	import { page } from "$app/state";
 	import Library from "@lucide/svelte/icons/library";
+	import Volume2 from "@lucide/svelte/icons/volume-2";
 	import Trash2 from "@lucide/svelte/icons/trash-2";
 	import ChevronRight from "@lucide/svelte/icons/chevron-right";
 	import Folder from "@lucide/svelte/icons/folder";
@@ -26,6 +27,7 @@
 	import { Skeleton } from "$lib/components/ui/skeleton";
 	import { libraryRows, savedOpenFolders, toggleFolder } from "$lib/folders";
 	import { localFiles } from "$lib/localFiles.svelte";
+	import { fadeEnd } from "$lib/look";
 	import { player } from "$lib/player.svelte";
 	import { recents } from "$lib/recents.svelte";
 	import { spotifyData } from "$lib/spotifyData.svelte";
@@ -55,10 +57,11 @@
 
 {#snippet item(image: string | null, title: string, subtitle: string, active: boolean, round = false)}
 	{#if !compact}<Artwork small src={image} class="{cover} {round ? 'rounded-full' : ''}" />{/if}
-	<span class={slim ? "sr-only" : "min-w-0"}>
+	<span class={slim ? "sr-only" : "min-w-0 flex-1"}>
 		<span class="block truncate text-sm font-medium {active ? 'text-primary' : ''}">{title}</span>
 		{#if !compact}<span class="text-muted-foreground block truncate text-xs">{subtitle}</span>{/if}
 	</span>
+	{#if active && !slim && player.now?.playing}<Volume2 class="text-primary size-4 shrink-0" aria-label="Playing" />{/if}
 {/snippet}
 
 {#snippet folderIcon(open: boolean, size: string)}
@@ -84,7 +87,7 @@
 		</div>
 	{/if}
 
-	<div class="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-2 pb-2">
+	<div class="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-2 pb-8 {fadeEnd}">
 		{#if preferences.values.showLocalFiles}
 			<label title="Add local files" class="{row} {slim ? 'justify-center' : ''} relative cursor-pointer text-sm font-medium focus-within:ring-2">
 				<FolderOpen class="size-5 shrink-0" /><span class={slim ? "sr-only" : ""}>Add local files</span>

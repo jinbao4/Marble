@@ -17,7 +17,7 @@
 		{#each detail.sections as { title, playlists }, i (i)}
 			{#if playlists.length}
 				<section class="mt-8 @3xl:mt-10">
-					<h2 class="mb-1 text-xl font-semibold tracking-tight">{title}</h2>
+					<h2 class="mb-1 text-xl font-bold tracking-tight">{title}</h2>
 					<div class="-mx-3 grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] @3xl:grid-cols-[repeat(auto-fill,minmax(10rem,1fr))]">
 						{#each playlists as playlist (playlist.uri)}<PlaylistTile {playlist} subtitle={playlist.description} />{/each}
 					</div>

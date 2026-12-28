@@ -5,6 +5,7 @@
 	import { playTrack, prepareTrack } from "$lib/actions";
 	import ArtistLinks from "$lib/components/ArtistLinks.svelte";
 	import Artwork from "$lib/components/Artwork.svelte";
+	import { tileCover } from "$lib/look";
 	import { player } from "$lib/player.svelte";
 	import type { Track } from "$lib/types";
 
@@ -14,7 +15,7 @@
 
 <div class="group/card relative min-w-0">
 <!-- The button covers the card. The names sit on top of it, so they can be links. -->
-<div class="group hover:bg-accent relative flex w-full min-w-0 flex-col gap-3 rounded-xl p-3 transition-colors duration-200">
+<div class="group hover:bg-foreground/[0.06] relative flex w-full min-w-0 flex-col gap-3 rounded-xl p-3 transition-colors duration-200">
 	<button
 		class="focus-visible:ring-ring/50 absolute inset-0 rounded-xl outline-none focus-visible:ring-3"
 		aria-label={`Play ${track.title} by ${track.artist}${track.explicit ? ", explicit" : ""}`}
@@ -22,7 +23,7 @@
 		onclick={() => playTrack(track)}
 	></button>
 	<span class="pointer-events-none relative block w-full">
-		<Artwork src={track.artwork} class="w-full rounded-lg" />
+		<Artwork src={track.artwork} class="{tileCover} rounded-lg" />
 		<span
 			class="bg-primary text-primary-foreground absolute right-2 bottom-2 grid size-10 place-items-center rounded-lg opacity-0 shadow-md transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100"
 			aria-hidden="true"

@@ -17,7 +17,7 @@
 		full: "inset-0 opacity-(--ambience-opacity)",
 		panel: "inset-0 opacity-[calc(var(--ambience-opacity)*0.75)] [mask-image:linear-gradient(#000,#0007)]",
 		bar: "inset-0 opacity-[calc(var(--ambience-opacity)*0.4)] [mask-image:linear-gradient(#0000,#0003_25%,#0009_55%,#000)]",
-		top: "inset-x-0 top-0 h-[34rem] opacity-[calc(var(--ambience-opacity)*0.4)] [mask-image:linear-gradient(#000,#000b_20%,#0007_40%,#0004_58%,#0002_74%,#00000009_88%,#0000)]",
+		top: "inset-x-0 top-0 h-[34rem] opacity-[calc(var(--ambience-opacity)*0.55)] [mask-image:linear-gradient(#000,#000b_20%,#0007_40%,#0004_58%,#0002_74%,#00000009_88%,#0000)]",
 	};
 
 	// Soft blobs that drift like wax in a lava lamp. Each takes its colour from one

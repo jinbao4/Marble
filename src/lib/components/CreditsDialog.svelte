@@ -54,7 +54,7 @@
 					<p class="text-muted-foreground text-sm">Spotify has no credits for this song.</p>
 				{:else}
 					{#if found.ai}
-						<section class="bg-accent rounded-lg p-3">
+						<section class="bg-foreground/[0.07] rounded-xl p-3.5">
 							<h3 class="text-sm font-medium">{found.ai.label}</h3>
 							{#if found.ai.summary}<p class="text-muted-foreground mt-0.5 text-sm">{found.ai.summary}</p>{/if}
 						</section>
@@ -76,7 +76,7 @@
 					{#if found.sources.length}<p class="text-muted-foreground text-xs">Source: {found.sources.join(", ")}</p>{/if}
 				{/if}
 			</div>
-			<div class="px-6 pt-4 pb-6"><Button class="w-full" size="lg" variant="secondary" onclick={close}>Close</Button></div>
+			<div class="px-6 pt-4 pb-6"><Button class="bg-foreground/10! hover:bg-foreground/15! w-full" size="lg" variant="ghost" onclick={close}>Close</Button></div>
 		</Dialog.Content>
 	</Dialog.Portal>
 </Dialog.Root>

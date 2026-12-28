@@ -72,7 +72,7 @@
 </DetailHeader>
 <div class="mt-4 flex"><PageActions uri={show.uri} name={show.name} /></div>
 
-<h2 class="mt-8 mb-1 text-xl font-semibold tracking-tight">Episodes{total !== null ? ` · ${total.toLocaleString()}` : ""}</h2>
+<h2 class="mt-8 mb-1 text-xl font-bold tracking-tight">Episodes{total !== null ? ` · ${total.toLocaleString()}` : ""}</h2>
 <p class="text-muted-foreground mb-4 text-sm">Marble plays public audio from the publisher. For other episodes, use Open in Spotify.</p>
 <ol>
 	{#each episodes as ep, i (ep.uri)}

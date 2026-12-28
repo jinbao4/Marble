@@ -15,6 +15,7 @@
 	import { home } from "$lib/home.svelte";
 	import type { HomePart } from "$lib/homeLayout";
 	import { releases } from "$lib/releases.svelte";
+	import { card } from "$lib/look";
 	import { player } from "$lib/player.svelte";
 	import { playlistPlays } from "$lib/playlistPlays";
 	import { recents } from "$lib/recents.svelte";
@@ -47,9 +48,9 @@
 
 <div bind:clientWidth={width} class="-mx-3"></div>
 
-<h1 class="text-2xl font-bold tracking-tight @sm:text-3xl">{greeting}</h1>
+<h1 class="text-2xl font-extrabold tracking-tight @sm:text-3xl @3xl:text-4xl">{greeting}</h1>
 
-{#snippet heading(title: string)}<h2 class="mb-3 text-xl font-semibold tracking-tight">{title}</h2>{/snippet}
+{#snippet heading(title: string)}<h2 class="mb-3 text-xl font-bold tracking-tight">{title}</h2>{/snippet}
 
 {#snippet top()}
 	{#if playlists.length}
@@ -58,10 +59,10 @@
 				<a
 					href={`/playlist?uri=${encodeURIComponent(playlist.uri)}`}
 					data-card
-					class="bg-accent hover:bg-muted focus-visible:ring-ring/50 flex min-w-0 items-center gap-3 overflow-hidden rounded-lg pr-3 transition-colors duration-200 outline-none focus-visible:ring-3"
+					class="{card} focus-visible:ring-ring/50 flex min-w-0 items-center gap-3 overflow-hidden rounded-lg pr-3 outline-none focus-visible:ring-3"
 				>
 					<Artwork src={playlist.image} class="size-14 rounded-none" />
-					<span class="line-clamp-2 text-sm leading-tight font-medium wrap-anywhere">{playlist.name}</span>
+					<span class="line-clamp-2 text-sm leading-tight font-medium wrap-anywhere {player.playlistUri === playlist.uri ? 'text-primary' : ''}">{playlist.name}</span>
 				</a>
 			{/each}
 		</div>
@@ -92,7 +93,7 @@
 {#snippet fresh()}
 	{#if releases.list.length}
 		<section class={section}>
-			<h2 class="mb-1 text-xl font-semibold tracking-tight">New from artists you follow</h2>
+			<h2 class="mb-1 text-xl font-bold tracking-tight">New from artists you follow</h2>
 			<OneLine items={releases.list}>{#snippet tile(album)}<AlbumTile {album} by />{/snippet}</OneLine>
 		</section>
 	{/if}
@@ -114,7 +115,7 @@
 {#snippet played()}
 	<section class={section}>
 		{#if recent.length}
-			<h2 class="mb-1 text-xl font-semibold tracking-tight">
+			<h2 class="mb-1 text-xl font-bold tracking-tight">
 				<a href="/recent" class="group focus-visible:ring-ring/50 inline-flex items-center gap-1 rounded-md outline-none focus-visible:ring-3">
 					Recently played
 					<ChevronRight class="text-muted-foreground group-hover:text-foreground size-5 transition duration-200 group-hover:translate-x-0.5" />
@@ -137,7 +138,7 @@
 {#snippet more()}
 	{#if rest.length}
 		<section class={section}>
-			<h2 class="mb-1 text-xl font-semibold tracking-tight">More of your playlists</h2>
+			<h2 class="mb-1 text-xl font-bold tracking-tight">More of your playlists</h2>
 			<OneLine items={rest} lines={2}>{#snippet tile(playlist)}<PlaylistTile {playlist} />{/snippet}</OneLine>
 		</section>
 	{/if}

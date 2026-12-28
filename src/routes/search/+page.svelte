@@ -21,6 +21,7 @@
 	import { Button } from "$lib/components/ui/button";
 	import { namesArtist, tidy } from "$lib/cleanSearch";
 	import { spotifyData } from "$lib/spotifyData.svelte";
+	import TopResult from "$lib/components/TopResult.svelte";
 	import type { SearchResults } from "$lib/types";
 	import { ui } from "$lib/ui.svelte";
 
@@ -31,9 +32,13 @@
 	const results = $derived(found && tidy(found.results, mine, preferences.values.hideExplicitSearch));
 	const artistFirst = $derived(!!found && namesArtist(found.query, found.results));
 	const nothing = $derived(!!results && !results.songs.length && !results.artists.length && !results.albums.length && !results.playlists.length);
-	const FEW = 8;
+	// The best match gets its own box: the artist they named, or else the first song.
+	const top = $derived(!results ? null : artistFirst ? results.artists[0] : results.songs[0] ?? null);
+	const songs = $derived(results?.songs.filter((track) => track.uri !== top?.uri) ?? []);
+	const artists = $derived(results?.artists.filter((artist) => artist.uri !== top?.uri) ?? []);
+	const FEW = 4;
 	let all = $state(false);
-	const heading = "mb-1 text-xl font-semibold tracking-tight";
+	const heading = "mb-1 text-xl font-bold tracking-tight";
 	let error = $state<string | null>(null);
 	let loading = $state(false);
 
@@ -76,19 +81,12 @@
 	});
 </script>
 
-{#snippet artists(list: SearchResults["artists"])}
-	<section>
-		<h2 class={heading}>Artists</h2>
-		<OneLine items={list}>{#snippet tile(artist)}<ArtistTile {artist} />{/snippet}</OneLine>
-	</section>
-{/snippet}
+<h1 class={query.trim() ? "sr-only" : "mb-4 text-3xl font-extrabold tracking-tight"}>Search</h1>
 
-<h1 class="text-3xl font-bold tracking-tight">Search</h1>
-
-<div class="mt-4 flex gap-2" role="group" aria-label="Search type">
+<div class="flex gap-2" role="group" aria-label="Search type">
 	{#each ["Music", "Podcasts"] as kind}
 		<button
-			class="bg-accent aria-pressed:bg-foreground aria-pressed:text-background hover:bg-muted rounded-lg px-4 py-1.5 text-sm font-medium"
+			class="bg-foreground/[0.08] aria-pressed:bg-foreground aria-pressed:text-background hover:bg-foreground/[0.14] rounded-lg px-4 py-1.5 text-sm font-medium transition-colors duration-200"
 			aria-pressed={ui.podcastSearch === (kind === "Podcasts")}
 			onclick={() => ui.podcastSearch = kind === "Podcasts"}>{kind}</button>
 	{/each}
@@ -115,38 +113,50 @@
 	<p class="text-muted-foreground mt-6 text-sm">Nothing found.</p>
 {:else}
 	<div class="mt-5 space-y-8 transition-opacity duration-200 @3xl:space-y-10 {loading ? 'opacity-60' : ''}">
-		{#if artistFirst}{@render artists(results.artists)}{/if}
-		{#if results.songs.length}
+		<div class="grid gap-8 {top && songs.length ? '@3xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] @3xl:gap-6' : ''}">
+			{#if top}
+				<section class="min-w-0">
+					<h2 class="mb-3 text-xl font-bold tracking-tight">Top result</h2>
+					<TopResult result={top} />
+				</section>
+			{/if}
+			{#if songs.length}
+				<section class="min-w-0">
+					<h2 class={heading}>Songs</h2>
+					<ul class="-mx-2 mt-2">
+						{#each all ? songs : songs.slice(0, FEW) as track (track.uri)}
+							<li class="hover:bg-accent flex items-center rounded-lg pr-1 {blocks.has(track) ? 'opacity-45' : ''}">
+								<div class="group relative flex min-w-0 flex-1 items-center gap-3 rounded-lg p-2 text-left text-sm">
+									<button class="focus-visible:ring-ring/50 absolute inset-0 rounded-lg outline-none focus-visible:ring-3"
+										aria-label={`Play ${track.title} by ${track.artist}${track.explicit ? ", explicit" : ""}`}
+										{@attach prepareTrack(track)}
+										onclick={() => playTrack(track)}></button>
+									<Artwork small src={track.artwork} class="pointer-events-none size-11" />
+									<span class="pointer-events-none relative min-w-0 flex-1">
+										<span class="block truncate font-medium {player.now?.track.uri === track.uri ? 'text-primary' : ''}">
+											{track.title}
+										</span>
+										<span class="text-muted-foreground block truncate"><SongBadges {track} /><ArtistLinks {track} />{#if track.album}{" · "}<AlbumLink {track} text={track.album} />{/if}</span>
+									</span>
+									<span class="text-muted-foreground pointer-events-none relative hidden tabular-nums @sm:block">{formatTime(track.durationMs)}</span>
+								</div>
+								<LikeButton {track} />
+								<QueueActions {track} />
+							</li>
+						{/each}
+					</ul>
+					{#if songs.length > FEW}
+						<Button variant="ghost" class="text-muted-foreground mt-2 -ml-2.5" onclick={() => (all = !all)}>{all ? "Show less" : "See more"}</Button>
+					{/if}
+				</section>
+			{/if}
+		</div>
+		{#if artists.length}
 			<section>
-				<h2 class={heading}>Songs</h2>
-			<ul class="-mx-2 mt-2">
-				{#each all ? results.songs : results.songs.slice(0, FEW) as track (track.uri)}
-					<li class="hover:bg-accent flex items-center rounded-lg pr-1 {blocks.has(track) ? 'opacity-45' : ''}">
-						<div class="group relative flex min-w-0 flex-1 items-center gap-3 rounded-lg p-2 text-left text-sm">
-							<button class="focus-visible:ring-ring/50 absolute inset-0 rounded-lg outline-none focus-visible:ring-3"
-								aria-label={`Play ${track.title} by ${track.artist}${track.explicit ? ", explicit" : ""}`}
-								{@attach prepareTrack(track)}
-								onclick={() => playTrack(track)}></button>
-							<Artwork small src={track.artwork} class="pointer-events-none size-11" />
-							<span class="pointer-events-none relative min-w-0 flex-1">
-								<span class="block truncate font-medium {player.now?.track.uri === track.uri ? 'text-primary' : ''}">
-									{track.title}
-								</span>
-								<span class="text-muted-foreground block truncate"><SongBadges {track} /><ArtistLinks {track} />{#if track.album}{" · "}<AlbumLink {track} text={track.album} />{/if}</span>
-							</span>
-							<span class="text-muted-foreground pointer-events-none relative hidden tabular-nums @sm:block">{formatTime(track.durationMs)}</span>
-						</div>
-						<LikeButton {track} />
-						<QueueActions {track} />
-					</li>
-				{/each}
-			</ul>
-				{#if results.songs.length > FEW}
-					<Button variant="ghost" class="text-muted-foreground mt-2 -ml-2.5" onclick={() => (all = !all)}>{all ? "Show less" : "See more"}</Button>
-				{/if}
+				<h2 class={heading}>Artists</h2>
+				<OneLine items={artists}>{#snippet tile(artist)}<ArtistTile {artist} />{/snippet}</OneLine>
 			</section>
 		{/if}
-		{#if !artistFirst && results.artists.length}{@render artists(results.artists)}{/if}
 		{#if results.albums.length}
 			<section>
 				<h2 class={heading}>Albums</h2>

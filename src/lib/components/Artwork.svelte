@@ -18,11 +18,11 @@
 
 <span
 	class={cn(
-		"bg-muted text-muted-foreground relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-md",
+		"bg-muted text-muted-foreground relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-md after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:inset-ring after:inset-ring-foreground/[0.08]",
 		className,
 	)}
 >
-	<Music class="size-1/3 opacity-50" aria-hidden="true" />
+	<Music class="size-1/3 opacity-40" aria-hidden="true" />
 	{#key shown}
 		{#if shown}
 			<img
