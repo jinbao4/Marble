@@ -22,6 +22,7 @@
 	import { coverColour } from "$lib/accent";
 	import { desktop, errorText, keepAwake, menuBar } from "$lib/api";
 	import { attention } from "$lib/attention.svelte";
+	import { blocks } from "$lib/blocks.svelte";
 	import { watchWindow } from "$lib/desktop";
 	import { effects } from "$lib/effects.svelte";
 	import { warmLyrics } from "$lib/lyricsCache";
@@ -56,6 +57,7 @@
 	$effect(() => void applyZoom(preferences.values.zoom).catch((error) => toast.error(errorText(error))));
 	onMount(() => watchWindow((error) => toast.error(errorText(error))));
 	$effect(() => player.applyAudioSettings());
+	$effect(() => { if (preferences.values.skipAi) untrack(() => void blocks.refreshAi()); });
 
 	$effect(() => {
 		// Only signing in or out should start this, not the lists it fills.

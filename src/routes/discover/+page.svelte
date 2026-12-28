@@ -10,6 +10,7 @@
 	import Artwork from "$lib/components/Artwork.svelte";
 	import LikeButton from "$lib/components/LikeButton.svelte";
 	import { Button } from "$lib/components/ui/button";
+	import { blocks } from "$lib/blocks.svelte";
 	import { player } from "$lib/player.svelte";
 	import { songMenu } from "$lib/rightClick";
 	import type { Preview } from "$lib/types";
@@ -32,7 +33,7 @@
 		}
 		error = "";
 		let current = true;
-		previews().then((found) => { if (current) list = found.filter((item) => item.clip); }, (e) => { if (current) error = errorText(e); });
+		previews().then((found) => { if (current) list = found.filter((item) => item.clip && !blocks.has(item.track)); }, (e) => { if (current) error = errorText(e); });
 		return () => (current = false);
 	});
 
@@ -73,6 +74,8 @@
 		const next = Math.min(list.length - 1, Math.max(0, to));
 		feed?.children[next]?.scrollIntoView({ behavior: "smooth" });
 	}
+	const unwanted = $derived(!!list?.[at] && blocks.has(list[at].track));
+	$effect(() => { if (unwanted) untrack(() => go(at + 1)); });
 	function scrolled() {
 		if (feed) at = Math.round(feed.scrollTop / feed.clientHeight);
 	}

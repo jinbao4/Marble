@@ -9,6 +9,7 @@
 	import ArtistLinks from "$lib/components/ArtistLinks.svelte";
 	import Artwork from "$lib/components/Artwork.svelte";
 	import ExplicitBadge from "$lib/components/ExplicitBadge.svelte";
+	import { blocks } from "$lib/blocks.svelte";
 	import { songMenu } from "$lib/rightClick";
 	import { formatTime } from "$lib/lrc";
 	import type { TrackSet } from "$lib/trackSet.svelte";
@@ -26,7 +27,7 @@
 <ol>
 	{#each set.tracks.slice(0, limit) as track, i (i)}
 		<!-- The button covers the row. The names sit on top of it, so they can be links. -->
-		<li {@attach songMenu(() => ({ track }))} class="group hover:bg-accent focus-within:bg-accent relative flex items-center gap-3 rounded-lg p-2 text-sm transition-colors duration-200">
+		<li {@attach songMenu(() => ({ track }))} class="group hover:bg-accent focus-within:bg-accent relative flex items-center gap-3 rounded-lg p-2 text-sm transition-colors duration-200 {blocks.has(track) ? 'opacity-45' : ''}">
 			<button
 				class="focus-visible:ring-ring/50 absolute inset-0 rounded-lg outline-none focus-visible:ring-3"
 				aria-current={set.selected === i ? "true" : undefined}

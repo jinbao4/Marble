@@ -8,6 +8,7 @@
 	import IconButton from "$lib/components/IconButton.svelte";
 	import QueueActions from "$lib/components/QueueActions.svelte";
 	import { Button } from "$lib/components/ui/button";
+	import { blocks } from "$lib/blocks.svelte";
 	import { formatTime } from "$lib/lrc";
 	import { player } from "$lib/player.svelte";
 	import { ui } from "$lib/ui.svelte";
@@ -79,7 +80,7 @@
 	{#if upcoming.length}
 		<ol bind:this={list} aria-label="Up next" class="min-h-0 flex-1 overflow-y-auto px-2 pb-4">
 			{#each upcoming as { item, at } (item.id)}
-				<li class="hover:bg-accent focus-within:bg-accent flex items-center gap-1 rounded-lg pr-1">
+				<li class="hover:bg-accent focus-within:bg-accent flex items-center gap-1 rounded-lg pr-1 {blocks.has(item.track) ? 'opacity-45' : ''}">
 					<button
 						class="group focus-visible:ring-ring/50 flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-2 text-left outline-none focus-visible:ring-3"
 						aria-label={`Play ${item.track.title} by ${item.track.artist}`}

@@ -60,7 +60,7 @@
 		] : []),
 		...(player.canSkip ? [{ name: "Next song", icon: SkipForward, run: () => player.skip() }] : []),
 		...(player.canGoBack ? [{ name: "Previous song", icon: SkipBack, run: () => player.step(-1) }] : []),
-		...(songs.length ? [{ name: "Shuffle all my playlists", icon: Dices, run: () => player.playList("", shuffled(songs, MIX), 0) }] : []),
+		...(songs.length ? [{ name: "Shuffle all my playlists", icon: Dices, run: () => player.playList("", shuffled(songs, MIX)) }] : []),
 		...(player.queue.items.length > 1 ? [{ name: `Turn shuffle ${player.shuffle ? "off" : "on"}`, icon: Shuffle, run: () => player.toggleShuffle() }] : []),
 		...(player.queue.current ? [{ name: `Turn repeat ${player.repeat ? "off" : "on"}`, icon: Repeat, run: () => player.toggleRepeat() }] : []),
 		...(page.url.pathname !== "/lyrics" && player.now ? [{ name: "Show lyrics", icon: MicVocal, run: () => goto("/lyrics") }] : []),

@@ -36,13 +36,14 @@ Free Spotify client for Mac. Windows soon.
 - ⌘K to search every playlist you have
 - Liked Songs, folders, queue
 - Podcasts
+- Never play a song or artist again, and skip AI artists
 - Auto updates
 
 ## Built with
 
 <img width="100%" src="docs/stack.svg">
 
-Theme colours are from [spicetify-themes](https://github.com/spicetify/spicetify-themes) (MIT).
+Theme colours are from [spicetify-themes](https://github.com/spicetify/spicetify-themes) (MIT). The AI artist list is from [spotify-ai-blocker](https://github.com/CennoxX/spotify-ai-blocker) (MIT).
 
 ## Install
 

@@ -24,6 +24,7 @@
 	import { player } from "$lib/player.svelte";
 	import PageActions from "$lib/components/PageActions.svelte";
 	import { saveSort, savedSort, sortTracks, type Sort } from "$lib/sort";
+	import { blocks } from "$lib/blocks.svelte";
 	import { songIndex } from "$lib/songIndex.svelte";
 	import { spotifyData } from "$lib/spotifyData.svelte";
 	import type { Playlist, Track } from "$lib/types";
@@ -145,7 +146,7 @@
 			</div>
 			<LongList items={tracks} height={56}>
 				{#snippet row(track, i)}
-					<li aria-setsize={tracks.length} aria-posinset={i + 1} class="hover:bg-accent flex h-14 items-center rounded-lg pr-1">
+					<li aria-setsize={tracks.length} aria-posinset={i + 1} class="hover:bg-accent flex h-14 items-center rounded-lg pr-1 {blocks.has(track) ? 'opacity-45' : ''}">
 						<div class="group relative flex min-w-0 flex-1 items-center gap-3 rounded-lg p-2 text-left text-sm">
 							<button class="focus-visible:ring-ring/50 absolute inset-0 rounded-lg outline-none focus-visible:ring-3"
 								aria-current={selectedIndex === i ? "true" : undefined}

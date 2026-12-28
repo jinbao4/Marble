@@ -1,6 +1,7 @@
 <script lang="ts">
 	import ArrowDown from "@lucide/svelte/icons/arrow-down";
 	import ArrowUp from "@lucide/svelte/icons/arrow-up";
+	import Ban from "@lucide/svelte/icons/ban";
 	import Disc3 from "@lucide/svelte/icons/disc-3";
 	import Heart from "@lucide/svelte/icons/heart";
 	import Link from "@lucide/svelte/icons/link";
@@ -13,6 +14,8 @@
 	import Trash2 from "@lucide/svelte/icons/trash-2";
 	import { goto } from "$app/navigation";
 	import { toast } from "svelte-sonner";
+	import { blocks } from "$lib/blocks.svelte";
+	import { neverPlay } from "$lib/neverPlay";
 	import { saveSong } from "$lib/saveSong";
 	import * as Menu from "$lib/components/ui/dropdown-menu";
 	import { likedSongs } from "$lib/likedSongs.svelte";
@@ -29,6 +32,7 @@
 	const song = $derived(track.uri.startsWith("spotify:track:"));
 	const liked = $derived(likedSongs.has(track.uri));
 	const artists = $derived(track.artists ?? []);
+	const skipped = $derived(blocks.has(track));
 	const last = $derived(player.queue.items.length - 1);
 	const next = $derived(player.queue.cursor + 1);
 	const open = (page: string, uri: string) => void goto(`/${page}?uri=${encodeURIComponent(uri)}`);
@@ -43,8 +47,8 @@
 </script>
 
 {#if at === undefined}
-	{#if player.queue.current}<Menu.Item onSelect={() => add(true)}><ListStart />Play next</Menu.Item>{/if}
-	<Menu.Item onSelect={() => add(false)}><ListPlus />Add to queue</Menu.Item>
+	{#if player.queue.current}<Menu.Item disabled={skipped} onSelect={() => add(true)}><ListStart />Play next</Menu.Item>{/if}
+	<Menu.Item disabled={skipped} onSelect={() => add(false)}><ListPlus />Add to queue</Menu.Item>
 {:else}
 	<Menu.Item disabled={at <= next} onSelect={() => player.moveQueued(at, next)}><ListStart />Play next</Menu.Item>
 	<Menu.Item disabled={at <= next} onSelect={() => player.moveQueued(at, at - 1)}><ArrowUp />Move up</Menu.Item>
@@ -72,6 +76,20 @@
 	{#if track.albumUri}<Menu.Item onSelect={() => track.albumUri && open("album", track.albumUri)}><Disc3 />Go to album</Menu.Item>{/if}
 	{#if song && ready("radio")}<Menu.Item onSelect={() => open("radio", track.uri)}><Radio />Song radio</Menu.Item>{/if}
 	{#if song && ready("credits")}<Menu.Item onSelect={() => (ui.credits = track)}><ScrollText />View credits</Menu.Item>{/if}
+{/if}
+{#if song}
+	<Menu.Separator />
+	<Menu.Sub>
+		<Menu.SubTrigger><Ban />Never play</Menu.SubTrigger>
+		<Menu.SubContent class="max-w-64 min-w-44">
+			<Menu.CheckboxItem closeOnSelect checked={blocks.blocked(track.uri)} onCheckedChange={(on) => neverPlay({ uri: track.uri, name: track.title }, on)}>This song</Menu.CheckboxItem>
+			{#each artists as artist (artist.uri)}
+				<Menu.CheckboxItem closeOnSelect checked={blocks.blocked(artist.uri)} onCheckedChange={(on) => neverPlay(artist, on)}>
+					<span class="min-w-0"><span class="block truncate">{artist.name}</span>{#if blocks.ai(artist.uri)}<span class="text-muted-foreground block text-xs">On the AI list</span>{/if}</span>
+				</Menu.CheckboxItem>
+			{/each}
+		</Menu.SubContent>
+	</Menu.Sub>
 {/if}
 {#if full && spotifyLink(track.uri)}
 	<Menu.Separator />

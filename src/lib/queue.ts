@@ -38,11 +38,18 @@ export class Queue {
 		return this.items[cursor] ? new Queue(this.items, cursor, this.original, this.playlist, this.uri) : this;
 	}
 
-	adjacent(direction: -1 | 1, repeat: boolean) {
-		const cursor = this.cursor + direction;
-		if (this.items[cursor]) return cursor;
-		if (!repeat || !this.items.length) return -1;
-		return direction === 1 ? 0 : this.items.length - 1;
+	/** Where the next or previous song is, passing over any that `skip` rules out. -1 when there's none. */
+	adjacent(direction: -1 | 1, repeat: boolean, skip: (track: Track) => boolean = () => false) {
+		let cursor = this.cursor;
+		for (let tried = 0; tried < this.items.length; tried++) {
+			cursor += direction;
+			if (!this.items[cursor]) {
+				if (!repeat) return -1;
+				cursor = direction === 1 ? 0 : this.items.length - 1;
+			}
+			if (!skip(this.items[cursor].track)) return cursor;
+		}
+		return -1;
 	}
 
 	toggleShuffle() {

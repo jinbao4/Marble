@@ -12,6 +12,7 @@ import {
 } from "./api";
 import { isLocal } from "./localFiles.svelte";
 import { LocalAudio } from "./localAudio";
+import { blocks } from "./blocks.svelte";
 import { preferences, type Quality } from "./preferences.svelte";
 import { playlistPlays } from "./playlistPlays";
 import { recents } from "./recents.svelte";
@@ -116,7 +117,7 @@ class Player {
 	get playlistUri() { return this.#queue.uri; }
 	get shuffle() { return this.#queue.shuffled; }
 	get index() { return this.#queue.current?.sourceIndex ?? -1; }
-	get canNext() { return this.#queue.adjacent(1, this.repeat) >= 0; }
+	get canNext() { return this.#beside(1) >= 0; }
 	get canSkip() { return !this.#looping && (this.canNext || this.#canContinue); }
 	get canGoBack() { return !this.#looping && this.canPrevious; }
 	get #looping() { return this.repeat && this.#queue.items.length < 2; }
@@ -125,7 +126,7 @@ class Player {
 		return preferences.values.autoplay && this.signedIn && !this.sessionInterrupted
 			&& !!track?.artist && !isLocal(track.uri) && !episode(track.uri);
 	}
-	get canPrevious() { return this.#queue.adjacent(-1, this.repeat) >= 0; }
+	get canPrevious() { return this.#beside(-1) >= 0; }
 
 	// Wait for the confirmed profile. Do not overwrite a selection the user
 	// made while the profile was loading, or start playback just by launching.
@@ -186,8 +187,9 @@ class Player {
 		this.#resetPlayback();
 	};
 
+	#beside(direction: -1 | 1) { return this.#queue.adjacent(direction, this.repeat, (track) => blocks.has(track)); }
 	adjacent(direction: -1 | 1) {
-		return this.#queue.items[this.#queue.adjacent(direction, this.repeat)]?.track;
+		return this.#queue.items[this.#beside(direction)]?.track;
 	}
 
 	#audio?: WebKitAudio;
@@ -634,7 +636,7 @@ class Player {
 	}
 
 	playList(uri: string, tracks: Track[], start?: number, playlist: Playlist | null = null) {
-		const index = start ?? 0;
+		const index = start ?? Math.max(0, tracks.findIndex((track) => !blocks.has(track)));
 		if (!tracks[index] || this.#blocked(tracks[index])) return;
 		this.#privateQueue = preferences.privateSession;
 		this.#queue = Queue.from(tracks, index, uri, playlist);
@@ -700,7 +702,7 @@ class Player {
 	}
 
 	/** The current song and what follows it, for another device. */
-	get upcoming() { return this.#queue.current ? this.#queue.items.slice(this.#queue.cursor, this.#queue.cursor + 100).map((item) => item.track.uri) : []; }
+	get upcoming() { return this.#queue.current ? this.#queue.items.slice(this.#queue.cursor, this.#queue.cursor + 100).filter(({ track }, i) => !i || !blocks.has(track)).map((item) => item.track.uri) : []; }
 
 	/** Carries on from where another device got to. */
 	takeOver(uri: string, positionMs: number) {
@@ -731,7 +733,7 @@ class Player {
 	step(direction: -1 | 1, skipped = true) {
 		const next = this.adjacent(direction);
 		if (!next || this.#blocked(next)) return;
-		this.#queue = this.#queue.at(this.#queue.adjacent(direction, this.repeat));
+		this.#queue = this.#queue.at(this.#beside(direction));
 		const now = performance.now();
 		const quick = skipped && now - this.#lastSkip < QUICK_SKIP_MS;
 		if (skipped) this.#lastSkip = now;
@@ -784,7 +786,7 @@ class Player {
 			if (!preferences.values.autoAdvance) return;
 			// Do not associate the finished song's stream with the parked selection.
 			this.#resetSessions();
-			this.#queue = this.#queue.at(this.#queue.adjacent(1, this.repeat));
+			this.#queue = this.#queue.at(this.#beside(1));
 			this.#track = next;
 			this.positionMs = 0;
 			this.#parked = true;
@@ -815,7 +817,7 @@ class Player {
 			// Anything the user did in the meantime wins.
 			if (request !== this.#request || queue !== this.#queue || !this.#canContinue || (!skipped && !this.#audio?.ended)) return;
 			const seen = new Set(this.#queue.items.map(({ track }) => track.uri));
-			const next = found.filter(t => !seen.has(t.uri) && t.artist.split(", ").includes(artist)
+			const next = found.filter(t => !seen.has(t.uri) && !blocks.has(t) && t.artist.split(", ").includes(artist)
 				&& !(preferences.values.hideExplicitSearch && t.explicit));
 			if (!next.length) {
 				if (skipped) this.error = `Couldn’t find another song by ${artist}.`;
@@ -979,7 +981,7 @@ class Player {
 				&& toAppError(error).kind === "track_unavailable";
 			this.#resolving = false;
 			if (skip) {
-				this.#queue = this.#queue.at(this.#queue.adjacent(direction, this.repeat));
+				this.#queue = this.#queue.at(this.#beside(direction));
 				return this.#playCurrent(direction, remaining - 1);
 			}
 			if (!this.#failed && !(error instanceof DOMException && error.name === "AbortError")) {
@@ -1082,7 +1084,7 @@ class Player {
 			if (preferences.values.crossfade && preferences.values.autoAdvance && !this.#outgoing
 				&& remaining > 0 && remaining <= 3 && audio.duration > 6
 				&& isLocal(next?.uri) && next?.uri !== this.#track?.uri) {
-				this.#queue = this.#queue.at(this.#queue.adjacent(1, this.repeat));
+				this.#queue = this.#queue.at(this.#beside(1));
 				void this.#playCurrent(1, this.#queue.items.length - 1, remaining);
 			}
 			return;

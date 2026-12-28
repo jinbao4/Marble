@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from "$app/state";
 	import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
+	import Ban from "@lucide/svelte/icons/ban";
 	import Minus from "@lucide/svelte/icons/minus";
 	import Plus from "@lucide/svelte/icons/plus";
 	import RefreshCw from "@lucide/svelte/icons/refresh-cw";
@@ -12,6 +13,7 @@
 	import ShortcutRow from "$lib/components/ShortcutRow.svelte";
 	import ThemeMenu from "$lib/components/ThemeMenu.svelte";
 	import { Button } from "$lib/components/ui/button";
+	import { blocks } from "$lib/blocks.svelte";
 	import { player } from "$lib/player.svelte";
 	import { preferences, zoom } from "$lib/preferences.svelte";
 	import { ready } from "$lib/ready";
@@ -37,6 +39,13 @@
 			: "Estimated from successful requests by Marble on this computer.";
 		return usage.saved ? note : note + " The count couldn’t be saved.";
 	});
+
+	const aiHint = $derived(
+		!preferences.values.skipAi ? "Skip artists that a public list says make AI music. The list can be wrong, and you can still play their songs yourself."
+			: blocks.aiStatus === "loading" ? "Getting the list…"
+			: blocks.aiStatus === "failed" && !blocks.aiCount ? "Marble couldn’t get the list, so nothing is being skipped yet."
+			: `Skipping ${blocks.aiCount.toLocaleString()} artists from a public list. If one is wrong, right-click their song and untick them under Never play.`,
+	);
 
 	const updateHint = $derived({
 		idle: "Checks GitHub for new versions.",
@@ -183,6 +192,17 @@
 			<SettingRow setting={{ preference: "autoAdvance", label: "Play next song", detail: "Continue through a playlist when the current song ends." }} />
 			<SettingRow setting={{ preference: "preload", label: "Prepare tracks in advance", detail: "Prepare songs when you point at or press them, and the next song while this one plays." }} />
 			<SettingRow setting={{ preference: "rememberQueue", label: "Remember my queue", detail: "Reopen paused at the last Spotify song and position on this computer. Private sessions and local files stay out. Turning this off clears the saved queue." }} />
+		</section>
+		<h2 class="mt-7 mb-3 text-lg font-semibold">Never play</h2>
+		<section class={card}>
+			<SettingRow setting={{ preference: "skipAi", label: "Skip AI artists", detail: aiHint }} />
+			{#each blocks.entries as entry (entry.uri)}
+				<SettingRow setting={{ label: entry.name, detail: entry.uri.startsWith("spotify:artist:") ? "Artist" : "Song" }}>
+					<Button variant="secondary" aria-label={`Allow ${entry.name}`} onclick={() => blocks.set(entry, false)}>Allow</Button>
+				</SettingRow>
+			{:else}
+				<p class="text-muted-foreground flex items-center gap-2 py-4 text-sm"><Ban class="size-4 shrink-0" />Right-click a song and choose Never play to skip it, or its artist.</p>
+			{/each}
 		</section>
 		<h2 class="mt-7 mb-3 text-lg font-semibold">Shortcuts</h2>
 		<p class="text-muted-foreground -mt-2 mb-3 text-sm">These work while you use other apps. Press Escape to keep the old keys.</p>

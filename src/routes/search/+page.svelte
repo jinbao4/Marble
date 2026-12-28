@@ -10,6 +10,7 @@
 	import { playTrack, prepareTrack } from "$lib/actions";
 	import Artwork from "$lib/components/Artwork.svelte";
 	import { Skeleton } from "$lib/components/ui/skeleton";
+	import { blocks } from "$lib/blocks.svelte";
 	import { formatTime } from "$lib/lrc";
 	import { preferences } from "$lib/preferences.svelte";
 	import { player } from "$lib/player.svelte";
@@ -92,7 +93,7 @@
 {:else}
 	<ul class="-mx-2 mt-6 transition-opacity duration-200 {loading ? 'opacity-60' : ''}">
 		{#each results as track (track.uri)}
-			<li class="hover:bg-accent flex items-center rounded-lg pr-1">
+			<li class="hover:bg-accent flex items-center rounded-lg pr-1 {blocks.has(track) ? 'opacity-45' : ''}">
 				<div class="group relative flex min-w-0 flex-1 items-center gap-3 rounded-lg p-2 text-left text-sm">
 					<button class="focus-visible:ring-ring/50 absolute inset-0 rounded-lg outline-none focus-visible:ring-3"
 						aria-label={`Play ${track.title} by ${track.artist}${track.explicit ? ", explicit" : ""}`}

@@ -2,6 +2,7 @@ const key = "ssc:preferences";
 const defaults = {
 	showMixes: true,
 	hideExplicitSearch: false,
+	skipAi: false,
 	autoAdvance: true,
 	preload: true,
 	saveRecents: true,

@@ -218,6 +218,28 @@ test("playlist selection, next, previous, automatic advance, repeat and shuffle"
 		expect(player.playlistUri).toBe("");
 	}));
 
+test("blocked songs are passed over, but one chosen by hand still plays", () =>
+	withPlayer(async (player, audio, session, attempts) => {
+		const { blocks } = await import("../src/lib/blocks.svelte.ts");
+		const blocked = { uri: "spotify:track:never", name: "Never" };
+		blocks.set(blocked, true);
+		try {
+			const tracks = [blocked.uri, "A", blocked.uri, "B"].map(uri => ({ uri }));
+			await player.playList("mix", tracks);
+			expect(player.index).toBe(1);
+			expect(player.adjacent(1).uri).toBe("B");
+			expect(player.canPrevious).toBe(false);
+			await player.step(1);
+			expect(player.index).toBe(3);
+			expect(player.canNext).toBe(false);
+			expect(attempts()).toBe(2);
+			await player.playList("mix", tracks, 2);
+			expect(player.index).toBe(2);
+		} finally {
+			blocks.set(blocked, false);
+		}
+	}));
+
 test("playlist skips unavailable tracks in either direction but respects explicit selections and network errors", () =>
 	withPlayer(async (player) => {
 		const tracks = ["A", "missing", "B", "offline", "C"].map(uri => ({ uri }));
