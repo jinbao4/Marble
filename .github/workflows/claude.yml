@@ -1,0 +1,26 @@
+# Claude answers when the owner writes @claude in an issue or pull request comment.
+# It can read and reply. It can't run commands or change files, because pull requests hold other people's code.
+name: Claude
+on:
+  issue_comment:
+    types: [created]
+permissions: {}
+jobs:
+  reply:
+    if: github.event.comment.author_association == 'OWNER' && contains(github.event.comment.body, '@claude')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          allow_fork_prs: "true"
+          claude_args: --max-turns 15 --disallowedTools "Bash,Edit,MultiEdit,Write,NotebookEdit,WebFetch,WebSearch"
