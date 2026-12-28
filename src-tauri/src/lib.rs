@@ -7,6 +7,7 @@ mod playback_limit;
 mod playlist;
 mod podcast_audio;
 mod session;
+mod spotify;
 mod state;
 mod unlocks;
 

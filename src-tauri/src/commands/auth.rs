@@ -325,12 +325,7 @@ pub async fn spotify_profile(
 ) -> Result<Profile> {
     let identity = state.identity()?;
     let result = state
-        .pathfinder_as(
-            &identity,
-            "profileAttributes",
-            "08ffb4730af3746e04a8301396f20875dbbce10c75243803091a9274eacc8ac0",
-            serde_json::json!({}),
-        )
+        .query_as(&identity, &crate::spotify::PROFILE, serde_json::json!({}))
         .await?;
     let profile = parse_profile(&result)?;
     if state.session()?.confirm(&SystemVault, &identity).is_err() {

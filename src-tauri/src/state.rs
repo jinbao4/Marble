@@ -6,6 +6,7 @@ use crate::{
     auth::Identity,
     error::{Error, Result},
     models::{Link, NowPlaying, Track},
+    spotify,
 };
 
 pub struct AppState {
@@ -95,74 +96,8 @@ impl AppState {
             "includePreReleases": false,
             "includeAuthors": false
         });
-        let response = self
-            .pathfinder(
-                "searchTracks",
-                "b02683192a98dde7966b5e6655a79eeb62713eab703eda9902c932818dd52751",
-                variables,
-            )
-            .await?;
+        let response = self.query(&spotify::SEARCH_TRACKS, variables).await?;
         parse_search_tracks(&response)
-    }
-
-    pub async fn pathfinder(
-        &self,
-        operation: &str,
-        hash: &str,
-        variables: serde_json::Value,
-    ) -> Result<serde_json::Value> {
-        self.pathfinder_as(&self.identity()?, operation, hash, variables)
-            .await
-    }
-
-    pub async fn pathfinder_as(
-        &self,
-        identity: &Identity,
-        operation: &str,
-        hash: &str,
-        variables: serde_json::Value,
-    ) -> Result<serde_json::Value> {
-        let body = serde_json::json!({
-            "variables": variables,
-            "operationName": operation,
-            "extensions": {
-                "persistedQuery": {
-                    "version": 1,
-                    "sha256Hash": hash
-                }
-            }
-        });
-
-        let response = self
-            .http()?
-            .post("https://api-partner.spotify.com/pathfinder/v2/query")
-            .bearer_auth(&identity.access_token)
-            .header("client-token", &identity.client_token)
-            .header("app-platform", "WebPlayer")
-            .header("Accept", "application/json")
-            .header("Referer", "https://open.spotify.com/")
-            .header(
-                reqwest::header::USER_AGENT,
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36",
-            )
-            .header(
-                reqwest::header::CONTENT_TYPE,
-                "application/json;charset=UTF-8",
-            )
-            .json(&body)
-            .send()
-            .await?;
-        if response.status() == reqwest::StatusCode::UNAUTHORIZED {
-            return Err(self.unauthorized(identity));
-        }
-        if !response.status().is_success() {
-            return Err(Error::Network(format!(
-                "Spotify {operation} returned {}",
-                response.status()
-            )));
-        }
-
-        Ok(response.json().await?)
     }
 }
 

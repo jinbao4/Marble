@@ -1,29 +1,27 @@
 //! Catalog metadata only. Opening a page never starts a media request.
 use std::collections::HashSet;
 
+use futures_util::future::try_join_all;
 use serde_json::{Value, json};
 use tauri::State;
 
 use crate::{
     error::{Error, Result},
     models::{Album, AlbumDetail, AlbumKind, Artist, ArtistDetail, Link, Track},
+    spotify::{self, Query},
     state::{AppState, artwork, catalog_uri, credits, parse_track},
 };
 
-pub(super) const OVERVIEW: &str =
-    "1ac33ddab5d39a3a9c27802774e6d78b9405cc188c6f75aed007df2a32737c72";
-const DISCOGRAPHY: &str = "5e07d323febb57b4a56a42abbf781490e58764aa45feb6e3dc0591564fc56599";
-const ALBUM: &str = "0b6ce3511e1b02e4a40fa95440f992acbe85080eb308af9194322d708fc1914f";
 const PAGE_SIZE: usize = 50;
 
 #[tauri::command]
 pub async fn artist(state: State<'_, AppState>, uri: String) -> Result<ArtistDetail> {
-    load_artist(&uri, |op, hash, vars| state.pathfinder(op, hash, vars)).await
+    load_artist(&uri, |query, vars| state.query(query, vars)).await
 }
 
 #[tauri::command]
 pub async fn album(state: State<'_, AppState>, uri: String) -> Result<AlbumDetail> {
-    load_album(&uri, |op, hash, vars| state.pathfinder(op, hash, vars)).await
+    load_album(&uri, |query, vars| state.query(query, vars)).await
 }
 
 fn name(value: &Value) -> Option<&str> {
@@ -127,17 +125,12 @@ fn fill_track(track: &mut Track, artists: &[Link], album: Option<&Album>) {
 
 async fn load_artist<F: Future<Output = Result<Value>>>(
     uri: &str,
-    query: impl Fn(&'static str, &'static str, Value) -> F,
+    query: impl Fn(&'static Query, Value) -> F,
 ) -> Result<ArtistDetail> {
     if !catalog_uri(uri, "spotify:artist:") {
         return Err(Error::InvalidInput("Expected a Spotify artist."));
     }
-    let response = query(
-        "queryArtistOverview",
-        OVERVIEW,
-        json!({"uri":uri, "locale":""}),
-    )
-    .await?;
+    let response = query(&spotify::ARTIST, json!({"uri":uri, "locale":""})).await?;
     let data = &response["data"]["artistUnion"];
     if data["uri"] != uri {
         return Err(unavailable("artist"));
@@ -155,64 +148,70 @@ async fn load_artist<F: Future<Output = Result<Value>>>(
         name: artist.name.clone(),
     }];
     let disc = &data["discography"];
-    let mut seen = HashSet::new();
-    let mut releases = Vec::new();
-    for (field, operation, kind) in [
-        ("albums", "queryArtistDiscographyAlbums", AlbumKind::Album),
-        (
-            "singles",
-            "queryArtistDiscographySingles",
-            AlbumKind::Single,
-        ),
+    // The first page of each group is already here. Whatever is left is loaded side by side.
+    let groups = [
+        ("albums", &spotify::ARTIST_ALBUMS, AlbumKind::Album),
+        ("singles", &spotify::ARTIST_SINGLES, AlbumKind::Single),
         (
             "compilations",
-            "queryArtistDiscographyCompilations",
+            &spotify::ARTIST_COMPILATIONS,
             AlbumKind::Compilation,
         ),
-    ] {
-        if disc[field].is_null() {
-            continue;
-        }
-        let mut offset = 0;
-        let mut section = &disc[field];
-        let mut response;
-        loop {
-            let (items, next) = page(section, offset)?;
-            for group in items {
-                // One card per release group. Some editions have no usable page.
-                let candidates = group["releases"]["items"]
-                    .as_array()
-                    .map(Vec::as_slice)
-                    .unwrap_or_else(|| std::slice::from_ref(group));
-                for item in candidates {
-                    let Some(album) = release(item, &kind, &main) else {
-                        continue;
-                    };
-                    if seen.insert(album.uri.clone()) {
-                        let date = item["date"]["isoString"]
-                            .as_str()
-                            .unwrap_or_default()
-                            .to_owned();
-                        releases.push((date, album));
-                    }
-                    break;
+    ];
+    let rest = try_join_all(groups.iter().map(|(field, operation, _)| {
+        let query = &query;
+        async move {
+            let mut pages = Vec::new();
+            if disc[field].is_null() {
+                return Ok(pages);
+            }
+            let mut next = page(&disc[field], 0)?.1;
+            while let Some(offset) = next {
+                let mut response = query(
+                    operation,
+                    json!({
+                        "uri":uri, "offset":offset,"limit":PAGE_SIZE,"order":"DATE_DESC"
+                    }),
+                )
+                .await?;
+                let more = &mut response["data"]["artistUnion"];
+                if more["uri"].as_str().is_some_and(|id| id != uri) {
+                    return Err(unavailable("artist"));
                 }
+                let section = more["discography"][field].take();
+                next = page(&section, offset)?.1;
+                pages.push(section);
             }
-            let Some(next) = next else { break };
-            offset = next;
-            response = query(
-                operation,
-                DISCOGRAPHY,
-                json!({
-                    "uri":uri, "offset":offset,"limit":PAGE_SIZE,"order":"DATE_DESC"
-                }),
-            )
-            .await?;
-            let more = &response["data"]["artistUnion"];
-            if more["uri"].as_str().is_some_and(|id| id != uri) {
-                return Err(unavailable("artist"));
+            Ok(pages)
+        }
+    }))
+    .await?;
+    let mut seen = HashSet::new();
+    let mut releases = Vec::new();
+    for ((field, _, kind), rest) in groups.iter().zip(&rest) {
+        let rows = std::iter::once(&disc[field])
+            .chain(rest)
+            .filter_map(|section| section["items"].as_array())
+            .flatten();
+        for group in rows {
+            // One card per release group. Some editions have no usable page.
+            let candidates = group["releases"]["items"]
+                .as_array()
+                .map(Vec::as_slice)
+                .unwrap_or_else(|| std::slice::from_ref(group));
+            for item in candidates {
+                let Some(album) = release(item, kind, &main) else {
+                    continue;
+                };
+                if seen.insert(album.uri.clone()) {
+                    let date = item["date"]["isoString"]
+                        .as_str()
+                        .unwrap_or_default()
+                        .to_owned();
+                    releases.push((date, album));
+                }
+                break;
             }
-            section = &more["discography"][field];
         }
     }
     // Popular releases can also supply missing names for the top tracks.
@@ -255,15 +254,14 @@ async fn load_artist<F: Future<Output = Result<Value>>>(
 
 async fn load_album<F: Future<Output = Result<Value>>>(
     uri: &str,
-    query: impl Fn(&'static str, &'static str, Value) -> F,
+    query: impl Fn(&'static Query, Value) -> F,
 ) -> Result<AlbumDetail> {
     if !catalog_uri(uri, "spotify:album:") {
         return Err(Error::InvalidInput("Expected a Spotify album."));
     }
     let request = |offset: usize| {
         query(
-            "getAlbum",
-            ALBUM,
+            &spotify::ALBUM,
             json!({
                 "uri": uri, "locale": "", "offset": offset, "limit": PAGE_SIZE
             }),
@@ -312,8 +310,8 @@ mod tests {
         let offsets = RefCell::new(Vec::new());
         let uri = "spotify:album:box";
         let offsets_ref = &offsets;
-        let result = block_on(load_album(uri, |op, hash, vars| async move {
-            assert_eq!((op,hash), ("getAlbum", ALBUM));
+        let result = block_on(load_album(uri, |op, vars| async move {
+            assert_eq!(op, &spotify::ALBUM);
             assert_eq!(vars["uri"],uri);
             let offset = vars["offset"].as_u64().unwrap();
             offsets_ref.borrow_mut().push(offset);
@@ -362,12 +360,12 @@ mod tests {
         let calls = RefCell::new(Vec::new());
         let uri = "spotify:artist:main";
         let calls_ref = &calls;
-        let result = block_on(load_artist(uri, |op, _, vars| async move {
+        let result = block_on(load_artist(uri, |op, vars| async move {
             calls_ref.borrow_mut().push(op);
             assert_eq!(vars["uri"],uri);
             let old = json!({"uri":"spotify:album:old","name":"First","date":{"year":2020}});
             let group = |item:Value| json!({"releases":{"items":[null,item,{"uri":"spotify:album:extra","name":"Edition"}]}});
-            let doc = match op {
+            let doc = match op.name {
                 "queryArtistOverview" => {
                     let mut popular = track("z");
                     popular["track"]["albumOfTrack"] = json!({"uri":"spotify:album:next"});
@@ -424,22 +422,22 @@ mod tests {
             "spotify:album:song",
             "https://example.com",
         ] {
-            let result = block_on(load_artist(uri, |_, _, _| async {
+            let result = block_on(load_artist(uri, |_, _| async {
                 panic!("invalid uri reached network")
             }));
             assert!(matches!(result, Err(Error::InvalidInput(_))));
         }
         assert!(matches!(
-            block_on(load_album("spotify:artist:a", |_, _, _| async { panic!() })),
+            block_on(load_album("spotify:artist:a", |_, _| async { panic!() })),
             Err(Error::InvalidInput(_))
         ));
         assert!(
-            block_on(load_artist("spotify:artist:a", |_, _, _| async {
+            block_on(load_artist("spotify:artist:a", |_, _| async {
                 Ok(json!({"data":{"artistUnion":null}}))
             }))
             .is_err()
         );
-        let wrong_album = block_on(load_album("spotify:album:b", |_, _, _| async {
+        let wrong_album = block_on(load_album("spotify:album:b", |_, _| async {
             Ok(json!({"data":{"albumUnion":{
                 "uri":"spotify:album:different","name":"Other","tracksV2":{"items":[]}
             }}}))

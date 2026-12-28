@@ -3,6 +3,7 @@ use tauri::State;
 use crate::{
     error::{Error, Result},
     models::Track,
+    spotify,
     state::{AppState, catalog_uri, parse_track},
 };
 
@@ -28,11 +29,7 @@ pub async fn songs(state: State<'_, AppState>, uris: Vec<String>) -> Result<Vec<
         return Err(Error::InvalidInput("Those aren’t Spotify songs."));
     }
     let answer = state
-        .pathfinder(
-            "decorateContextTracks",
-            "383de00240775c39a6afe0b1055dc562b2a3930894201f9762f3fc32a74971c7",
-            serde_json::json!({ "uris": uris }),
-        )
+        .query(&spotify::SONGS, serde_json::json!({ "uris": uris }))
         .await?;
     let found: Vec<_> = answer
         .pointer("/data/tracks")

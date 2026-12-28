@@ -19,6 +19,7 @@ use crate::{
         CreditGroup, Credits, Device, DeviceKind, Genre, GenrePage, GenreSection, Person, Preview,
         Spot,
     },
+    spotify,
     state::{AppState, artwork, catalog_uri},
 };
 
@@ -92,10 +93,9 @@ pub async fn credits(state: State<'_, AppState>, uri: String) -> Result<Credits>
     let identity = state.identity()?;
     loop {
         let doc = state
-            .pathfinder_as(
+            .query_as(
                 &identity,
-                "queryTrackCreditsGroupedModal",
-                "c5ac6204bd7548b8c191923166af82bd119ae3ac6d775354d56ed0dbe54bba3d",
+                &spotify::CREDITS,
                 json!({"trackUri":uri,"contributorsLimit":100,"contributorsOffset":offset,
                     "enableAiDisclosure":false}),
             )
@@ -119,27 +119,10 @@ pub async fn credits(state: State<'_, AppState>, uri: String) -> Result<Credits>
     }
 }
 
-fn is_following(data: &Value, uri: &str) -> Result<bool> {
-    let artist = &data["data"]["artistUnion"];
-    if artist["uri"] != uri {
-        return Err(missing("the requested artist"));
-    }
-    artist["saved"]
-        .as_bool()
-        .ok_or_else(|| missing("follow status"))
-}
-
 #[tauri::command]
 pub async fn following(state: State<'_, AppState>, uri: String) -> Result<bool> {
     require(&uri, "spotify:artist:")?;
-    let doc = state
-        .pathfinder(
-            "queryArtistOverview",
-            super::artists::OVERVIEW,
-            json!({"uri":uri,"locale":""}),
-        )
-        .await?;
-    is_following(&doc, &uri)
+    liked::is_saved(&state, &uri).await
 }
 
 #[tauri::command]
@@ -148,11 +131,7 @@ pub async fn set_following(state: State<'_, AppState>, uri: String, following: b
     liked::set_saved(&state, &uri, following).await
 }
 
-/// Authenticated JSON calls outside Pathfinder. Never retry refusals, including writes.
-async fn spotify(state: &AppState, request: reqwest::RequestBuilder) -> Result<Value> {
-    spotify_as(state, &state.identity()?, request, None).await
-}
-
+/// Authenticated JSON calls outside the named queries. Never retry refusals, including writes.
 async fn spotify_as(
     state: &AppState,
     identity: &Identity,
@@ -238,12 +217,9 @@ pub async fn radio(state: State<'_, AppState>, uri: String) -> Result<library::P
             "https://spclient.wg.spotify.com/inspiredby-mix/v2/seed_to_playlist/{uri}"
         ))
         .query(&[("response-format", "json")]);
-    let station = spotify(&state, request).await?;
-    library::playlist_tracks(state, station_uri(&station)?.into()).await
+    let station = spotify_as(&state, &state.identity()?, request, None).await?;
+    library::load_playlist(&state, station_uri(&station)?).await
 }
-
-const BROWSE_ALL: &str = "dbd8b55e09a58afc52eab438bc228ba28fd72ac2f2148c6c26354980e4579001";
-const BROWSE_PAGE: &str = "b59fec47e2f28e739e0932e3213132c4feea2d7b0c931872d7d636e83f9d4796";
 
 fn colour(v: &Value) -> String {
     let hex = text(v).unwrap_or("").trim_start_matches('#');
@@ -290,10 +266,10 @@ fn shelf(row: &Value) -> Option<GenreSection> {
 }
 
 async fn browse(state: &AppState, uri: Option<&str>) -> Result<(Value, Vec<Value>)> {
-    let (op, hash, key) = if uri.is_some() {
-        ("browsePage", BROWSE_PAGE, "browse")
+    let (query, key) = if uri.is_some() {
+        (&spotify::GENRE, "browse")
     } else {
-        ("browseAll", BROWSE_ALL, "browseStart")
+        (&spotify::BROWSE, "browseStart")
     };
     let identity = state.identity()?;
     let mut offset = 0;
@@ -307,7 +283,7 @@ async fn browse(state: &AppState, uri: Option<&str>) -> Result<(Value, Vec<Value
             vars["uri"] = id.into();
             vars["includeEpisodeContentRatingsV2"] = false.into();
         }
-        let doc = state.pathfinder_as(&identity, op, hash, vars).await?;
+        let doc = state.query_as(&identity, query, vars).await?;
         let page = &doc["data"][key];
         if offset == 0 {
             header = page["header"].clone();
@@ -397,11 +373,7 @@ fn canvas(doc: &Value, uri: &str) -> Result<Option<String>> {
 pub async fn cover_video(state: State<'_, AppState>, uri: String) -> Result<Option<String>> {
     require(&uri, "spotify:track:")?;
     let doc = state
-        .pathfinder(
-            "canvas",
-            "575138ab27cd5c1b3e54da54d0a7cc8d85485402de26340c2145f0f6bb5e7a9f",
-            json!({"trackUri":uri}),
-        )
+        .query(&spotify::COVER_VIDEO, json!({"trackUri":uri}))
         .await?;
     canvas(&doc, &uri)
 }
@@ -455,15 +427,10 @@ fn preview_list(page: &str, tracks: Vec<crate::models::Track>) -> Result<Vec<Pre
         .collect())
 }
 
-#[tauri::command]
-pub async fn previews(state: State<'_, AppState>) -> Result<Vec<Preview>> {
-    let client = state.http()?;
-    let playlist =
-        library::playlist_tracks(state, format!("spotify:playlist:{DISCOVER_PLAYLIST}")).await?;
-    if playlist.tracks.is_empty() {
-        return Ok(vec![]);
-    }
-    let mut response = client
+/// The public page for that playlist, which has the clips.
+async fn preview_page(state: &AppState) -> Result<String> {
+    let mut response = state
+        .http()?
         .get(format!(
             "https://open.spotify.com/embed/playlist/{DISCOVER_PLAYLIST}"
         ))
@@ -486,10 +453,18 @@ pub async fn previews(state: State<'_, AppState>) -> Result<Vec<Preview>> {
         }
         page.extend_from_slice(&chunk);
     }
-    preview_list(
-        std::str::from_utf8(&page).map_err(|_| missing("a valid preview page"))?,
-        playlist.tracks,
-    )
+    String::from_utf8(page).map_err(|_| missing("a valid preview page"))
+}
+
+#[tauri::command]
+pub async fn previews(state: State<'_, AppState>) -> Result<Vec<Preview>> {
+    let uri = format!("spotify:playlist:{DISCOVER_PLAYLIST}");
+    let (playlist, page) =
+        tokio::try_join!(library::load_playlist(&state, &uri), preview_page(&state))?;
+    if playlist.tracks.is_empty() {
+        return Ok(vec![]);
+    }
+    preview_list(&page, playlist.tracks)
 }
 
 pub(super) const HERE: &str = "marble:here";
@@ -895,18 +870,6 @@ mod tests {
         assert_eq!(result.groups[1].role, "Producer");
         assert!(result.groups[1].people[0].uri.is_none());
         assert!(add_credits(&mut result, &Value::Null).is_err());
-    }
-
-    #[test]
-    fn unknown_follow_status_is_not_a_negative_answer() {
-        let uri = "spotify:artist:a";
-        for expected in [true, false] {
-            let doc = json!({"data":{"artistUnion":{"uri":uri,"saved":expected}}});
-            assert_eq!(is_following(&doc, uri).unwrap(), expected);
-            assert!(is_following(&doc, "spotify:artist:other").is_err());
-        }
-        assert!(is_following(&json!({"data":{"artistUnion":{"uri":uri}}}), uri).is_err());
-        assert!(require("spotify:album:a", "spotify:artist:").is_err());
     }
 
     #[test]

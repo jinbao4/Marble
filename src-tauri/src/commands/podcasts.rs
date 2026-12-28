@@ -1,6 +1,7 @@
 //! Shows and episodes use distinct identifiers and never enter the music queue.
 use crate::{
     error::{Error, Result},
+    spotify,
     state::{AppState, artwork, catalog_uri},
 };
 use serde::Serialize;
@@ -8,9 +9,6 @@ use serde_json::{Value, json};
 use std::collections::HashSet;
 use tauri::State;
 
-const SEARCH: &str = "0195d9f61b43606d490bca64c3456e3593528cea6cc05c7e822c7c42beed0f4e";
-const SHOW: &str = "7bf63b90dd8f0390e0973bf9ad40ee340732153ee45d942d251183aaa35d4714";
-const EPISODES: &str = "3539d746cf882f3909660de40b4ef472b3f5893a0761d617c282541de5d412c5";
 const PAGE: usize = 50;
 
 #[derive(Serialize)]
@@ -94,9 +92,8 @@ pub async fn search_podcasts(state: State<'_, AppState>, query: String) -> Resul
         return Err(Error::InvalidInput("Search query is too long."));
     }
     let result = state
-        .pathfinder(
-            "searchPodcasts",
-            SEARCH,
+        .query(
+            &spotify::SEARCH_PODCASTS,
             json!({
                 "searchTerm":query, "offset":0, "limit":20, "numberOfTopResults":5,
                 "includeAudiobooks":false, "includePreReleases":false, "includeAuthors":false
@@ -111,7 +108,7 @@ pub async fn podcast(state: State<'_, AppState>, uri: String) -> Result<Podcast>
     if !catalog_uri(&uri, "spotify:show:") {
         return Err(Error::InvalidInput("Expected a Spotify podcast."));
     }
-    let result = state.pathfinder("queryShowMetadataV2",SHOW, json!({
+    let result = state.query(&spotify::PODCAST, json!({
         "uri":uri, "includeContentCapabilityTrait":false, "includeEpisodeContentRatingsV2":false
     })).await?;
     show(&result["data"]["podcastUnionV2"])
@@ -182,9 +179,8 @@ pub async fn podcast_episodes(
         return Err(Error::InvalidInput("Expected a Spotify podcast."));
     }
     let result = state
-        .pathfinder(
-            "queryPodcastEpisodes",
-            EPISODES,
+        .query(
+            &spotify::EPISODES,
             json!({
                 "uri":uri,"offset":offset,"limit":PAGE,"includeEpisodeContentRatingsV2":false
             }),

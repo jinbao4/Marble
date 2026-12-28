@@ -6,14 +6,12 @@ use super::library::PlaylistDetail;
 use crate::{
     error::{Error, Result},
     models::{Playlist, Track},
+    spotify::{self, Next},
     state::{AppState, catalog_uri, parse_track},
 };
 
 pub const URI: &str = "spotify:collection:tracks";
 const PAGE: usize = 50;
-const TRACKS: &str = "087278b20b743578a6262c2b0b4bcd20d879c503cc359a2285baf083ef944240";
-const EDIT: &str = "896ebcb47815681340860d121cb5d494e157e2a78d3950385cd54e0393c67148";
-const SAVED: &str = "134337999233cc6fdd6b1e6dbf94841409f04a946c5c7b744b09ba0dfe5a85ed";
 
 pub fn playlist() -> Playlist {
     Playlist {
@@ -29,10 +27,9 @@ pub async fn detail(state: &AppState) -> Result<PlaylistDetail> {
     // Keep all pages tied to the same sign-in even if the user switches accounts.
     let identity = state.identity()?;
     let tracks = load(|offset| {
-        state.pathfinder_as(
+        state.query_as(
             &identity,
-            "fetchLibraryTracks",
-            TRACKS,
+            &spotify::LIKED_SONGS,
             json!({"offset":offset, "limit":PAGE}),
         )
     })
@@ -60,18 +57,15 @@ fn song(item: &Value) -> Option<Track> {
 async fn load<F: Future<Output = Result<Value>>>(
     request: impl Fn(usize) -> F,
 ) -> Result<Vec<Track>> {
-    let mut offset = 0;
     let mut tracks = Vec::new();
     let mut seen = std::collections::HashSet::new();
-    let mut previous = None;
-    loop {
-        let response = request(offset).await?;
-        let page = &response["data"]["me"]["library"]["tracks"];
+    let mut previous = Value::Null;
+    spotify::pages(PAGE, request, |mut response, offset| {
+        let page = response["data"]["me"]["library"]["tracks"].take();
         let items = page["items"]
             .as_array()
             .ok_or_else(|| Error::Other("Spotify couldn’t load Liked Songs.".into()))?;
-        let total = page["totalCount"].as_u64();
-        if previous.as_ref() == Some(&page["items"])
+        if previous["items"] == page["items"]
             || page["pagingInfo"]["offset"]
                 .as_u64()
                 .is_some_and(|n| n != offset as u64)
@@ -87,17 +81,21 @@ async fn load<F: Future<Output = Result<Value>>>(
                 .filter(|t| seen.insert(t.uri.clone())),
         );
         // A missing or unavailable row still occupies a position in the collection.
-        offset += items.len();
-        if total.map_or(items.len() < PAGE, |count| offset as u64 >= count) {
-            return Ok(tracks);
+        let end = offset + items.len();
+        let total = page["totalCount"].as_u64().map(|n| n as usize);
+        if total.map_or(items.len() < PAGE, |count| end >= count) {
+            return Ok(None);
         }
         if items.is_empty() {
             return Err(Error::Other(
                 "Spotify returned an incomplete list of Liked Songs.".into(),
             ));
         }
-        previous = Some(page["items"].clone());
-    }
+        previous = page;
+        Ok(Some(Next { offset: end, total }))
+    })
+    .await?;
+    Ok(tracks)
 }
 
 #[tauri::command]
@@ -163,10 +161,21 @@ fn check_edit(result: &Value, op: &str) -> Result<Edit> {
     Ok(Edit::Verify)
 }
 
+fn saved_in(result: &Value) -> Option<bool> {
+    result.pointer("/data/lookup/0/data/saved")?.as_bool()
+}
+
+/// Whether a song, album or artist is in the listener's library. Artists there are followed.
+pub(super) async fn is_saved(state: &AppState, uri: &str) -> Result<bool> {
+    let result = state.query(&spotify::SAVED, json!({"uris":[uri]})).await?;
+    saved_in(&result)
+        .ok_or_else(|| Error::Other("Spotify didn’t return the library status.".into()))
+}
+
 /// Spotify accepted the change without an error, so only a clear "no" fails it.
 fn verify_membership(result: &Value, wanted: bool) -> Result<()> {
-    match result.pointer("/data/lookup/0/data/saved") {
-        Some(Value::Bool(actual)) if *actual != wanted => Err(Error::Other(
+    match saved_in(result) {
+        Some(actual) if actual != wanted => Err(Error::Other(
             "Spotify still shows the previous library status. Refresh your library.".into(),
         )),
         _ => Ok(()),
@@ -175,25 +184,20 @@ fn verify_membership(result: &Value, wanted: bool) -> Result<()> {
 
 pub(super) async fn set_saved(state: &AppState, uri: &str, saved: bool) -> Result<()> {
     let identity = state.identity()?;
-    let op = if saved {
-        "addToLibrary"
+    let edit = if saved {
+        &spotify::SAVE
     } else {
-        "removeFromLibrary"
+        &spotify::UNSAVE
     };
     let result = state
-        .pathfinder_as(&identity, op, EDIT, json!({"libraryItemUris":[uri]}))
+        .query_as(&identity, edit, json!({"libraryItemUris":[uri]}))
         .await?;
-    match check_edit(&result, op)? {
+    match check_edit(&result, edit.name)? {
         Edit::Confirmed => return Ok(()),
         // Spotify's own player asks here too. The public API is quick to answer 429.
         Edit::Verify => {
             return match state
-                .pathfinder_as(
-                    &identity,
-                    "areEntitiesInLibrary",
-                    SAVED,
-                    json!({"uris":[uri]}),
-                )
+                .query_as(&identity, &spotify::SAVED, json!({"uris":[uri]}))
                 .await
             {
                 Ok(reply) => verify_membership(&reply, saved),
@@ -332,6 +336,15 @@ mod tests {
             assert!(check_edit(&json!({"error":{"status":403},"data":{(op):true}}), op).is_err());
             assert!(check_edit(&json!({"data":{(op):{}},"errors":[{}]}), op).is_err());
         }
+    }
+
+    #[test]
+    fn an_unknown_library_status_is_not_a_no() {
+        let reply = |data: Value| json!({"data":{"lookup":[{"data":data}]}});
+        assert_eq!(saved_in(&reply(json!({"saved":true}))), Some(true));
+        assert_eq!(saved_in(&reply(json!({"saved":false}))), Some(false));
+        assert_eq!(saved_in(&reply(json!({}))), None);
+        assert_eq!(saved_in(&json!({"errors":[{}]})), None);
     }
 
     #[test]

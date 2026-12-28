@@ -5,6 +5,7 @@ use tauri::State;
 use crate::{
     error::{Error, Result},
     models::{Link, Playlist, Track},
+    spotify::{self, Next},
     state::AppState,
 };
 
@@ -53,26 +54,29 @@ enum Entry {
 
 /// Everything directly inside a folder, or the top of the library when `path` is empty.
 async fn folder_entries(state: &AppState, path: &[Link]) -> Result<Vec<Entry>> {
+    let identity = state.identity()?;
     let folder = path.last().map(|folder| folder.uri.as_str());
     let mut entries = Vec::new();
-    let mut offset = 0;
-    loop {
-        let response = state
-            .pathfinder(
-                "libraryV3",
-                "83c39c86ce0bd2f045ba068154ef1bf7a75483951fa1c7f1bf28a77b9540f38c",
+    spotify::pages(
+        50,
+        |offset| {
+            state.query_as(
+                &identity,
+                &spotify::LIBRARY,
                 json!({
                     "filters": [], "order": null, "textFilter": "", "features": ["LIKED_SONGS"],
                     "limit": 50, "offset": offset, "flatten": false, "expandedFolders": [],
                     "folderUri": folder, "includeFoldersWhenFlattening": false
                 }),
             )
-            .await?;
-        let (items, next) = page_items(&response["data"]["me"]["libraryV3"], offset)?;
-        entries.extend(items.iter().filter_map(|item| entry(item, path)));
-        let Some(next) = next else { break };
-        offset = next;
-    }
+        },
+        |response, offset| {
+            let (items, next) = page_items(&response["data"]["me"]["libraryV3"], offset)?;
+            entries.extend(items.iter().filter_map(|item| entry(item, path)));
+            Ok(next)
+        },
+    )
+    .await?;
     Ok(entries)
 }
 
@@ -94,16 +98,17 @@ fn entry(item: &Value, path: &[Link]) -> Option<Entry> {
 }
 
 // Advance by source positions, including unavailable songs and non-track items.
-fn page_items(page: &Value, offset: usize) -> Result<(&[Value], Option<usize>)> {
+fn page_items(page: &Value, offset: usize) -> Result<(&[Value], Option<Next>)> {
     let items = page["items"]
         .as_array()
         .ok_or_else(|| Error::Other("Spotify did not return the playlist data.".into()))?;
     let end = offset + items.len();
-    let total = page["totalCount"].as_u64().unwrap_or(end as u64);
-    Ok((
-        items,
-        (!items.is_empty() && (end as u64) < total).then_some(end),
-    ))
+    let total = page["totalCount"].as_u64().map_or(end, |n| n as usize);
+    let next = Next {
+        offset: end,
+        total: Some(total),
+    };
+    Ok((items, (!items.is_empty() && end < total).then_some(next)))
 }
 
 #[derive(serde::Serialize)]
@@ -114,40 +119,48 @@ pub struct PlaylistDetail {
 
 #[tauri::command]
 pub async fn playlist_tracks(state: State<'_, AppState>, uri: String) -> Result<PlaylistDetail> {
+    load_playlist(&state, &uri).await
+}
+
+pub(super) async fn load_playlist(state: &AppState, uri: &str) -> Result<PlaylistDetail> {
     if uri == liked::URI {
-        return liked::detail(&state).await;
+        return liked::detail(state).await;
     }
-    if !valid_playlist(&uri) {
+    if !valid_playlist(uri) {
         return Err(Error::InvalidInput("Expected a Spotify playlist."));
     }
-    let mut offset = 0;
+    let unavailable = || Error::Other("This playlist is unavailable for your account.".into());
+    let identity = state.identity()?;
+    let mut found = None;
     let mut tracks = Vec::new();
-    loop {
-        let response = state
-            .pathfinder(
-                "fetchPlaylist",
-                "5c94045b048151be305a86df3e5c339309cbe07082e2f7975dbf14b055b06e6b",
-                json!({"uri": uri,"offset":offset,"limit":100,"enableWatchFeedEntrypoint":false,
-                    "includeEpisodeContentRatingsV2":false}),
+    spotify::pages(
+        100,
+        |offset| {
+            state.query_as(
+                &identity,
+                &spotify::PLAYLIST,
+                json!({"uri": uri, "offset": offset, "limit": 100,
+                    "enableWatchFeedEntrypoint": false, "includeEpisodeContentRatingsV2": false}),
             )
-            .await?;
-        let data = &response["data"]["playlistV2"];
-        let playlist = playlist(data)
-            .filter(|pl| pl.uri == uri)
-            .ok_or_else(|| Error::Other("This playlist is unavailable for your account.".into()))?;
-        let (items, next) = page_items(&data["content"], offset)?;
-        tracks.extend(items.iter().filter_map(playlist_track));
-        match next {
-            Some(next) => offset = next,
-            None => {
-                crate::debug::log(&format!(
-                    "Playable playlist tracks loaded: {}",
-                    tracks.len()
-                ));
-                return Ok(PlaylistDetail { playlist, tracks });
-            }
-        }
-    }
+        },
+        |response, offset| {
+            let data = &response["data"]["playlistV2"];
+            let details = playlist(data).filter(|pl| pl.uri == uri);
+            found = Some(details.ok_or_else(unavailable)?);
+            let (items, next) = page_items(&data["content"], offset)?;
+            tracks.extend(items.iter().filter_map(playlist_track));
+            Ok(next)
+        },
+    )
+    .await?;
+    crate::debug::log(&format!(
+        "Playable playlist tracks loaded: {}",
+        tracks.len()
+    ));
+    Ok(PlaylistDetail {
+        playlist: found.ok_or_else(unavailable)?,
+        tracks,
+    })
 }
 
 fn playlist_track(item: &Value) -> Option<Track> {
@@ -177,9 +190,8 @@ pub async fn daily_mixes(state: State<'_, AppState>) -> Result<Vec<Playlist>> {
     // Fetch the listener's Made For You page, not public playlists with similar names.
     for _ in 0..5 {
         let page = state
-            .pathfinder(
-                "browsePage",
-                "b59fec47e2f28e739e0932e3213132c4feea2d7b0c931872d7d636e83f9d4796",
+            .query(
+                &spotify::GENRE,
                 json!({
                     "uri": "spotify:page:0JQ5DAt0tbjZptfcdMSKl3",
                     "pagePagination": {"offset": offset, "limit": 20},
@@ -266,7 +278,7 @@ mod tests {
         let page = json!({"totalCount":6,"items":[song, null, blocked, song]});
         let (items, next) = page_items(&page, 0).unwrap();
         let tracks: Vec<_> = items.iter().filter_map(playlist_track).collect();
-        assert_eq!(next, Some(4));
+        assert_eq!(next.unwrap().offset, 4);
         assert_eq!(tracks.len(), 2);
         assert_eq!(tracks[0].duration_ms, 123000);
         assert_eq!(tracks[1].artist, "Artist");

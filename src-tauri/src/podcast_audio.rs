@@ -79,6 +79,8 @@ async fn fetch(
         }
         let client = reqwest::Client::builder()
             .no_proxy()
+            // Audio is passed on byte for byte, so its length has to stay true.
+            .no_gzip()
             .redirect(reqwest::redirect::Policy::none())
             .resolve_to_addrs(host, &addrs)
             .read_timeout(Duration::from_secs(35))

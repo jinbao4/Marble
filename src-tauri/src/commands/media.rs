@@ -5,8 +5,11 @@ use tauri::{State, WebviewWindow};
 use crate::{
     error::{Error, Result},
     playback_limit::{PlaybackLimit, Stage},
+    spotify::signed,
     state::AppState,
 };
+
+const SPCLIENT: &str = "https://spclient.wg.spotify.com";
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -46,40 +49,25 @@ pub async fn resolve_media(
     #[cfg(not(target_os = "macos"))]
     let format = "file_ids_mp4";
 
-    let request = state
-        .http()?
-        .get(format!(
-            "https://spclient.wg.spotify.com/track-playback/v1/media/spotify:track:{id}?manifestFileFormat={format}"
-        ))
-        .bearer_auth(&identity.access_token)
-        .header("client-token", &identity.client_token)
-        .header("app-platform", "WebPlayer")
-        .header("Accept", "application/json")
-        .header("Referer", "https://open.spotify.com/");
+    let http = state.http()?;
+    let request = http.get(format!(
+        "{SPCLIENT}/track-playback/v1/media/spotify:track:{id}?manifestFileFormat={format}"
+    ));
+    let request = signed(request, &identity).header("Accept", "application/json");
     let response = look_up(&state.playback_limit, Stage::Media, request).await?;
-    if response.status() == StatusCode::UNAUTHORIZED {
-        return Err(state.unauthorized(&identity));
-    }
+    let response = state.accepted(&identity, response)?;
     if !response.status().is_success() {
         return Err(lookup_failed("media", response.status()));
     }
     let body: serde_json::Value = response.json().await?;
     let file_id = select_track_file(&body, &uri, format, quality.unwrap_or_default())?;
     state.playback_limit.check()?;
-    let request = state
-        .http()?
-        .get(format!(
-            "https://spclient.wg.spotify.com/sneaktables/v2/hls/1/{file_id}/audio.m3u8"
-        ))
-        .bearer_auth(&identity.access_token)
-        .header("client-token", &identity.client_token)
-        .header("app-platform", "WebPlayer")
-        .header("Accept", "application/vnd.apple.mpegurl")
-        .header("Referer", "https://open.spotify.com/");
+    let request = http.get(format!(
+        "{SPCLIENT}/sneaktables/v2/hls/1/{file_id}/audio.m3u8"
+    ));
+    let request = signed(request, &identity).header("Accept", "application/vnd.apple.mpegurl");
     let response = look_up(&state.playback_limit, Stage::Manifest, request).await?;
-    if response.status() == StatusCode::UNAUTHORIZED {
-        return Err(state.unauthorized(&identity));
-    }
+    let response = state.accepted(&identity, response)?;
     if !response.status().is_success() {
         return Err(lookup_failed("manifest", response.status()));
     }
@@ -114,22 +102,15 @@ pub async fn fairplay_certificate(
     ensure_main_window(&window)?;
     state.playback_limit.check()?;
     let identity = state.identity()?;
-    let response = state
-        .http()?
-        .get("https://spclient.wg.spotify.com/fairplay-license/v1/application-certificate")
-        .bearer_auth(&identity.access_token)
-        .header("client-token", &identity.client_token)
-        .header("app-platform", "WebPlayer")
-        .header("Referer", "https://open.spotify.com/")
-        .send()
-        .await?;
+    let request = state.http()?.get(format!(
+        "{SPCLIENT}/fairplay-license/v1/application-certificate"
+    ));
+    let response = signed(request, &identity).send().await?;
     let response = state
         .playback_limit
         .observe(Stage::Certificate, response)
         .await?;
-    if response.status() == StatusCode::UNAUTHORIZED {
-        return Err(state.unauthorized(&identity));
-    }
+    let response = state.accepted(&identity, response)?;
     if !response.status().is_success() {
         return Err(Error::Network(format!(
             "Spotify FairPlay certificate returned {}",
@@ -141,7 +122,7 @@ pub async fn fairplay_certificate(
 
 fn audio_license_request(client: &reqwest::Client, challenge: Vec<u8>) -> reqwest::RequestBuilder {
     client
-        .post("https://spclient.wg.spotify.com/fairplay-license/v1/audio/license")
+        .post(format!("{SPCLIENT}/fairplay-license/v1/audio/license"))
         .query(&[("assetId", "hex")])
         .header(reqwest::header::CONTENT_TYPE, "application/octet-stream")
         .body(challenge)
@@ -161,24 +142,16 @@ pub async fn fairplay_license(
     }
     let size = challenge.len();
     let identity = state.identity()?;
-    let response = audio_license_request(&state.http()?, challenge)
-        .bearer_auth(&identity.access_token)
-        .header("client-token", &identity.client_token)
-        .header("app-platform", "WebPlayer")
-        .header("Referer", "https://open.spotify.com/")
-        .send()
-        .await
-        .inspect_err(|_| {
-            crate::debug::log("FairPlay license request failed before HTTP response")
-        })?;
+    let request = audio_license_request(&state.http()?, challenge);
+    let response = signed(request, &identity).send().await.inspect_err(|_| {
+        crate::debug::log("FairPlay license request failed before HTTP response")
+    })?;
     state.playback_limit.unlock_sent(size, &response);
     let response = state
         .playback_limit
         .observe_after(Stage::License, response, Some(revision))
         .await?;
-    if response.status() == StatusCode::UNAUTHORIZED {
-        return Err(state.unauthorized(&identity));
-    }
+    let response = state.accepted(&identity, response)?;
     if response.status() == StatusCode::FORBIDDEN {
         return Err(Error::Network("Spotify denied playback (403). Check whether this track plays in Spotify with the same account.".into()));
     }
