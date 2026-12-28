@@ -8,11 +8,12 @@ import {
 	nowPlaying,
 	resolveMedia,
 	resolveEpisode,
+	songAddress,
 	search,
 	toAppError,
 } from "./api";
 import { ConnectReporter } from "./connect";
-import { isLocal } from "./localFiles.svelte";
+import { inFolder, isLocal } from "./localFiles.svelte";
 import { LocalAudio } from "./localAudio";
 import { blocks } from "./blocks.svelte";
 import { preferences, type Quality } from "./preferences.svelte";
@@ -1004,14 +1005,20 @@ class Player {
 		this.#track = track;
 		const audio = new Audio();
 		this.#audio = audio;
-		this.#local = new LocalAudio(audio);
+		const local = this.#local = new LocalAudio(audio);
 		this.#listen(audio, true);
 		this.applyAudioSettings();
 		this.positionMs = 0;
+		if (inFolder(track.uri)) {
+			this.#publish(false);
+			const address = await songAddress(track.uri);
+			// Another song was picked while this one was read.
+			if (this.#local !== local) return URL.revokeObjectURL(address);
+			local.open(address);
+		} else audio.src = track.uri;
 		this.#resolving = false;
 		this.#publish(false);
-		audio.src = track.uri;
-		if (fade) this.#local.fadeIn(fade);
+		if (fade) local.fadeIn(fade);
 		await audio.play();
 	}
 

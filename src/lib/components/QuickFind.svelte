@@ -9,6 +9,7 @@
 	import Dices from "@lucide/svelte/icons/dices";
 	import EyeOff from "@lucide/svelte/icons/eye-off";
 	import House from "@lucide/svelte/icons/house";
+	import FolderOpen from "@lucide/svelte/icons/folder-open";
 	import ListMusic from "@lucide/svelte/icons/list-music";
 	import MicVocal from "@lucide/svelte/icons/mic-vocal";
 	import MonitorUp from "@lucide/svelte/icons/monitor-up";
@@ -27,6 +28,7 @@
 	import SongBadges from "$lib/components/SongBadges.svelte";
 	import { collectSongs, findNamed, findSongs, placeNames, shuffled, type Found, type Song } from "$lib/finder";
 	import { downloads } from "$lib/downloads.svelte";
+	import { MUSIC_URI, myMusic } from "$lib/music.svelte";
 	import { player } from "$lib/player.svelte";
 	import { playlistPlays } from "$lib/playlistPlays";
 	import { preferences } from "$lib/preferences.svelte";
@@ -76,6 +78,8 @@
 		{ name: ui.panel === "queue" ? "Hide queue" : "Show queue", icon: ListMusic, run: () => (ui.queueOpen = ui.panel !== "queue") },
 		{ name: `Turn private session ${preferences.privateSession ? "off" : "on"}`, icon: EyeOff, run: () => (preferences.privateSession = !preferences.privateSession) },
 		...(downloads.saved.length ? [{ name: "Downloads", icon: ArrowDownToLine, run: () => goto("/downloads") }] : []),
+		{ name: "Your music", icon: FolderOpen, run: () => goto("/music") },
+		...(myMusic.songs.length ? [{ name: "Play your music", icon: Play, run: () => void player.playList(MUSIC_URI, myMusic.songs) }] : []),
 		{ name: "Go home", icon: House, run: () => goto("/") },
 		{ name: "Equalizer", icon: SlidersVertical, run: () => (ui.equalizer = true) },
 		{ name: "Marble settings", icon: Settings2, run: () => goto("/settings?tab=ssc") },

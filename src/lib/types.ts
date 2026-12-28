@@ -120,6 +120,12 @@ export interface Saved extends Track {
 	bytes: number;
 }
 
+/** Your own songs, and the name of the folder they're in. */
+export interface Music {
+	folder: string;
+	songs: Track[];
+}
+
 export interface EpisodePage {
 	episodes: Episode[];
 	total: number | null;

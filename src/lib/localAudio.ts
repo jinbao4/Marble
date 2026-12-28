@@ -57,6 +57,7 @@ export class LocalAudio {
 	#context = new AudioContext();
 	#chain = new SoundChain(this.#context);
 	#fade = this.#context.createGain();
+	#address = "";
 
 	constructor(readonly audio: HTMLAudioElement) {
 		const context = this.#context;
@@ -67,6 +68,12 @@ export class LocalAudio {
 
 	update(settings: Settings) {
 		this.#chain.update(settings);
+	}
+
+	/** Plays from an address made only for this. It's released with the song. */
+	open(address: string) {
+		this.#address = address;
+		this.audio.src = address;
 	}
 
 	fadeOut(seconds: number) {
@@ -87,6 +94,7 @@ export class LocalAudio {
 		this.audio.pause();
 		this.audio.removeAttribute("src");
 		this.audio.load();
+		if (this.#address) URL.revokeObjectURL(this.#address);
 		void this.#context.close();
 	}
 }

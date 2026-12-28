@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-forget-music"
+description = "Enables the forget_music command without any pre-configured scope."
+commands.allow = ["forget_music"]
+
+[[permission]]
+identifier = "deny-forget-music"
+description = "Denies the forget_music command without any pre-configured scope."
+commands.deny = ["forget_music"]

@@ -4,6 +4,7 @@ mod debug;
 mod downloads;
 mod error;
 mod models;
+mod music;
 mod playback_limit;
 mod playlist;
 mod podcast_audio;
@@ -29,6 +30,8 @@ pub fn run() {
         )
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(tauri_plugin_dialog::init())
+        .register_asynchronous_uri_scheme_protocol("marble", music::cover)
         .on_window_event(commands::screen::window_event)
         .on_menu_event(commands::remote::menu_event)
         .setup(|app| {
@@ -92,6 +95,10 @@ pub fn run() {
             downloads::download_episode,
             downloads::downloads,
             downloads::remove_download,
+            music::music,
+            music::choose_music,
+            music::forget_music,
+            music::music_song,
             library::library,
             library::recently_played,
             library::daily_mixes,

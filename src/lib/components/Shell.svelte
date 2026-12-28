@@ -38,6 +38,7 @@
 	import { StepAside } from "$lib/stepAside";
 	import { spotifyData } from "$lib/spotifyData.svelte";
 	import { downloads } from "$lib/downloads.svelte";
+	import { myMusic } from "$lib/music.svelte";
 	import { themes } from "$lib/themes.svelte";
 	import { ui } from "$lib/ui.svelte";
 	import { updates } from "$lib/updates.svelte";
@@ -52,6 +53,8 @@
 
 	onMount(() => player.start());
 	onMount(() => void downloads.load());
+	// If it can’t be read, the page and settings say so when you try again.
+	onMount(() => void myMusic.load().catch(() => {}));
 
 	// Songs picked and buttons pressed in another Spotify app, while Marble is its device.
 	let asked = 0;

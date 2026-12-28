@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-choose-music"
+description = "Enables the choose_music command without any pre-configured scope."
+commands.allow = ["choose_music"]
+
+[[permission]]
+identifier = "deny-choose-music"
+description = "Denies the choose_music command without any pre-configured scope."
+commands.deny = ["choose_music"]

@@ -14,9 +14,12 @@
 	import Plus from "@lucide/svelte/icons/plus";
 	import QueueActions from "$lib/components/QueueActions.svelte";
 	import { downloads } from "$lib/downloads.svelte";
+	import { MUSIC_URI, myMusic } from "$lib/music.svelte";
 	import { folderLook } from "$lib/folderLook.svelte";
 	import { page } from "$app/state";
+	import type { Component } from "svelte";
 	import Library from "@lucide/svelte/icons/library";
+	import Music from "@lucide/svelte/icons/music";
 	import Volume2 from "@lucide/svelte/icons/volume-2";
 	import Trash2 from "@lucide/svelte/icons/trash-2";
 	import ChevronRight from "@lucide/svelte/icons/chevron-right";
@@ -54,6 +57,7 @@
 	const openThing = $derived(page.url.pathname === "/album" || page.url.pathname === "/artist" ? page.url.searchParams.get("uri") : null);
 	let openFolders = $state.raw(savedOpenFolders());
 	const rows = $derived(libraryRows(spotifyData.library, openFolders));
+	const count = (n: number, name: string) => `${n.toLocaleString()} ${name}${n === 1 ? "" : "s"}`;
 	const indent = (depth: number) => (depth && !slim ? `padding-left: ${0.5 + Math.min(depth, 4) * 0.75}rem` : undefined);
 </script>
 
@@ -64,6 +68,17 @@
 		{#if !compact}<span class="text-muted-foreground block truncate text-xs">{subtitle}</span>{/if}
 	</span>
 	{#if active && !slim && player.now?.playing}<Volume2 class="text-primary size-4 shrink-0" aria-label="Playing" />{/if}
+{/snippet}
+
+{#snippet own(href: string, name: string, detail: string, Icon: Component, active = false)}
+	<a {href} title={name} aria-current={page.url.pathname === href ? "page" : undefined} class={row}>
+		{#if !compact}<span class="bg-muted text-muted-foreground grid {cover} shrink-0 place-items-center rounded-md"><Icon class="size-5" /></span>{/if}
+		<span class={slim ? "sr-only" : "min-w-0 flex-1"}>
+			<span class="block truncate text-sm font-medium {active ? 'text-primary' : ''}">{name}</span>
+			{#if !compact}<span class="text-muted-foreground block truncate text-xs">{detail}</span>{/if}
+		</span>
+		{#if active && !slim && player.now?.playing}<Volume2 class="text-primary size-4 shrink-0" aria-label="Playing" />{/if}
+	</a>
 {/snippet}
 
 {#snippet folderIcon(open: boolean, size: string)}
@@ -110,15 +125,8 @@
 				</div>
 			{/each}
 		{/if}
-		{#if downloads.saved.length}
-			<a href="/downloads" title="Downloads" aria-current={page.url.pathname === "/downloads" ? "page" : undefined} class={row}>
-				{#if !compact}<span class="bg-muted text-muted-foreground grid {cover} shrink-0 place-items-center rounded-md"><ArrowDownToLine class="size-5" /></span>{/if}
-				<span class={slim ? "sr-only" : "min-w-0 flex-1"}>
-					<span class="block truncate text-sm font-medium">Downloads</span>
-					{#if !compact}<span class="text-muted-foreground block truncate text-xs">{downloads.saved.length} {downloads.saved.length === 1 ? "episode" : "episodes"}</span>{/if}
-				</span>
-			</a>
-		{/if}
+		{#if myMusic.folder !== null}{@render own("/music", "Your music", count(myMusic.songs.length, "song"), Music, player.playlistUri === MUSIC_URI)}{/if}
+		{#if downloads.saved.length}{@render own("/downloads", "Downloads", count(downloads.saved.length, "episode"), ArrowDownToLine)}{/if}
 		{#if spotifyData.libraryError && !slim}
 			<div role="status" class="text-muted-foreground p-2 text-sm">
 				<p>{spotifyData.libraryError}</p>

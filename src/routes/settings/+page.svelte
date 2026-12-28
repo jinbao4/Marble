@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from "$app/state";
+	import { toast } from "svelte-sonner";
 	import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
 	import Ban from "@lucide/svelte/icons/ban";
 	import Minus from "@lucide/svelte/icons/minus";
@@ -14,6 +15,7 @@
 	import ThemeMenu from "$lib/components/ThemeMenu.svelte";
 	import { Button } from "$lib/components/ui/button";
 	import { blocks } from "$lib/blocks.svelte";
+	import { myMusic } from "$lib/music.svelte";
 	import { player } from "$lib/player.svelte";
 	import { preferences, zoom } from "$lib/preferences.svelte";
 	import { ready } from "$lib/ready";
@@ -80,6 +82,8 @@
 		};
 	});
 
+	const musicFolder = (work: Promise<unknown>) => void work.catch((error) => toast.error(errorText(error)));
+
 	async function account() {
 		try {
 			if (player.signedIn) await openSpotifyAccount();
@@ -122,6 +126,16 @@
 			<h2 class="mt-8 mb-3 text-lg font-semibold tracking-tight">{section.title}</h2>
 			<section class={card} aria-label={section.title}>
 				{#each section.settings as setting (setting.label)}<SettingRow {setting} />{/each}
+				{#if section.title === "Your Library"}
+					<SettingRow setting={{ label: "Music folder", detail: myMusic.folder === null
+						? "Keep your own songs in Marble. They play without internet."
+						: `${myMusic.folder} · ${myMusic.songs.length.toLocaleString()} ${myMusic.songs.length === 1 ? "song" : "songs"}` }}>
+						<div class="flex gap-2">
+							{#if myMusic.folder !== null}<Button variant="secondary" disabled={myMusic.loading} onclick={() => musicFolder(myMusic.forget())}>Remove</Button>{/if}
+							<Button variant="secondary" disabled={myMusic.loading} onclick={() => musicFolder(myMusic.choose())}>{myMusic.folder === null ? "Choose" : "Change"}</Button>
+						</div>
+					</SettingRow>
+				{/if}
 				{#if section.title === "Your Library" && player.signedIn}
 					<SettingRow
 						setting={{

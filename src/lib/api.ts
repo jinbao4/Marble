@@ -1,7 +1,7 @@
-import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
-import { isLocal } from "./localFiles.svelte";
+import { Channel, convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
+import { songType } from "./localFiles.svelte";
 import type { Quality } from "./preferences.svelte";
-import type { AlbumDetail, AppError, ArtistDetail, Credits, Device, EpisodePage, Genre, GenrePage, Library, Lyrics, NewRelease, NowPlaying, Playlist, Podcast, Preview, Saved, SearchResults, Track } from "./types";
+import type { AlbumDetail, AppError, ArtistDetail, Credits, Device, EpisodePage, Genre, GenrePage, Library, Lyrics, Music, NewRelease, NowPlaying, Playlist, Podcast, Preview, Saved, SearchResults, Track } from "./types";
 
 export const signIn = () => invoke<void>("sign_in");
 
@@ -30,7 +30,7 @@ export const fairplayLicense = (challenge: Uint8Array) =>
 	invoke<number[]>("fairplay_license", { challenge: Array.from(challenge) });
 
 export const getLyrics = ({ uri, title, artist, album, durationMs }: Track) =>
-	isLocal(uri) || uri.startsWith("spotify:episode:") ? Promise.resolve(null) : invoke<Lyrics | null>("get_lyrics", { title, artist, album, durationMs });
+	uri.startsWith("blob:") || uri.startsWith("spotify:episode:") ? Promise.resolve(null) : invoke<Lyrics | null>("get_lyrics", { title, artist, album, durationMs });
 
 export const search = (query: string) => invoke<SearchResults>("search", { query });
 
@@ -58,6 +58,23 @@ export function downloadEpisode(episode: Track, onprogress: (done: number) => vo
 	return invoke<Saved | null>("download_episode", { episode, progress });
 }
 export const removeDownload = (uri: string) => invoke<void>("remove_download", { uri });
+type FolderSong = Omit<Track, "artwork"> & { cover: boolean };
+/** Covers come straight from the files, when they're on screen. */
+function own(found: { folder: string; songs: FolderSong[] } | null): Music | null {
+	return found && {
+		folder: found.folder,
+		songs: found.songs.map(({ cover, ...song }) => ({
+			...song, artwork: cover ? convertFileSrc(song.uri.replace("marble:song:", ""), "marble") : null,
+		})),
+	};
+}
+export const music = async () => (desktop() ? own(await invoke("music")) : null);
+/** Answers null if no folder was picked. */
+export const chooseMusic = async () => own(await invoke("choose_music"));
+export const forgetMusic = () => invoke<void>("forget_music");
+/** An address the player can use for one of your own songs. Release it when the song is over. */
+export const songAddress = async (uri: string) =>
+	URL.createObjectURL(new Blob([await invoke<ArrayBuffer>("music_song", { uri })], { type: songType(uri) }));
 export const openEpisode = (uri: string) => invoke<void>("open_episode", { uri });
 
 export const recentlyPlayed = () => invoke<Track[]>("recently_played");

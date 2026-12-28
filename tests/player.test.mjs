@@ -81,6 +81,11 @@ async function withPlayer(run) {
 						case "resolve_episode":
 							counts.episode = args;
 							return counts.resolvePodcast?.() ?? "http://127.0.0.1:1234/test/episode";
+						case "music_song":
+							counts.read = [...(counts.read ?? []), args.uri];
+							await counts.reading?.(args.uri);
+							if (args.uri.includes("gone")) throw { kind: "track_unavailable", message: "Gone" };
+							return new ArrayBuffer(4);
 						case "resolve_media":
 							counts.qualities.push(args.quality);
 							attempts++;
@@ -1167,6 +1172,47 @@ test("with autoplay on, Next works on a single song but Back doesn't", () =>
 			expect(player.canSkip).toBe(false);
 		} finally {
 			preferences.values.autoplay = false;
+		}
+	}));
+
+test("songs from your folder play without Spotify, release their audio, and a missing one is skipped", () =>
+	withPlayer(async (player, audio, session, attempts, counts) => {
+		const { createObjectURL, revokeObjectURL } = URL;
+		const made = [], released = [];
+		URL.createObjectURL = (blob) => { made.push(blob.type); return `blob:${made.length}`; };
+		URL.revokeObjectURL = (address) => released.push(address);
+		try {
+			const own = (name) => ({ uri: `marble:song:${name}`, title: name, artist: "Me", album: "", durationMs: 0, artwork: null });
+			await player.playList("marble:music", [own("one.flac"), own("gone.mp3"), own("three.m4a")]);
+			const first = counts.audio();
+			expect(first.src).toBe("blob:1");
+			expect(player.now.track.uri).toBe("marble:song:one.flac");
+			await player.step(1);
+			await Bun.sleep(0);
+			expect(player.now.track.uri).toBe("marble:song:three.m4a");
+			expect(player.error).toBeNull();
+			expect(made).toEqual(["audio/flac", "audio/mp4"]);
+			expect(first.paused).toBe(true);
+			expect(released).toEqual(["blob:1"]);
+			// Picked on its own, a missing song says so.
+			await player.play(own("gone.mp3"));
+			expect(player.error).toBe("Gone");
+			// A slow file doesn't take over from the song picked after it.
+			let finish;
+			counts.reading = (uri) => (uri.includes("slow") ? new Promise((done) => { finish = done; }) : undefined);
+			const slow = player.play(own("slow.mp3"));
+			await Bun.sleep(0);
+			await player.play(own("quick.mp3"));
+			const quick = counts.audio();
+			finish();
+			await slow;
+			expect(player.now.track.uri).toBe("marble:song:quick.mp3");
+			expect(counts.audio()).toBe(quick);
+			expect(quick.paused).toBe(false);
+			expect(released).toContain(`blob:${made.length}`);
+			expect(attempts()).toBe(0);
+		} finally {
+			Object.assign(URL, { createObjectURL, revokeObjectURL });
 		}
 	}));
 
