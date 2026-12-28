@@ -9,6 +9,7 @@ export const releases: News[] = [
 		version: "0.4.2.1",
 		points: [
 			{ icon: "next", name: "Restart keeps playing", text: "Press Restart after an update and your song carries on from the same spot." },
+			{ icon: "video", name: "Tidier covers", text: "Still covers sit in their own box. Cover videos fade into the side panel, and you can turn that off in Settings." },
 		],
 	},
 	{
@@ -17,7 +18,6 @@ export const releases: News[] = [
 			{ icon: "ban", name: "Never play", text: "Right-click a song to skip it, or its artist, from now on. Settings can skip AI artists too." },
 			{ icon: "list", name: "Also in", text: "When a playlist has room, small covers show which of your other playlists each song is in." },
 			{ icon: "next", name: "See what’s next", text: "Point at the Next button to see the next song." },
-			{ icon: "sparkles", name: "Softer covers", text: "The cover in the side panel fades into its colours." },
 		],
 	},
 	{

@@ -7,7 +7,8 @@
 	import { ready } from "$lib/ready";
 	import { cn } from "$lib/utils";
 
-	let { class: className, videoClass }: { class?: string; videoClass?: string } = $props();
+	/** `showing` tells the page around it whether a video has taken the cover's place. */
+	let { class: className, videoClass, showing = $bindable(false) }: { class?: string; videoClass?: string; showing?: boolean } = $props();
 
 	const uri = $derived(player.now?.track.uri);
 	const wanted = $derived(ready("coverVideo") && preferences.values.coverVideo && uri?.startsWith("spotify:track:") ? uri : null);
@@ -31,6 +32,7 @@
 			clearTimeout(wait);
 		};
 	});
+	$effect(() => { showing = !!video; });
 	$effect(() => {
 		if (!element) return;
 		if (moving) void element.play().catch(() => {});

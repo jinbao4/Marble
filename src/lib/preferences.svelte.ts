@@ -25,6 +25,7 @@ const defaults = {
 	revealLyrics: false,
 	menuBar: false,
 	coverVideo: true,
+	fadeVideo: true,
 };
 
 export const choices = {

@@ -9,6 +9,7 @@
 	import Lyrics from "$lib/components/Lyrics.svelte";
 	import IconButton from "$lib/components/IconButton.svelte";
 	import { player } from "$lib/player.svelte";
+	import { preferences } from "$lib/preferences.svelte";
 	import { spotifyData } from "$lib/spotifyData.svelte";
 	import { ui } from "$lib/ui.svelte";
 
@@ -16,20 +17,23 @@
 	const playlist = $derived(
 		[...spotifyData.library, ...spotifyData.dailyMixes].find((p) => p.uri === player.playlistUri),
 	);
+	let video = $state(false);
+	// Only a video fades into the panel. A still cover often has words on it, so it keeps its own box.
+	const fade = $derived(video && preferences.values.fadeVideo);
 </script>
 
 <div class="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4">
-	<!-- Sits on the picture and scrolls away with it. The shade keeps the name readable on bright covers. -->
-	<div class="from-background/70 relative z-10 -mx-4 flex h-14 shrink-0 items-center justify-between bg-gradient-to-b to-transparent pr-2 pl-4">
+	<!-- Sits on a faded video and scrolls away with it. The shade keeps the name readable on bright ones. -->
+	<div class="relative z-10 -mx-4 flex h-14 shrink-0 items-center justify-between pr-2 pl-4 {fade ? 'from-background/70 bg-gradient-to-b to-transparent' : ''}">
 		<p class="truncate text-sm font-semibold">{playlist?.name ?? "Now playing"}</p>
 		<IconButton label="Close" onclick={() => ui.toggleNowPlaying()}><X /></IconButton>
 	</div>
 
 	{#if track}
-		<!-- Fills the top of the panel and fades into its colours, so it has no edges of its own. -->
 		<CoverVideo
-			class="-mx-4 -mt-14 -mb-8 w-auto rounded-none bg-transparent [mask-image:linear-gradient(#000_50%,#000b_70%,#0005_85%,#0000)]"
-			videoClass="aspect-[3/4] shrink-0"
+			bind:showing={video}
+			class="rounded-lg"
+			videoClass="aspect-[3/4] shrink-0 {fade ? '-mx-4 -mt-14 -mb-8 rounded-none bg-transparent [mask-image:linear-gradient(#000_50%,#000b_70%,#0005_85%,#0000)]' : 'w-full'}"
 		/>
 
 		<div class="relative mt-4">

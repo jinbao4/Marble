@@ -162,6 +162,9 @@
 			<SettingRow setting={{ preference: "coverAccent", label: "Buttons match the cover", detail: "Use the cover’s main colour for buttons and highlights, with any theme." }} />
 			{#if ready("coverVideo")}
 				<SettingRow setting={{ preference: "coverVideo", label: "Cover videos", detail: "Play a song’s looping video in place of its cover." }} />
+				{#if preferences.values.coverVideo}
+					<SettingRow setting={{ preference: "fadeVideo", label: "Fade videos into the side panel", detail: "Turn this off to keep them in a box, like still covers." }} />
+				{/if}
 			{/if}
 			<SettingRow setting={{ preference: "menuBar", label: mac ? "Menu bar icon" : "Taskbar icon", detail: "Play, pause and skip without opening Marble." }} />
 		</section>
