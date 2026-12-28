@@ -422,6 +422,7 @@ fn endpoints(doc: &Value) -> Option<(String, String)> {
 }
 
 struct Session {
+    id: String,
     identity: Identity,
     http: Client,
     url: String,
@@ -436,6 +437,50 @@ struct Session {
 impl Drop for Session {
     fn drop(&mut self) {
         self.listener.abort();
+    }
+}
+impl Session {
+    /// Spotify tells other apps when a song pauses, but not when a device goes away.
+    /// Without this, Discord shows the song until it would have ended.
+    async fn stop(&mut self) -> Result<()> {
+        // After a takeover the account belongs to the other device, so say nothing.
+        let ours = self.claiming.swap(false, Ordering::SeqCst);
+        self.active.store(false, Ordering::SeqCst);
+        let started = std::mem::take(&mut self.started);
+        let Some(mut last) = self.last.take().filter(|last| ours && last.playing) else {
+            return Ok(());
+        };
+        let now = now_ms();
+        let played = now.saturating_sub(last.timestamp_ms);
+        last.position_ms = last
+            .position_ms
+            .saturating_add(played)
+            .min(last.duration_ms);
+        last.timestamp_ms = now;
+        last.playing = false;
+        let body = state_body(&self.id, Some(&last), started, false);
+        put(
+            &self.http,
+            &self.identity,
+            &self.url,
+            &self.connection,
+            body,
+        )
+        .await
+        .map(|_| ())
+    }
+    /// Nothing is playing any more, but the device stays registered for the next song.
+    async fn leave(&mut self) -> Result<()> {
+        self.stop().await?;
+        request(
+            authenticated(
+                self.http.put(format!("{}/inactive?notify=false", self.url)),
+                &self.identity,
+            )
+            .header("X-Spotify-Connection-Id", &self.connection),
+        )
+        .await
+        .map(|_| ())
     }
 }
 fn authenticated(builder: RequestBuilder, identity: &Identity) -> RequestBuilder {
@@ -607,10 +652,13 @@ impl Inner {
     }
     async fn remove(&mut self) {
         self.observed = None;
-        if let Some(session) = self.session.take() {
-            session.claiming.store(false, Ordering::SeqCst);
-            session.active.store(false, Ordering::SeqCst);
+        if let Some(mut session) = self.session.take() {
             session.listener.abort();
+            if self.rate.can_send()
+                && let Err(e) = session.stop().await
+            {
+                self.failed(e);
+            }
             if self.rate.can_send() {
                 if let Err(e) = request(authenticated(
                     session.http.delete(&session.url),
@@ -727,6 +775,7 @@ impl Reporter {
                     alive.clone(),
                 ));
                 Ok(Session {
+                    id: self.id.clone(),
                     identity,
                     http,
                     url,
@@ -809,21 +858,8 @@ impl Reporter {
                 }
                 Err(e) => Err(e),
             }
-        } else if session.last.take().is_some() {
-            session.started = 0;
-            session.claiming.store(false, Ordering::SeqCst);
-            session.active.store(false, Ordering::SeqCst);
-            request(
-                authenticated(
-                    session
-                        .http
-                        .put(format!("{}/inactive?notify=false", session.url)),
-                    &session.identity,
-                )
-                .header("X-Spotify-Connection-Id", &session.connection),
-            )
-            .await
-            .map(|_| ())
+        } else if session.last.is_some() {
+            session.leave().await
         } else {
             Ok(())
         };
@@ -992,6 +1028,7 @@ mod tests {
         assert_eq!(inner.action(Some(&p)), UpdateAction::Register);
         let alive = Arc::new(AtomicBool::new(true));
         inner.session = Some(Session {
+            id: "test".into(),
             identity: identity(),
             http: Client::new(),
             url: "https://example.invalid/connect-state/v1/devices/test".into(),
@@ -1065,6 +1102,71 @@ mod tests {
         verify.failed(Failure::RateLimited(None));
         assert!(!verify.can_send());
         assert_eq!(fresh.action(Some(&sample())), UpdateAction::Register);
+    }
+
+    #[tokio::test]
+    async fn stopping_says_paused_before_the_device_goes_inactive() {
+        let socket = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/devices/test", socket.local_addr().unwrap());
+        let seen = Arc::new(StdMutex::new(Vec::new()));
+        let records = seen.clone();
+        let server = tokio::spawn(async move {
+            loop {
+                let (stream, _) = socket.accept().await.unwrap();
+                let records = records.clone();
+                tokio::spawn(async move {
+                    let service = service_fn(move |req: hyper::Request<hyper::body::Incoming>| {
+                        let records = records.clone();
+                        async move {
+                            let path = req.uri().to_string();
+                            let body = req.into_body().collect().await.unwrap().to_bytes();
+                            records.lock().unwrap().push((path, body));
+                            Ok::<_, std::convert::Infallible>(hyper::Response::new(Full::new(
+                                Bytes::new(),
+                            )))
+                        }
+                    });
+                    let _ = http1::Builder::new()
+                        .serve_connection(TokioIo::new(stream), service)
+                        .await;
+                });
+            }
+        });
+        let mut p = sample();
+        p.timestamp_ms -= 5000;
+        let mut session = Session {
+            id: "test".into(),
+            identity: identity(),
+            http: Client::builder().no_proxy().build().unwrap(),
+            url,
+            connection: "fake-connection".into(),
+            last: Some(p.clone()),
+            started: p.timestamp_ms,
+            active: Arc::new(AtomicBool::new(true)),
+            claiming: Arc::new(AtomicBool::new(true)),
+            alive: Arc::new(AtomicBool::new(true)),
+            listener: tokio::spawn(std::future::pending()),
+        };
+        session.leave().await.unwrap();
+        {
+            let seen = seen.lock().unwrap();
+            assert_eq!(seen.len(), 2);
+            assert_eq!(seen[0].0, "/devices/test");
+            assert_eq!(seen[1].0, "/devices/test/inactive?notify=false");
+            let player = field(field(&seen[0].1, 2).unwrap(), 2).unwrap();
+            assert_eq!(field(field(player, 7).unwrap(), 1), Some(p.uri.as_bytes()));
+            // is_playing=12 stays set for a loaded song, and is_paused=13 says it stopped.
+            assert!(player.windows(4).any(|w| w == [12 << 3, 1, 13 << 3, 1]));
+        }
+        assert!(session.last.is_none());
+
+        // Another device took over, so a paused song here must not take the account back.
+        session.last = Some(p);
+        session.leave().await.unwrap();
+        let seen = seen.lock().unwrap();
+        assert_eq!(seen.len(), 3);
+        assert_eq!(seen[2].0, "/devices/test/inactive?notify=false");
+        server.abort();
     }
 
     #[tokio::test]

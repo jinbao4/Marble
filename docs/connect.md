@@ -36,6 +36,9 @@ playback-command POST, telemetry, licence or unlock request is used.
   off/private removes that connection, so enabling it again may register the
   same run-scoped device ID. One inactive update may clear previous public
   playback on entering local playback; no local URI or private track is sent.
+  Before going inactive or removing the device, a song that was playing is reported
+  as paused, as librespot does. Going inactive alone tells nobody, and Discord kept
+  showing the song.
   If the dealer drops, one replacement registration using the same device ID is
   allowed on the next real play (resume or new song), not on a seek or timer.
   429 delays suppress further Connect HTTP requests until Retry-After
