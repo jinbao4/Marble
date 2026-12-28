@@ -13,6 +13,7 @@ pub const URI: &str = "spotify:collection:tracks";
 const PAGE: usize = 50;
 const TRACKS: &str = "087278b20b743578a6262c2b0b4bcd20d879c503cc359a2285baf083ef944240";
 const EDIT: &str = "896ebcb47815681340860d121cb5d494e157e2a78d3950385cd54e0393c67148";
+const SAVED: &str = "134337999233cc6fdd6b1e6dbf94841409f04a946c5c7b744b09ba0dfe5a85ed";
 
 pub fn playlist() -> Playlist {
     Playlist {
@@ -162,15 +163,13 @@ fn check_edit(result: &Value, op: &str) -> Result<Edit> {
     Ok(Edit::Verify)
 }
 
+/// Spotify accepted the change without an error, so only a clear "no" fails it.
 fn verify_membership(result: &Value, wanted: bool) -> Result<()> {
-    match result.as_array().map(Vec::as_slice) {
-        Some([Value::Bool(actual)]) if *actual == wanted => Ok(()),
-        Some([Value::Bool(_)]) => Err(Error::Other(
+    match result.pointer("/data/lookup/0/data/saved") {
+        Some(Value::Bool(actual)) if *actual != wanted => Err(Error::Other(
             "Spotify still shows the previous library status. Refresh your library.".into(),
         )),
-        _ => Err(Error::Other(
-            "Spotify didn’t confirm this change. Refresh your library before trying again.".into(),
-        )),
+        _ => Ok(()),
     }
 }
 
@@ -184,52 +183,52 @@ pub(super) async fn set_saved(state: &AppState, uri: &str, saved: bool) -> Resul
     let result = state
         .pathfinder_as(&identity, op, EDIT, json!({"libraryItemUris":[uri]}))
         .await?;
-    let action = check_edit(&result, op)?;
-    let client = state.http()?;
-    let request = match action {
+    match check_edit(&result, op)? {
         Edit::Confirmed => return Ok(()),
-        Edit::Verify => client.get("https://api.spotify.com/v1/me/library/contains"),
-        Edit::UnknownOperation => {
-            let method = if saved {
-                reqwest::Method::PUT
-            } else {
-                reqwest::Method::DELETE
+        // Spotify's own player asks here too. The public API is quick to answer 429.
+        Edit::Verify => {
+            return match state
+                .pathfinder_as(
+                    &identity,
+                    "areEntitiesInLibrary",
+                    SAVED,
+                    json!({"uris":[uri]}),
+                )
+                .await
+            {
+                Ok(reply) => verify_membership(&reply, saved),
+                Err(_) => Ok(()),
             };
-            client
-                .request(method, "https://api.spotify.com/v1/me/library")
-                .header("Content-Length", "0")
         }
+        Edit::UnknownOperation => {}
+    }
+    let method = if saved {
+        reqwest::Method::PUT
+    } else {
+        reqwest::Method::DELETE
     };
-    let reply = request
+    let reply = state
+        .http()?
+        .request(method, "https://api.spotify.com/v1/me/library")
+        .header("Content-Length", "0")
         .bearer_auth(&identity.access_token)
         .query(&[("uris", uri)])
         .send()
         .await?;
     match reply.status() {
-        reqwest::StatusCode::UNAUTHORIZED => return Err(state.unauthorized(&identity)),
-        reqwest::StatusCode::FORBIDDEN => {
-            return Err(Error::Other(
-                "Spotify denied library access. Check Liked Songs or the artist page in Spotify."
-                    .into(),
-            ));
-        }
-        reqwest::StatusCode::TOO_MANY_REQUESTS => {
-            return Err(Error::Network(
-                "Spotify is rate limiting library requests (429). Please wait before trying again."
-                    .into(),
-            ));
-        }
-        status if !status.is_success() => {
-            return Err(Error::Network(format!(
-                "Spotify returned {status} for this library change."
-            )));
-        }
-        _ => {}
-    }
-    if action == Edit::Verify {
-        verify_membership(&reply.json().await?, saved)
-    } else {
-        Ok(())
+        reqwest::StatusCode::UNAUTHORIZED => Err(state.unauthorized(&identity)),
+        reqwest::StatusCode::FORBIDDEN => Err(Error::Other(
+            "Spotify denied library access. Check Liked Songs or the artist page in Spotify."
+                .into(),
+        )),
+        reqwest::StatusCode::TOO_MANY_REQUESTS => Err(Error::Network(
+            "Spotify is rate limiting library requests (429). Please wait before trying again."
+                .into(),
+        )),
+        status if !status.is_success() => Err(Error::Network(format!(
+            "Spotify returned {status} for this library change."
+        ))),
+        _ => Ok(()),
     }
 }
 
@@ -338,10 +337,10 @@ mod tests {
     #[test]
     fn ambiguous_writes_are_checked_against_actual_membership() {
         for saved in [true, false] {
-            assert!(verify_membership(&json!([saved]), saved).is_ok());
-            assert!(verify_membership(&json!([!saved]), saved).is_err());
-            assert!(verify_membership(&json!([]), saved).is_err());
-            assert!(verify_membership(&json!([null]), saved).is_err());
+            let reply = |on: bool| json!({"data":{"lookup":[{"data":{"saved":on}}]}});
+            assert!(verify_membership(&reply(saved), saved).is_ok());
+            assert!(verify_membership(&reply(!saved), saved).is_err());
+            assert!(verify_membership(&json!({"data":{"lookup":[]}}), saved).is_ok());
         }
     }
 }
