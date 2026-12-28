@@ -114,7 +114,7 @@
 				<Menu.Item closeOnSelect={false} disabled={!!moving || !!retryUntil} class={device.active ? "text-primary!" : ""} onSelect={() => void pick(device)}>
 					<Icon class={device.active ? "text-primary!" : ""} />
 					<span class="min-w-0">
-						<span class="block truncate">{device.here ? "This computer" : device.name}</span>
+						<span class="block truncate">{device.name}</span>
 						{#if device.active}<span class="block text-xs opacity-80">Playing here</span>{/if}
 					</span>
 				</Menu.Item>
