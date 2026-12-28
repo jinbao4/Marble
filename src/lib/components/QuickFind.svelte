@@ -22,7 +22,7 @@
 	import SkipForward from "@lucide/svelte/icons/skip-forward";
 	import { errorText, mac } from "$lib/api";
 	import Artwork from "$lib/components/Artwork.svelte";
-	import ExplicitBadge from "$lib/components/ExplicitBadge.svelte";
+	import SongBadges from "$lib/components/SongBadges.svelte";
 	import { collectSongs, findNamed, findSongs, placeNames, shuffled, type Found, type Song } from "$lib/finder";
 	import { player } from "$lib/player.svelte";
 	import { playlistPlays } from "$lib/playlistPlays";
@@ -214,7 +214,7 @@
 							{@render cover(row.song.track.artwork)}
 							<span class="min-w-0 flex-1">
 								<span class="block truncate font-medium {player.now?.track.uri === row.song.track.uri ? 'text-primary' : ''}">{row.song.track.title}</span>
-								<span class="text-muted-foreground block truncate text-xs">{#if row.song.track.explicit}<ExplicitBadge />{/if}{row.song.track.artist}</span>
+								<span class="text-muted-foreground block truncate text-xs"><SongBadges track={row.song.track} />{row.song.track.artist}</span>
 							</span>
 							<span class="text-muted-foreground max-w-[45%] truncate text-xs" title={row.song.places.map(({ list }) => list.playlist.name).join(", ")}>{placeNames(row.song)}</span>
 						{:else if row.kind === "playlist"}

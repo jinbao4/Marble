@@ -4,7 +4,7 @@
 	import Play from "@lucide/svelte/icons/play";
 	import X from "@lucide/svelte/icons/x";
 	import Artwork from "$lib/components/Artwork.svelte";
-	import ExplicitBadge from "$lib/components/ExplicitBadge.svelte";
+	import SongBadges from "$lib/components/SongBadges.svelte";
 	import IconButton from "$lib/components/IconButton.svelte";
 	import QueueActions from "$lib/components/QueueActions.svelte";
 	import { Button } from "$lib/components/ui/button";
@@ -47,7 +47,7 @@
 {#snippet label(track: Track)}
 	<span class="min-w-0 flex-1">
 		<span class="block truncate text-sm font-medium">{track.title}</span>
-		<span class="text-muted-foreground block truncate text-xs">{#if track.explicit}<ExplicitBadge />{/if}{track.artist}</span>
+		<span class="text-muted-foreground block truncate text-xs"><SongBadges {track} />{track.artist}</span>
 	</span>
 {/snippet}
 

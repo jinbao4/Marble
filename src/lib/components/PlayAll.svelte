@@ -10,7 +10,7 @@
 
 <div class="my-5 flex items-center gap-2">
 	<button
-		class="bg-primary text-primary-foreground hover:bg-primary-active focus-visible:ring-ring/50 mr-2 grid size-13 place-items-center rounded-xl transition duration-200 outline-none hover:scale-105 focus-visible:ring-3 active:scale-95"
+		class="bg-primary text-primary-foreground hover:bg-primary-active focus-visible:ring-ring/50 mr-2 grid size-13 place-items-center rounded-xl transition duration-200 outline-none focus-visible:ring-3 active:scale-95"
 		{@attach prepareTrack(set.current ? undefined : set.tracks[0])}
 		aria-label="{set.playing ? 'Pause' : 'Play'} {name}"
 		onclick={() => set.select()}

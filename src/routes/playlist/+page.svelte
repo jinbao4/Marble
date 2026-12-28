@@ -3,7 +3,7 @@
 	import AlbumLink from "$lib/components/AlbumLink.svelte";
 	import ArtistLinks from "$lib/components/ArtistLinks.svelte";
 	import QueueActions from "$lib/components/QueueActions.svelte";
-	import ExplicitBadge from "$lib/components/ExplicitBadge.svelte";
+	import SongBadges from "$lib/components/SongBadges.svelte";
 	import { LIKED_URI } from "$lib/collection";
 	import { likedSongs } from "$lib/likedSongs.svelte";
 	import { untrack } from "svelte";
@@ -140,14 +140,14 @@
 			<Artwork src={playlist.image} class="w-1/4 max-w-48 rounded-lg shadow-2xl" />
 			<div class="relative min-w-0">
 				<p class="text-xs font-medium">Playlist</p>
-				<h1 class="my-2 text-2xl font-bold tracking-tight wrap-anywhere @lg:text-4xl @3xl:text-6xl">{playlist.name}</h1>
+				<h1 class="my-2 text-2xl font-bold tracking-tight wrap-anywhere @lg:text-4xl @3xl:text-5xl">{playlist.name}</h1>
 				{#if playlist.description}<p class="line-clamp-2 text-foreground/75 text-sm">{playlist.description}</p>{/if}
 				<p class="mt-2 text-sm font-medium">{tracks.length} {tracks.length === 1 ? "song" : "songs"}</p>
 			</div>
 		</header>
 		{#if tracks.length}
 			<div class="my-5 flex items-center gap-2">
-				<button class="bg-primary text-primary-foreground hover:bg-primary-active focus-visible:ring-ring/50 mr-2 grid size-13 place-items-center rounded-xl transition duration-200 outline-none hover:scale-105 focus-visible:ring-3 active:scale-95"
+				<button class="bg-primary text-primary-foreground hover:bg-primary-active focus-visible:ring-ring/50 mr-2 grid size-13 place-items-center rounded-xl transition duration-200 outline-none focus-visible:ring-3 active:scale-95"
 					{@attach prepareTrack(current ? undefined : tracks[0])}
 					aria-label={playing ? "Pause playlist" : "Play playlist"} onclick={() => select()}>
 					{#if playing}<Pause fill="currentColor" />{:else}<Play fill="currentColor" />{/if}
@@ -155,9 +155,13 @@
 				<PageActions {uri} name={playlist.name} />
 				<SortMenu {sort} onchange={arrange} />
 			</div>
-			<div class="text-muted-foreground mb-2 flex items-center gap-3 border-b px-2 pb-2 text-sm">
-				<span class="w-6 text-center">#</span><span class="flex-1">Title</span>
-				<span class="hidden w-1/3 @xl:block">Album</span>{#if roomy}<span class="w-32">Also in</span>{/if}<Clock3 class="mr-18 ml-5 size-4" aria-label="Duration" />
+			<!-- Built like the rows, with room for their two buttons at the end, so the columns line up. -->
+			<div class="text-muted-foreground mb-2 flex border-b pr-17 pb-2 text-sm">
+				<div class="flex min-w-0 flex-1 items-center gap-3 px-2">
+					<span class="w-6 text-center">#</span><span class="min-w-0 flex-1">Title</span>
+					<span class="hidden w-1/3 @xl:block">Album</span>{#if roomy}<span class="w-32">Also in</span>{/if}
+					<span class="w-10"><Clock3 class="ml-auto size-4" aria-label="Duration" /></span>
+				</div>
 			</div>
 			<LongList items={tracks} height={56}>
 				{#snippet row(track, i)}
@@ -177,7 +181,7 @@
 							<Artwork small src={track.artwork} class="pointer-events-none size-10" />
 							<span class="pointer-events-none relative min-w-0 flex-1">
 								<span class="block truncate font-medium {selectedIndex === i ? 'text-primary' : ''}">{track.title}</span>
-								<span class="text-muted-foreground block truncate">{#if track.explicit}<ExplicitBadge />{/if}<ArtistLinks {track} /></span>
+								<span class="text-muted-foreground block truncate"><SongBadges {track} /><ArtistLinks {track} /></span>
 							</span>
 							<span class="text-muted-foreground pointer-events-none relative hidden w-1/3 truncate @xl:block"><AlbumLink {track} text={track.album} /></span>
 							{#if roomy}<span class="text-muted-foreground pointer-events-none relative w-32"><InPlaylists playlists={elsewhere(track)} /></span>{/if}

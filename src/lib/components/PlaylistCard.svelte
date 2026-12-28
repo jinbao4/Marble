@@ -9,7 +9,7 @@
 	href={`/playlist?uri=${encodeURIComponent(playlist.uri)}`}
 	title={playlist.name}
 	aria-label={playlist.name}
-	class="focus-visible:ring-ring/50 block rounded-xl transition duration-300 ease-out outline-none hover:scale-[1.03] focus-visible:ring-3 active:scale-100"
+	class="focus-visible:ring-ring/50 block rounded-lg transition-[filter] duration-200 outline-none hover:brightness-110 focus-visible:ring-3"
 >
-	<Artwork src={playlist.image} class="w-full rounded-xl" />
+	<Artwork src={playlist.image} class="w-full rounded-lg" />
 </a>

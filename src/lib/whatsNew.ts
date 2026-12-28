@@ -9,6 +9,8 @@ export const releases: News[] = [
 		version: "0.4.2.1",
 		points: [
 			{ icon: "next", name: "Restart keeps playing", text: "Press Restart after an update and your song carries on from the same spot." },
+			{ icon: "sparkles", name: "A calmer look", text: "Softer colours behind the music, straighter columns, and matching covers and headings." },
+			{ icon: "ban", name: "AI tag", text: "Songs by artists on a public AI list get a small AI mark. Turn it off under Never play in Settings." },
 			{ icon: "video", name: "Tidier covers", text: "Still covers sit in their own box. Cover videos fade into the side panel, and you can turn that off in Settings." },
 		],
 	},

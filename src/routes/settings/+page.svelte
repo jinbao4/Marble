@@ -119,7 +119,7 @@
 		</section>
 		<p class="text-muted-foreground mt-6 text-sm">Changes save on this device. Open Spotify to manage account-wide settings.</p>
 		{#each spotifySettings as section (section.title)}
-			<h2 class="mt-7 mb-3 text-lg font-semibold">{section.title}</h2>
+			<h2 class="mt-8 mb-3 text-lg font-semibold tracking-tight">{section.title}</h2>
 			<section class={card} aria-label={section.title}>
 				{#each section.settings as setting (setting.label)}<SettingRow {setting} />{/each}
 				{#if section.title === "Your Library" && player.signedIn}
@@ -142,7 +142,7 @@
 			</section>
 		{/each}
 	{:else}
-		<h2 class="mt-6 mb-3 text-lg font-semibold">Appearance</h2>
+		<h2 class="mt-8 mb-3 text-lg font-semibold tracking-tight">Appearance</h2>
 		<section class={card}>
 			<SettingRow setting={{ label: "Theme", detail: themes.current }}><ThemeMenu /></SettingRow>
 			<SettingRow setting={{ label: "Zoom", detail: `Make everything bigger or smaller. ${mac ? "⌘+ and ⌘− work anywhere, and ⌘0" : "Ctrl+ and Ctrl− work anywhere, and Ctrl 0"} resets it.` }}>
@@ -168,12 +168,12 @@
 			{/if}
 			<SettingRow setting={{ preference: "menuBar", label: mac ? "Menu bar icon" : "Taskbar icon", detail: "Play, pause and skip without opening Marble." }} />
 		</section>
-		<h2 class="mt-7 mb-3 text-lg font-semibold">Lyrics</h2>
+		<h2 class="mt-8 mb-3 text-lg font-semibold tracking-tight">Lyrics</h2>
 		<section class={card}>
 			<SettingRow setting={{ choice: "lyricEffect", label: "Word effect", detail: "Each word gathers out of stars, sparks, petals, snow or bubbles. Shows on the lyrics page, in full screen and in the lyrics window." }} />
 			<SettingRow setting={{ preference: "revealLyrics", label: "Show words as they’re sung", detail: "Lines still to come stay hidden. Scroll to see them." }} />
 		</section>
-		<h2 class="mt-7 mb-3 text-lg font-semibold">Clock</h2>
+		<h2 class="mt-8 mb-3 text-lg font-semibold tracking-tight">Clock</h2>
 		<section class={card}>
 			<SettingRow setting={{ choice: "clock", label: "Size", detail: "Sits at the top of full screen and the screen saver. You can also right-click there to change it." }} />
 			{#if preferences.values.clock !== "Off"}
@@ -182,7 +182,7 @@
 				<SettingRow setting={{ choice: "clockHours", label: "Hours" }} />
 			{/if}
 		</section>
-		<h2 class="mt-7 mb-3 text-lg font-semibold">Playback</h2>
+		<h2 class="mt-8 mb-3 text-lg font-semibold tracking-tight">Playback</h2>
 		<section class={card}>
 			<SettingRow setting={{
 				label: usage ? `Song unlocks in the last ${usage.hours} hours` : "Recent song unlocks",
@@ -196,9 +196,10 @@
 			<SettingRow setting={{ preference: "preload", label: "Prepare tracks in advance", detail: "Prepare songs when you point at or press them, and the next song while this one plays." }} />
 			<SettingRow setting={{ preference: "rememberQueue", label: "Remember my queue", detail: "Reopen paused at the last Spotify song and position on this computer. Private sessions and local files stay out. Turning this off clears the saved queue." }} />
 		</section>
-		<h2 class="mt-7 mb-3 text-lg font-semibold">Never play</h2>
+		<h2 class="mt-8 mb-3 text-lg font-semibold tracking-tight">Never play</h2>
 		<section class={card}>
 			<SettingRow setting={{ preference: "skipAi", label: "Skip AI artists", detail: aiHint }} />
+			<SettingRow setting={{ preference: "tagAi", label: "Tag AI artists", detail: "Put a small AI mark on songs by artists on the same list, whether or not you skip them." }} />
 			{#each blocks.entries as entry (entry.uri)}
 				<SettingRow setting={{ label: entry.name, detail: entry.uri.startsWith("spotify:artist:") ? "Artist" : "Song" }}>
 					<Button variant="secondary" aria-label={`Allow ${entry.name}`} onclick={() => blocks.set(entry, false)}>Allow</Button>
@@ -207,12 +208,12 @@
 				<p class="text-muted-foreground flex items-center gap-2 py-4 text-sm"><Ban class="size-4 shrink-0" />Right-click a song and choose Never play to skip it, or its artist.</p>
 			{/each}
 		</section>
-		<h2 class="mt-7 mb-3 text-lg font-semibold">Shortcuts</h2>
+		<h2 class="mt-8 mb-3 text-lg font-semibold tracking-tight">Shortcuts</h2>
 		<p class="text-muted-foreground -mt-2 mb-3 text-sm">These work while you use other apps. Press Escape to keep the old keys.</p>
 		<section class={card}>
 			{#each shortcutActions as { id, name } (id)}<ShortcutRow action={id} {name} />{/each}
 		</section>
-		<h2 class="mt-7 mb-3 text-lg font-semibold">Updates</h2>
+		<h2 class="mt-8 mb-3 text-lg font-semibold tracking-tight">Updates</h2>
 		<section class={card}>
 			<SettingRow setting={{ label: updates.current ? `Marble ${updates.current}` : "Marble", detail: updateHint }}>
 				{#if updates.status === "ready"}
@@ -230,7 +231,7 @@
 				<Button variant="secondary" onclick={() => updates.openNews()}>Show</Button>
 			</SettingRow>
 		</section>
-		<h2 class="mt-7 mb-3 text-lg font-semibold">History</h2>
+		<h2 class="mt-8 mb-3 text-lg font-semibold tracking-tight">History</h2>
 		<section class={card}>
 			<SettingRow setting={{ preference: "saveRecents", label: "Save recently played songs", detail: "Keep the last 16 songs and how often you play each playlist on this device. Home uses it to pick your top playlists. Turning this off keeps existing history." }} />
 		</section>

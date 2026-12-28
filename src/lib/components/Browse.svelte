@@ -21,12 +21,12 @@
 
 {#if ready("previews")}
 	<a href="/discover" class="group focus-visible:ring-ring/50 from-primary/70 to-primary/20 mt-6 flex items-center gap-4 rounded-xl bg-gradient-to-br p-5 outline-none focus-visible:ring-3">
-		<span class="bg-foreground text-background grid size-11 shrink-0 place-items-center rounded-lg transition-transform duration-200 group-hover:scale-105"><Play class="size-5 translate-x-px fill-current" /></span>
+		<span class="bg-foreground text-background grid size-11 shrink-0 place-items-center rounded-lg"><Play class="size-5 translate-x-px fill-current" /></span>
 		<span><span class="block text-lg font-bold tracking-tight">Discover</span><span class="text-foreground/80 block text-sm">Swipe through 30-second clips.</span></span>
 	</a>
 {/if}
 {#if ready("genres")}
-	<h2 class="mt-8 mb-3 text-xl font-semibold tracking-tight">Browse all</h2>
+	<h2 class="mt-10 mb-3 text-xl font-semibold tracking-tight">Browse all</h2>
 	{#if error}
 		<p role="alert" class="text-muted-foreground text-sm">{error}</p>
 	{:else}
@@ -36,7 +36,7 @@
 					class="group focus-visible:ring-ring/50 relative block aspect-[8/5] overflow-hidden rounded-xl outline-none focus-visible:ring-3">
 					<span class="absolute inset-0 bg-gradient-to-br from-black/5 to-black/35"></span>
 					<span class="relative block p-3 text-lg leading-tight font-bold tracking-tight text-white wrap-anywhere">{name}</span>
-					{#if image}<img src={image} alt="" loading="lazy" class="absolute -right-3 -bottom-2 size-[45%] rotate-[22deg] rounded-md object-cover shadow-lg transition-transform duration-300 group-hover:scale-110" />{/if}
+					{#if image}<img src={image} alt="" loading="lazy" class="absolute -right-3 -bottom-2 size-[45%] rotate-[22deg] rounded-md object-cover shadow-lg" />{/if}
 				</a>
 			{:else}
 				{#each { length: 12 }, i (i)}<Skeleton class="aspect-[8/5] rounded-xl" />{/each}

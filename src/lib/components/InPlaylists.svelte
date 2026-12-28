@@ -15,7 +15,7 @@
 			<Tooltip.Trigger>
 				{#snippet child({ props })}
 					<a {...props} href={`/playlist?uri=${encodeURIComponent(playlist.uri)}`} aria-label={`Also in ${playlist.name}`}
-						class="focus-visible:ring-ring/50 pointer-events-auto relative block rounded-md shadow-md transition-transform duration-200 outline-none hover:z-10 hover:-translate-y-0.5 focus-visible:ring-3">
+						class="focus-visible:ring-ring/50 pointer-events-auto relative block rounded-md ring-background ring-2 outline-none hover:z-10 focus-visible:ring-3">
 						<Artwork small src={playlist.image} class="size-7" />
 					</a>
 				{/snippet}

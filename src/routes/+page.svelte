@@ -60,12 +60,12 @@
 
 {#if preferences.values.showMixes && (spotifyData.dailyMixes.length || spotifyData.loading)}
 	<section class="mt-10">
-		<h2 class="mb-4 text-xl font-semibold tracking-tight">Made for you</h2>
+		<h2 class="mb-3 text-xl font-semibold tracking-tight">Made for you</h2>
 		<div class="grid grid-cols-3 gap-4 @2xl:grid-cols-6">
 			{#each spotifyData.dailyMixes as playlist (playlist.uri)}
 				<PlaylistCard {playlist} />
 			{:else}
-				{#each { length: 6 }, i (i)}<Skeleton class="aspect-square rounded-xl" />{/each}
+				{#each { length: 6 }, i (i)}<Skeleton class="aspect-square rounded-lg" />{/each}
 			{/each}
 		</div>
 	</section>
@@ -73,7 +73,7 @@
 
 {#if preferences.values.showMixes && spotifyData.songs.length}
 	<section class="mt-10">
-		<h2 class="mb-4 text-xl font-semibold tracking-tight">Songs for you</h2>
+		<h2 class="mb-3 text-xl font-semibold tracking-tight">Songs for you</h2>
 		<div class="grid grid-cols-1 gap-2 @lg:grid-cols-2 @3xl:grid-cols-3 @6xl:grid-cols-4">
 			{#each spotifyData.songs as track, i (track.uri)}
 				<SongCard {track} onclick={() => playSong(i)} />
@@ -96,7 +96,7 @@
 			{/each}
 		</div>
 	{:else}
-		<h2 class="mb-4 text-xl font-semibold tracking-tight">Recently played</h2>
+		<h2 class="mb-3 text-xl font-semibold tracking-tight">Recently played</h2>
 		<p class="text-muted-foreground text-sm">
 			{#if player.signedIn}
 				Search for a song and play it. It’ll show up here.

@@ -57,7 +57,7 @@
 	{#if show.description}<p class="text-foreground/80 mt-2 line-clamp-3 text-sm">{show.description}</p>{/if}
 </DetailHeader>
 
-<h2 class="mt-6 text-xl font-semibold">Episodes{total !== null ? ` · ${total.toLocaleString()}` : ""}</h2>
+<h2 class="mt-10 mb-3 text-xl font-semibold tracking-tight">Episodes{total !== null ? ` · ${total.toLocaleString()}` : ""}</h2>
 <p class="text-muted-foreground mt-1 mb-4 text-sm">Marble plays public audio from the publisher. For other episodes, use Open in Spotify.</p>
 <ol>
 	{#each episodes as ep, i (ep.uri)}

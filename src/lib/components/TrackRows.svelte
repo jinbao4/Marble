@@ -8,7 +8,7 @@
 	import AlbumLink from "$lib/components/AlbumLink.svelte";
 	import ArtistLinks from "$lib/components/ArtistLinks.svelte";
 	import Artwork from "$lib/components/Artwork.svelte";
-	import ExplicitBadge from "$lib/components/ExplicitBadge.svelte";
+	import SongBadges from "$lib/components/SongBadges.svelte";
 	import { blocks } from "$lib/blocks.svelte";
 	import { songMenu } from "$lib/rightClick";
 	import { formatTime } from "$lib/lrc";
@@ -21,7 +21,7 @@
 {#if album}
 	<div class="text-muted-foreground mb-2 flex items-center gap-3 border-b px-2 pb-2 text-sm">
 		<span class="w-6 text-center">#</span><span class="flex-1">Title</span>
-		<Clock3 class="mr-11 size-4" aria-label="Duration" />
+		<span class="w-10"><Clock3 class="ml-auto size-4" aria-label="Duration" /></span><span class="w-8"></span>
 	</div>
 {/if}
 <ol>
@@ -45,7 +45,7 @@
 			<span class="pointer-events-none relative min-w-0 flex-1">
 				<span class="block truncate font-medium {set.selected === i ? 'text-primary' : ''}">{track.title}</span>
 				<span class="text-muted-foreground block truncate">
-					{#if track.explicit}<ExplicitBadge />{/if}<ArtistLinks {track} />
+					<SongBadges {track} /><ArtistLinks {track} />
 				</span>
 			</span>
 			{#if !album}

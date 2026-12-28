@@ -1,6 +1,6 @@
 <script lang="ts">
 	import LikeButton from "$lib/components/LikeButton.svelte";
-	import ExplicitBadge from "$lib/components/ExplicitBadge.svelte";
+	import SongBadges from "$lib/components/SongBadges.svelte";
 	import ArtistLinks from "$lib/components/ArtistLinks.svelte";
 	import { goto } from "$app/navigation";
 	import { page } from "$app/state";
@@ -84,7 +84,7 @@
 			<Artwork src={now.track.artwork} class="size-14" />
 			<div class="min-w-0">
 				<p class="truncate text-sm font-medium">{now.track.title}</p>
-				<p class="text-muted-foreground truncate text-xs">{#if now.track.explicit}<ExplicitBadge />{/if}<ArtistLinks track={now.track} /></p>
+				<p class="text-muted-foreground truncate text-xs"><SongBadges track={now.track} /><ArtistLinks track={now.track} /></p>
 			</div>
 			<LikeButton track={now.track} />
 		{/if}
@@ -108,7 +108,7 @@
 				label={playLabel}
 				variant="default"
 				disabled={off}
-				class="bg-foreground text-background hover:bg-foreground mx-1 h-9 hover:scale-105 {retry || player.readyToTry ? 'w-auto min-w-14 gap-1.5 px-2.5 text-xs tabular-nums' : 'w-9'}"
+				class="bg-foreground text-background hover:bg-foreground/85 hover:text-background mx-1 h-9 {retry || player.readyToTry ? 'w-auto min-w-14 gap-1.5 px-2.5 text-xs tabular-nums' : 'w-9'}"
 				onclick={() => player.send({ action: "toggle" })}
 			>
 				{#if retry}

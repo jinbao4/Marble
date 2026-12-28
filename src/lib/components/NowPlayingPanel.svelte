@@ -1,6 +1,6 @@
 <script lang="ts">
 	import QueueActions from "$lib/components/QueueActions.svelte";
-	import ExplicitBadge from "$lib/components/ExplicitBadge.svelte";
+	import SongBadges from "$lib/components/SongBadges.svelte";
 	import { goto } from "$app/navigation";
 	import { page } from "$app/state";
 	import X from "@lucide/svelte/icons/x";
@@ -41,7 +41,7 @@
 				<p class="min-w-0 text-xl font-semibold tracking-tight wrap-anywhere">{track.title}</p>
 				<QueueActions {track} />
 			</div>
-			<p class="text-muted-foreground">{#if track.explicit}<ExplicitBadge />{/if}<ArtistLinks {track} /></p>
+			<p class="text-muted-foreground"><SongBadges {track} /><ArtistLinks {track} /></p>
 		</div>
 
 		{#if !track.uri.startsWith("spotify:episode:")}
@@ -52,7 +52,7 @@
 				</div>
 			{/if}
 			<button
-				class="text-foreground/40 hover:text-foreground/80 focus-visible:text-foreground mx-auto mt-auto pt-6 text-[11px] transition-colors duration-200 outline-none focus-visible:underline"
+				class="text-foreground/40 hover:text-foreground/80 focus-visible:text-foreground mx-auto mt-auto pt-6 text-xs transition-colors duration-200 outline-none focus-visible:underline"
 				onclick={() => {
 					if (!track) return;
 					ui.podcastSearch = false;

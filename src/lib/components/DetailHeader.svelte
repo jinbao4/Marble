@@ -19,7 +19,7 @@
 	<Artwork src={image} class="w-1/4 max-w-48 shadow-2xl {round ? 'rounded-full' : 'rounded-lg'}" />
 	<div class="relative min-w-0">
 		<p class="text-xs font-medium">{kind}</p>
-		<h1 class="my-2 text-2xl font-bold tracking-tight wrap-anywhere @lg:text-4xl @3xl:text-6xl">{title}</h1>
+		<h1 class="my-2 text-2xl font-bold tracking-tight wrap-anywhere @lg:text-4xl @3xl:text-5xl">{title}</h1>
 		{@render children?.()}
 	</div>
 </header>

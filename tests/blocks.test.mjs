@@ -40,6 +40,12 @@ test("the AI list only counts while it's on, and an artist on it can be allowed"
 		expect(asked).toBe(1);
 		const made = song("spotify:track:ai", artist("d"));
 		expect(blocks.has(made)).toBe(false);
+		// The tag doesn't need skipping to be on, and has its own switch.
+		expect(blocks.tagged(made)).toBe(true);
+		expect(blocks.tagged(song("spotify:track:person", artist("a")))).toBe(false);
+		preferences.values.tagAi = false;
+		expect(blocks.tagged(made)).toBe(false);
+		preferences.values.tagAi = true;
 		preferences.values.skipAi = true;
 		expect(blocks.has(made)).toBe(true);
 		blocks.set(artist("d"), false);

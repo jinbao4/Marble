@@ -57,7 +57,7 @@
 	$effect(() => void applyZoom(preferences.values.zoom).catch((error) => toast.error(errorText(error))));
 	onMount(() => watchWindow((error) => toast.error(errorText(error))));
 	$effect(() => player.applyAudioSettings());
-	$effect(() => { if (preferences.values.skipAi) untrack(() => void blocks.refreshAi()); });
+	$effect(() => { if (preferences.values.skipAi || preferences.values.tagAi) untrack(() => void blocks.refreshAi()); });
 
 	$effect(() => {
 		// Only signing in or out should start this, not the lists it fills.

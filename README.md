@@ -36,7 +36,7 @@ Free Spotify client for Mac. Windows soon.
 - ⌘K to search every playlist you have
 - Liked Songs, folders, queue
 - Podcasts
-- Never play a song or artist again, and skip AI artists
+- Never play a song or artist again, and tag or skip AI artists
 - Auto updates
 
 ## Built with

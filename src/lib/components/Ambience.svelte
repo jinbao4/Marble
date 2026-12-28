@@ -6,13 +6,18 @@
 	import { preferences } from "$lib/preferences.svelte";
 	import { recents } from "$lib/recents.svelte";
 
-	/** `bar` is a fainter version that fades in down the player bar, and `top` fades out down the top of a page. */
-	let { shape = "full" }: { shape?: "full" | "bar" | "top" } = $props();
+	/**
+	 * `full` drifts, for the lyrics page and full screen. The others sit behind things you read, so they are one still wash:
+	 * `panel` fills the side panel, `bar` fades in down the player bar, and `top` fades out down the top of a page.
+	 */
+	let { shape = "full" }: { shape?: "full" | "panel" | "bar" | "top" } = $props();
+	const drifts = $derived(shape === "full");
 
 	const shapes = {
 		full: "inset-0 opacity-(--ambience-opacity)",
+		panel: "inset-0 opacity-[calc(var(--ambience-opacity)*0.75)] [mask-image:linear-gradient(#000,#0007)]",
 		bar: "inset-0 opacity-[calc(var(--ambience-opacity)*0.4)] [mask-image:linear-gradient(#0000,#0003_25%,#0009_55%,#000)]",
-		top: "inset-x-0 top-0 h-[34rem] opacity-[calc(var(--ambience-opacity)*0.5)] [mask-image:linear-gradient(#000,#000b_20%,#0007_40%,#0004_58%,#0002_74%,#00000009_88%,#0000)]",
+		top: "inset-x-0 top-0 h-[34rem] opacity-[calc(var(--ambience-opacity)*0.4)] [mask-image:linear-gradient(#000,#000b_20%,#0007_40%,#0004_58%,#0002_74%,#00000009_88%,#0000)]",
 	};
 
 	// Soft blobs that drift like wax in a lava lamp. Each takes its colour from one
@@ -65,8 +70,8 @@
 				out:fade|global={{ duration: prefersReducedMotion.current ? 0 : 1000 }}
 				{@attach glow(src)}
 			>
-				<canvas width="48" height="48" class="base absolute top-1/2 left-1/2 brightness-(--ambience-brightness) saturate-200"></canvas>
-				{#each blobs as blob (blob.start)}
+				<canvas width="48" height="48" class="base absolute top-1/2 left-1/2 brightness-(--ambience-brightness) {drifts ? 'saturate-200' : 'saturate-100'}"></canvas>
+				{#each drifts ? blobs : [] as blob (blob.start)}
 					<div class="rise absolute inset-0" style:--time="{blob.rise}s" style:--start="-{blob.start}s">
 						<div class="sway absolute inset-0" style:--time="{blob.sway}s" style:--start="-{blob.start}s">
 							<canvas

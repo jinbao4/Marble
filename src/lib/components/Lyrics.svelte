@@ -165,6 +165,7 @@
 			// The big ones dim line by line instead. Fading blurred lines this way keeps the whole screen redrawing.
 			!big && "[mask-image:linear-gradient(transparent,#000_var(--fade),#000_60%,#0008_80%,transparent)]",
 			reveal && !browsing && "revealing",
+			big && "glowing",
 			atTop ? "[--fade:0%]" : "[--fade:15%]",
 			className,
 		)}
@@ -251,18 +252,22 @@
 	.lyric-word.sung {
 		background-position: 0 0;
 	}
-	[aria-current="true"] .lyric-word.sung {
+	.glowing [aria-current="true"] .lyric-word.sung {
 		filter: drop-shadow(0 0 0.35em color-mix(in oklab, var(--foreground) 35%, transparent));
 	}
 	[aria-current="true"] .lyric-word.now {
 		translate: 0 -0.06em;
 		scale: 1.03;
-		filter: drop-shadow(0 0 0.45em color-mix(in oklab, var(--foreground) 70%, transparent));
 		transition-duration: var(--sweep, 300ms), 250ms, 250ms, 250ms;
 	}
 	[aria-current="true"] .lyric-word.now.held {
 		scale: 1.04;
-		filter: drop-shadow(0 0 0.6em color-mix(in oklab, var(--foreground) 85%, transparent));
 		transition-duration: var(--sweep), 400ms, var(--sweep), var(--sweep);
+	}
+	.glowing [aria-current="true"] .lyric-word.now {
+		filter: drop-shadow(0 0 0.45em color-mix(in oklab, var(--foreground) 70%, transparent));
+	}
+	.glowing [aria-current="true"] .lyric-word.now.held {
+		filter: drop-shadow(0 0 0.6em color-mix(in oklab, var(--foreground) 85%, transparent));
 	}
 </style>

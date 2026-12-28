@@ -5,7 +5,7 @@
 	import AlbumLink from "$lib/components/AlbumLink.svelte";
 	import ArtistLinks from "$lib/components/ArtistLinks.svelte";
 	import QueueActions from "$lib/components/QueueActions.svelte";
-	import ExplicitBadge from "$lib/components/ExplicitBadge.svelte";
+	import SongBadges from "$lib/components/SongBadges.svelte";
 	import { errorText, search } from "$lib/api";
 	import { playTrack, prepareTrack } from "$lib/actions";
 	import Artwork from "$lib/components/Artwork.svelte";
@@ -104,7 +104,7 @@
 						<span class="block truncate font-medium {player.now?.track.uri === track.uri ? 'text-primary' : ''}">
 							{track.title}
 						</span>
-						<span class="text-muted-foreground block truncate">{#if track.explicit}<ExplicitBadge />{/if}<ArtistLinks {track} />{#if track.album}{" · "}<AlbumLink {track} text={track.album} />{/if}</span>
+						<span class="text-muted-foreground block truncate"><SongBadges {track} /><ArtistLinks {track} />{#if track.album}{" · "}<AlbumLink {track} text={track.album} />{/if}</span>
 					</span>
 					<span class="text-muted-foreground pointer-events-none relative tabular-nums">{formatTime(track.durationMs)}</span>
 				</div>

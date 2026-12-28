@@ -3,6 +3,7 @@ const defaults = {
 	showMixes: true,
 	hideExplicitSearch: false,
 	skipAi: false,
+	tagAi: true,
 	autoAdvance: true,
 	preload: true,
 	saveRecents: true,

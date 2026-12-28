@@ -17,7 +17,7 @@
 	data-part="now-playing"
 	class="bg-background [--muted-foreground:color-mix(in_oklab,var(--foreground)_80%,transparent)] relative isolate grid w-80 shrink-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] overflow-hidden rounded-(--panel-radius)"
 >
-	<Ambience />
+	<Ambience shape="panel" />
 	{#if ui.queueOpen}
 		<div class="col-start-1 row-start-1 flex min-h-0 flex-col" in:fly={arrive} out:fade={leave}><QueuePanel /></div>
 	{:else}

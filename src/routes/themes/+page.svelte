@@ -62,7 +62,7 @@
 
 {#each sections as section (section.title)}
 	<section class="mt-8" aria-label={section.title}>
-		<h2 class="mb-3 flex items-center gap-2 text-lg font-semibold">
+		<h2 class="mb-3 flex items-center gap-2 text-lg font-semibold tracking-tight">
 			{section.title}
 			{#if section.title === "Starry Night" || section.title === "Turntable"}
 				<span class="bg-primary/15 text-primary flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium"><Sparkles class="size-3" />Animated</span>

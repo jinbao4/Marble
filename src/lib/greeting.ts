@@ -1,20 +1,10 @@
-const ANYTIME = [
-	"How are you feeling today?",
-	"Hey, what’s up!",
-	"What are we playing?",
-	"Good to see you",
-	"What’s the mood?",
-	"Ready for some music?",
-	"Pick something good",
-	"Welcome back",
-	"Got a song stuck in your head?",
-];
+const ANYTIME = ["Welcome back", "What are we playing?"];
 
 function byTime(hour: number) {
 	if (hour < 5) return ["Still up?", "Late night listening"];
-	if (hour < 12) return ["Good morning", "Morning! Sleep well?"];
-	if (hour < 18) return ["Good afternoon", "How’s your day going?"];
-	return ["Good evening", "How was your day?"];
+	if (hour < 12) return ["Good morning"];
+	if (hour < 18) return ["Good afternoon"];
+	return ["Good evening"];
 }
 
 const KEY = "ssc:greeting";

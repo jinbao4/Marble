@@ -44,9 +44,19 @@ class Blocks {
 
 	get aiCount() { return this.#ai.size; }
 
-	/** Whether an artist is on the AI list, and that list is in use. */
+	/** Whether an artist is on the AI list. */
+	listed(uri: string) {
+		return uri.startsWith(ARTIST) && this.#ai.has(uri.slice(ARTIST.length));
+	}
+
+	/** Whether the AI list is what blocks an artist. */
 	ai(uri: string) {
-		return preferences.values.skipAi && uri.startsWith(ARTIST) && this.#ai.has(uri.slice(ARTIST.length));
+		return preferences.values.skipAi && this.listed(uri);
+	}
+
+	/** Whether to put the AI tag on a song. */
+	tagged(track: Pick<Track, "artists">) {
+		return preferences.values.tagAi && !!track.artists?.some(({ uri }) => this.listed(uri));
 	}
 
 	/** Whether this one song or artist is blocked. */

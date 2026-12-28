@@ -4,7 +4,7 @@
 	import { prepareTrack } from "$lib/actions";
 	import ArtistLinks from "$lib/components/ArtistLinks.svelte";
 	import Artwork from "$lib/components/Artwork.svelte";
-	import ExplicitBadge from "$lib/components/ExplicitBadge.svelte";
+	import SongBadges from "$lib/components/SongBadges.svelte";
 	import { player } from "$lib/player.svelte";
 	import type { Track } from "$lib/types";
 
@@ -24,7 +24,7 @@
 	<Artwork src={track.artwork} class="pointer-events-none size-14 rounded-none" />
 	<span class="pointer-events-none relative min-w-0 flex-1">
 		<span class="block truncate text-sm font-medium {active ? 'text-primary' : ''}">{track.title}</span>
-		<span class="text-muted-foreground block truncate text-xs">{#if track.explicit}<ExplicitBadge />{/if}<ArtistLinks {track} /></span>
+		<span class="text-muted-foreground block truncate text-xs"><SongBadges {track} /><ArtistLinks {track} /></span>
 	</span>
 	<Play class="pointer-events-none size-4 shrink-0 fill-current opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100" aria-hidden="true" />
 </div>

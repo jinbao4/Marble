@@ -26,7 +26,7 @@
 
 {#if detail.popular.length}
 	<PlayAll {set} name={detail.artist.name}><PageActions uri={detail.artist.uri} name={detail.artist.name} /></PlayAll>
-	<h2 class="mb-2 text-xl font-semibold tracking-tight">Popular</h2>
+	<h2 class="mb-3 text-xl font-semibold tracking-tight">Popular</h2>
 	<TrackRows {set} limit={all ? 10 : 5} />
 	{#if detail.popular.length > 5}
 		<Button variant="ghost" size="sm" class="text-muted-foreground mt-2" onclick={() => (all = !all)}>
@@ -38,7 +38,7 @@
 {#each sections as { title, albums } (title)}
 	{#if albums.length}
 		<section class="mt-10">
-			<h2 class="mb-2 text-xl font-semibold tracking-tight">{title}</h2>
+			<h2 class="mb-1 text-xl font-semibold tracking-tight">{title}</h2>
 			<div class="-mx-3 grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))]">
 				{#each albums as album (album.uri)}<AlbumTile {album} />{/each}
 			</div>

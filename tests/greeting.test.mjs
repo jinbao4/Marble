@@ -9,7 +9,7 @@ test("Home never greets you the same way twice in a row", () => {
 		const seen = [];
 		for (let i = 0; i < 300; i++) seen.push(nextGreeting(9));
 		expect(seen.some((text, i) => i > 0 && text === seen[i - 1])).toBe(false);
-		expect(new Set(seen).size).toBeGreaterThan(8);
+		expect(new Set(seen).size).toBe(3);
 		expect(seen).toContain("Good morning");
 		expect(seen).not.toContain("Good evening");
 		// The very first and very last choices are both real greetings.

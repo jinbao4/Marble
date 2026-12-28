@@ -85,7 +85,7 @@
 			<Menu.CheckboxItem closeOnSelect checked={blocks.blocked(track.uri)} onCheckedChange={(on) => neverPlay({ uri: track.uri, name: track.title }, on)}>This song</Menu.CheckboxItem>
 			{#each artists as artist (artist.uri)}
 				<Menu.CheckboxItem closeOnSelect checked={blocks.blocked(artist.uri)} onCheckedChange={(on) => neverPlay(artist, on)}>
-					<span class="min-w-0"><span class="block truncate">{artist.name}</span>{#if blocks.ai(artist.uri)}<span class="text-muted-foreground block text-xs">On the AI list</span>{/if}</span>
+					<span class="min-w-0"><span class="block truncate">{artist.name}</span>{#if blocks.listed(artist.uri)}<span class="text-muted-foreground block text-xs">On the AI list</span>{/if}</span>
 				</Menu.CheckboxItem>
 			{/each}
 		</Menu.SubContent>
