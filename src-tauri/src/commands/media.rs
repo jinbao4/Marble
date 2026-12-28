@@ -1,8 +1,5 @@
 use reqwest::StatusCode;
-use std::{
-    sync::Mutex,
-    time::{Duration, Instant, SystemTime},
-};
+use std::time::{Duration, SystemTime};
 use serde::Serialize;
 use tauri::{State, WebviewWindow};
 
@@ -116,11 +113,8 @@ pub async fn fairplay_certificate(
     state: State<'_, AppState>,
 ) -> Result<Vec<u8>> {
     ensure_main_window(&window)?;
-    let identity = state.identity()?;
-    if let Some(certificate) = cached_certificate() {
-        return Ok(certificate);
-    }
     state.playback_limit.check()?;
+    let identity = state.identity()?;
     let response = state
         .http()?
         .get("https://spclient.wg.spotify.com/fairplay-license/v1/application-certificate")
@@ -143,9 +137,7 @@ pub async fn fairplay_certificate(
             response.status()
         )));
     }
-    let certificate = response.bytes().await?.to_vec();
-    remember_certificate(&certificate);
-    Ok(certificate)
+    Ok(response.bytes().await?.to_vec())
 }
 
 fn audio_license_request(client: &reqwest::Client, challenge: Vec<u8>) -> reqwest::RequestBuilder {
@@ -188,12 +180,6 @@ pub async fn fairplay_license(
     if response.status() == StatusCode::UNAUTHORIZED {
         return Err(state.unauthorized(&identity));
     }
-    if response.status() == StatusCode::BAD_REQUEST {
-        // The challenge was built from the cached certificate; if Spotify
-        // has rotated it, this is where that shows. Drop the cached copy so
-        // the next unlock fetches a fresh one instead of reusing a stale one.
-        forget_certificate();
-    }
     if response.status() == StatusCode::FORBIDDEN {
         return Err(Error::Network("Spotify denied playback (403). Check whether this track plays in Spotify with the same account.".into()));
     }
@@ -204,49 +190,6 @@ pub async fn fairplay_license(
         )));
     }
     Ok(response.bytes().await?.to_vec())
-}
-
-/// How long a fetched FairPlay certificate is reused before asking again.
-///
-/// The certificate is the application's, not the song's: every unlock used
-/// to fetch the same bytes again, and each fetch is one more request that
-/// can be refused (issue #3). Half a day is far inside a FairPlay
-/// certificate's life, and a license refused as a bad request drops the
-/// cached copy, so a rotated certificate is picked up on the next try
-/// instead of failing until the TTL runs out.
-const CERTIFICATE_TTL: Duration = Duration::from_secs(12 * 60 * 60);
-
-static CERTIFICATE: Mutex<Option<(Instant, Vec<u8>)>> = Mutex::new(None);
-
-fn certificate_fresh(stored: Instant, now: Instant) -> bool {
-    now.checked_duration_since(stored)
-        .is_some_and(|age| age < CERTIFICATE_TTL)
-}
-
-fn cached_certificate() -> Option<Vec<u8>> {
-    let mut cache = CERTIFICATE.lock().ok()?;
-    match cache.as_ref() {
-        Some((stored, bytes)) if certificate_fresh(*stored, Instant::now()) => {
-            Some(bytes.clone())
-        }
-        Some(_) => {
-            *cache = None;
-            None
-        }
-        None => None,
-    }
-}
-
-fn remember_certificate(bytes: &[u8]) {
-    if let Ok(mut cache) = CERTIFICATE.lock() {
-        *cache = Some((Instant::now(), bytes.to_vec()));
-    }
-}
-
-fn forget_certificate() {
-    if let Ok(mut cache) = CERTIFICATE.lock() {
-        *cache = None;
-    }
 }
 
 /// How many times a metadata lookup is tried before giving up.
@@ -530,24 +473,6 @@ mod tests {
         let delay = backoff_delay(1);
         assert!(delay >= backoff_base(1));
         assert!(delay < backoff_base(1) + Duration::from_millis(250));
-    }
-
-    #[test]
-    fn reuses_a_certificate_until_it_is_old_or_forgotten() {
-        let stored = Instant::now();
-        assert!(certificate_fresh(stored, stored));
-        assert!(certificate_fresh(
-            stored,
-            stored + CERTIFICATE_TTL - Duration::from_secs(1)
-        ));
-        assert!(!certificate_fresh(stored, stored + CERTIFICATE_TTL));
-
-        forget_certificate();
-        assert_eq!(cached_certificate(), None);
-        remember_certificate(b"certificate");
-        assert_eq!(cached_certificate(), Some(b"certificate".to_vec()));
-        forget_certificate();
-        assert_eq!(cached_certificate(), None);
     }
 
     #[test]
