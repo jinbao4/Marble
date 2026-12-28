@@ -6,6 +6,14 @@ export type News = {
 /** Shown once after each update, newest first. `bun run release` also uses it for the notes on GitHub. */
 export const releases: News[] = [
 	{
+		version: "0.4.3",
+		points: [
+			{ icon: "radio", name: "Show it on Discord", text: "Songs you play in Marble can show as your Spotify status, on Discord too. Turn it on under History in Settings, with Spotify linked in Discord." },
+			{ icon: "video", name: "Videos in full screen", text: "Cover videos fill the left side and fade into the background. Turn it off in Settings to keep them in a box." },
+			{ icon: "sparkles", name: "Likes work again", text: "Liking a song or following an artist no longer shows a 429 error when it worked." },
+		],
+	},
+	{
 		version: "0.4.2.1",
 		points: [
 			{ icon: "next", name: "Restart keeps playing", text: "Press Restart after an update and your song carries on from the same spot." },

@@ -37,6 +37,7 @@ Free Spotify client for Mac. Windows soon.
 - Liked Songs, folders, queue
 - Podcasts
 - Never play a song or artist again, and tag or skip AI artists
+- Show what you play as your Spotify status, on Discord too (off by default)
 - Auto updates
 
 ## Built with
