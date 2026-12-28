@@ -25,6 +25,8 @@
 	import PageActions from "$lib/components/PageActions.svelte";
 	import { saveSort, savedSort, sortTracks, type Sort } from "$lib/sort";
 	import { blocks } from "$lib/blocks.svelte";
+	import InPlaylists from "$lib/components/InPlaylists.svelte";
+	import { playlistFinder } from "$lib/finder";
 	import { songIndex } from "$lib/songIndex.svelte";
 	import { spotifyData } from "$lib/spotifyData.svelte";
 	import type { Playlist, Track } from "$lib/types";
@@ -86,6 +88,19 @@
 		saveSort(uri, next);
 	}
 
+	// A wide list has room to show where else each song is.
+	const ROOMY = 720;
+	let width = $state(0);
+	const roomy = $derived(width >= ROOMY);
+	const placesOf = $derived(roomy ? playlistFinder(songIndex.lists) : null);
+	const elsewhere = (track: Track) => placesOf?.(track).filter((other) => other.uri !== uri) ?? [];
+	// The same slow read that Quick Find does. Playlists read in the last few hours aren't asked for again.
+	$effect(() => {
+		const account = spotifyData.profile?.account;
+		const library = spotifyData.library;
+		if (roomy && account && player.signedIn) untrack(() => void songIndex.open(account, library));
+	});
+
 	function select(index?: number) {
 		if (current && (index === undefined || selectedIndex === index)) {
 			player.send({ action: "toggle" });
@@ -116,7 +131,7 @@
 		</div>
 	</div>
 {:else}
-	<div class="@container">
+	<div class="@container" bind:clientWidth={width}>
 		<header class="relative -mx-6 -mt-6 flex items-end gap-5 overflow-hidden p-6 pt-12">
 			{#if playlist.image}
 				<img class="absolute inset-0 size-full scale-125 object-cover opacity-45 blur-3xl" src={playlist.image} alt="" />
@@ -142,7 +157,7 @@
 			</div>
 			<div class="text-muted-foreground mb-2 flex items-center gap-3 border-b px-2 pb-2 text-sm">
 				<span class="w-6 text-center">#</span><span class="flex-1">Title</span>
-				<span class="hidden w-1/3 @xl:block">Album</span><Clock3 class="mr-18 ml-5 size-4" aria-label="Duration" />
+				<span class="hidden w-1/3 @xl:block">Album</span>{#if roomy}<span class="w-32">Also in</span>{/if}<Clock3 class="mr-18 ml-5 size-4" aria-label="Duration" />
 			</div>
 			<LongList items={tracks} height={56}>
 				{#snippet row(track, i)}
@@ -165,6 +180,7 @@
 								<span class="text-muted-foreground block truncate">{#if track.explicit}<ExplicitBadge />{/if}<ArtistLinks {track} /></span>
 							</span>
 							<span class="text-muted-foreground pointer-events-none relative hidden w-1/3 truncate @xl:block"><AlbumLink {track} text={track.album} /></span>
+							{#if roomy}<span class="text-muted-foreground pointer-events-none relative w-32"><InPlaylists playlists={elsewhere(track)} /></span>{/if}
 							<span class="text-muted-foreground pointer-events-none relative w-10 text-right tabular-nums">{formatTime(track.durationMs)}</span>
 						</div>
 						<LikeButton {track} />

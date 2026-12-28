@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { collectSongs, findNamed, findSongs, match, placeNames, plain, shuffled, playlistsWith } from "../src/lib/finder.ts";
+import { collectSongs, findNamed, findSongs, match, placeNames, plain, shuffled, playlistFinder } from "../src/lib/finder.ts";
 
 const song = (title, artist = "Someone", album = "") => ({ uri: `song:${title}:${artist}`, title, artist, album });
 const list = (name, ...tracks) => ({ playlist: { uri: name, name }, tracks });
@@ -60,5 +60,5 @@ test("finds every playlist with a song, including another release of it", () => 
 	const track = { uri: "single", title: "Song", artist: "Artist" };
 	const list = (name, ...tracks) => ({ playlist: { uri: name, name }, tracks });
 	const lists = [list("one", track), list("two", { ...track, uri: "album" }), list("cover", { ...track, uri: "z", artist: "Other" })];
-	expect(playlistsWith(lists, track).map(({ name }) => name)).toEqual(["one", "two"]);
+	expect(playlistFinder(lists)(track).map(({ name }) => name)).toEqual(["one", "two"]);
 });

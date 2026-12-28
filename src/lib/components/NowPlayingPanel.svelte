@@ -6,7 +6,6 @@
 	import X from "@lucide/svelte/icons/x";
 	import ArtistLinks from "$lib/components/ArtistLinks.svelte";
 	import CoverVideo from "$lib/components/CoverVideo.svelte";
-	import InPlaylists from "$lib/components/InPlaylists.svelte";
 	import Lyrics from "$lib/components/Lyrics.svelte";
 	import IconButton from "$lib/components/IconButton.svelte";
 	import { player } from "$lib/player.svelte";
@@ -39,7 +38,6 @@
 				<QueueActions {track} />
 			</div>
 			<p class="text-muted-foreground">{#if track.explicit}<ExplicitBadge />{/if}<ArtistLinks {track} /></p>
-			{#if track.uri.startsWith("spotify:track:")}<InPlaylists {track} />{/if}
 		</div>
 
 		{#if !track.uri.startsWith("spotify:episode:")}

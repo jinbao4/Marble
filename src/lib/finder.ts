@@ -39,10 +39,19 @@ export function collectSongs(lists: Iterable<SongList>): Song[] {
 	return [...songs.values()];
 }
 
-/** The playlists a song is in. Singles and albums hold separate copies, so the same title and artist counts too. */
-export function playlistsWith(lists: SongList[], { uri, title, artist }: Track): Playlist[] {
-	return lists.filter(({ tracks }) => tracks.some((other) => other.uri === uri || (other.title === title && other.artist === artist)))
-		.map(({ playlist }) => playlist);
+/** Looks up the playlists a song is in. Singles and albums hold separate copies, so the same title and artist counts too. */
+export function playlistFinder(lists: SongList[]): (track: Track) => Playlist[] {
+	const found = new Map<string, Playlist[]>();
+	const copy = ({ title, artist }: Track) => `${title}\n${artist}`;
+	const add = (key: string, playlist: Playlist) => {
+		const known = found.get(key);
+		if (!known) found.set(key, [playlist]);
+		else if (known.at(-1) !== playlist) known.push(playlist);
+	};
+	for (const { playlist, tracks } of lists) {
+		for (const track of tracks) add(copy(track), playlist);
+	}
+	return (track) => found.get(copy(track)) ?? [];
 }
 
 export type Found<T> = { item: T; score: number };
