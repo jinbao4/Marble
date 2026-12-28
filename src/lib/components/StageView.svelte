@@ -20,7 +20,7 @@
 </script>
 
 {#snippet names(big: boolean)}
-	<p class="{big ? 'text-[clamp(2rem,4.5vw,6rem)]' : 'text-[clamp(1.5rem,2.4vw,3rem)]'} truncate leading-tight font-bold tracking-tight">{track?.title}</p>
+	<p class="{big ? 'text-[clamp(2rem,4.5vw,6rem)]' : 'text-[clamp(1.5rem,2.4vw,3rem)]'} line-clamp-2 px-1 leading-tight font-bold text-balance tracking-tight">{track?.title}</p>
 	<p class="text-muted-foreground mt-1 truncate {big ? 'text-[clamp(1.25rem,2vw,2.5rem)]' : 'text-[clamp(1rem,1.4vw,1.75rem)]'}">{track?.artist}</p>
 {/snippet}
 
@@ -28,7 +28,7 @@
 <div class="bg-background/50 absolute inset-0 -z-10"></div>
 {#if track}
 	{#if clock}<Clock class="absolute inset-x-0 top-[4.5vh]" />{/if}
-	<div class="shrink-0 {fill ? 'self-end pb-[7vh]' : 'text-center'} {clock ? (roomy ? 'w-[min(60vw,62vh-var(--clock))]' : 'w-[min(34vw,62vh-var(--clock))]') : roomy ? 'w-[min(60vw,64vh)]' : 'w-[min(34vw,60vh)]'}">
+	<div class="shrink-0 {fill ? 'self-end pb-[7vh]' : 'text-center'} {clock ? (roomy ? 'w-[min(60vw,62vh-var(--clock),90vh-var(--clock)-9rem)]' : 'w-[min(34vw,62vh-var(--clock),90vh-var(--clock)-9rem)]') : roomy ? 'w-[min(60vw,64vh)]' : 'w-[min(34vw,60vh)]'}">
 		<CoverVideo
 			bind:showing={video}
 			class="rounded-2xl shadow-2xl"
@@ -39,6 +39,6 @@
 	</div>
 	{#if fill && noLyrics}<div class="animate-in fade-in min-w-0 flex-1 duration-700">{@render names(true)}</div>{/if}
 	<div class={noLyrics ? "hidden" : "flex h-full min-w-0 flex-1 flex-col justify-center"}>
-		<Lyrics stage fadeAbove={clock} bind:none={noLyrics} class="h-full {clock ? 'pt-[22vh]' : 'pt-[30vh]'} text-[clamp(2rem,3.6vw,4.75rem)] leading-[1.15]" />
+		<Lyrics stage fadeAbove={clock} bind:none={noLyrics} class="h-full {clock ? 'pt-[22vh]' : 'pt-[30vh]'} text-[clamp(1.5rem,max(3.6vw,min(5vw,2rem)),4.75rem)] leading-[1.15]" />
 	</div>
 {/if}

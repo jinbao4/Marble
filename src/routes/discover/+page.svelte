@@ -108,29 +108,31 @@
 {:else if !list.length}
 	<p class="text-muted-foreground">Nothing new right now. Come back later.</p>
 {:else}
-	<div class="relative -m-6 h-[calc(100%+3rem)]">
+	<div class="[container-type:size] relative -m-6 h-[calc(100%+3rem)]">
 		<div bind:this={feed} onscroll={scrolled} class="h-full snap-y snap-mandatory overflow-y-auto">
 			{#each list as { track }, i (i)}
 				<section aria-label="{track.title} by {track.artist}" class="relative isolate flex h-full snap-start snap-always items-center justify-center overflow-hidden">
 					{#if Math.abs(i - at) <= 1}
 						{#if track.artwork}<img src={track.artwork} alt="" class="absolute inset-0 -z-10 size-full scale-125 object-cover opacity-50 blur-3xl" />{/if}
 						<div class="from-background/80 absolute inset-0 -z-10 bg-gradient-to-t to-transparent"></div>
-						<div class="w-[min(24rem,60%,55vh)]" {@attach songMenu(() => ({ track }))}>
-							<button onclick={toggle} aria-label={playing && i === at ? "Pause clip" : "Play clip"} class="group focus-visible:ring-ring/50 relative block w-full rounded-2xl shadow-2xl outline-none focus-visible:ring-3">
+						<div class="clip" {@attach songMenu(() => ({ track }))}>
+							<button onclick={toggle} aria-label={playing && i === at ? "Pause clip" : "Play clip"} class="group focus-visible:ring-ring/50 cover relative block shrink-0 rounded-2xl shadow-2xl outline-none focus-visible:ring-3">
 								<Artwork src={track.artwork} class="w-full rounded-2xl" />
 								<span class="absolute inset-0 grid place-items-center rounded-2xl bg-black/40 text-white transition-opacity duration-200 {playing && i === at ? 'opacity-0 group-hover:opacity-100' : ''}">
 									{#if playing && i === at}<Pause class="size-14 fill-current" />{:else}<Play class="size-14 fill-current" />{/if}
 								</span>
 							</button>
-							<div class="bg-foreground/20 mt-5 h-1 overflow-hidden rounded-full"><div class="bg-foreground h-full origin-left" style:transform="scaleX({i === at ? done : 0})"></div></div>
-							<div class="mt-4 flex items-center gap-2">
-								<div class="min-w-0 flex-1">
-									<p class="truncate text-2xl font-bold tracking-tight">{track.title}</p>
-									<p class="text-foreground/75 truncate"><ArtistLinks {track} /></p>
+							<div class="words mt-5 min-w-0 flex-1">
+								<div class="bg-foreground/20 h-1 overflow-hidden rounded-full"><div class="bg-foreground h-full origin-left" style:transform="scaleX({i === at ? done : 0})"></div></div>
+								<div class="mt-4 flex items-center gap-2">
+									<div class="min-w-0 flex-1">
+										<p class="title text-2xl font-bold tracking-tight">{track.title}</p>
+										<p class="text-foreground/75 truncate"><ArtistLinks {track} /></p>
+									</div>
+									<LikeButton {track} />
 								</div>
-								<LikeButton {track} />
+								<Button class="mt-4 w-full" size="lg" onclick={() => { clip.pause(); playTrack(track); }}>Play the full song</Button>
 							</div>
-							<Button class="mt-4 w-full" size="lg" onclick={() => { clip.pause(); playTrack(track); }}>Play the full song</Button>
 						</div>
 					{/if}
 				</section>
@@ -142,3 +144,46 @@
 		</div>
 	</div>
 {/if}
+
+<style>
+	.clip {
+		width: min(24rem, 100cqw - 10rem, max(100cqh - 14rem, 12rem));
+	}
+	.cover {
+		width: min(100%, 100cqh - 14rem);
+		margin-inline: auto;
+	}
+	.title {
+		display: -webkit-box;
+		overflow: hidden;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 1;
+		line-clamp: 1;
+	}
+	@container (max-width: 28rem) {
+		.clip {
+			width: calc(100cqw - 7rem);
+			margin-right: 3.75rem;
+		}
+	}
+	/* Too short for the cover above the song, so they sit side by side, clear of the arrows. */
+	@container (max-height: 30rem) and (min-width: 28.01rem) {
+		.clip {
+			display: flex;
+			align-items: center;
+			gap: 1.5rem;
+			width: min(40rem, 100cqw - 7rem);
+			margin-right: 3.75rem;
+		}
+		.cover {
+			width: min(45%, 100cqh - 3rem);
+		}
+		.words {
+			margin-top: 0;
+		}
+		.title {
+			-webkit-line-clamp: 2;
+			line-clamp: 2;
+		}
+	}
+</style>

@@ -114,10 +114,10 @@
 				</Button>
 			</div>
 			{#if player.signedIn}
-				<p class="text-muted-foreground mt-3 text-xs">Manage your plan, privacy and account details in a separate Spotify window.</p>
+				<p class="text-muted-foreground mt-3 text-xs text-pretty">Manage your plan, privacy and account details in a separate Spotify window.</p>
 			{/if}
 		</section>
-		<p class="text-muted-foreground mt-6 text-sm">Changes save on this device. Open Spotify to manage account-wide settings.</p>
+		<p class="text-muted-foreground mt-6 text-sm text-pretty">Changes save on this device. Open Spotify to manage account-wide settings.</p>
 		{#each spotifySettings as section (section.title)}
 			<h2 class="mt-8 mb-3 text-lg font-semibold tracking-tight">{section.title}</h2>
 			<section class={card} aria-label={section.title}>
@@ -205,11 +205,11 @@
 					<Button variant="secondary" aria-label={`Allow ${entry.name}`} onclick={() => blocks.set(entry, false)}>Allow</Button>
 				</SettingRow>
 			{:else}
-				<p class="text-muted-foreground flex items-center gap-2 py-4 text-sm"><Ban class="size-4 shrink-0" />Right-click a song and choose Never play to skip it, or its artist.</p>
+				<p class="text-muted-foreground flex items-center gap-3 py-4 text-sm"><Ban class="size-4 shrink-0" /><span class="text-pretty">Right-click a song and choose Never play to skip it, or its artist.</span></p>
 			{/each}
 		</section>
 		<h2 class="mt-8 mb-3 text-lg font-semibold tracking-tight">Shortcuts</h2>
-		<p class="text-muted-foreground -mt-2 mb-3 text-sm">These work while you use other apps. Press Escape to keep the old keys.</p>
+		<p class="text-muted-foreground -mt-2 mb-3 text-sm text-pretty">These work while you use other apps. Press Escape to keep the old keys.</p>
 		<section class={card}>
 			{#each shortcutActions as { id, name } (id)}<ShortcutRow action={id} {name} />{/each}
 		</section>

@@ -57,7 +57,7 @@
 			<IconButton label="Theme" size="icon-lg" {...props}><Palette /></IconButton>
 		{/snippet}
 	</DropdownMenu.Trigger>
-	<DropdownMenu.Content align="end" class="w-64 outline-none">
+	<DropdownMenu.Content align="end" collisionPadding={8} class="w-64 outline-none">
 		<DropdownMenu.RadioGroup value={themes.current} onValueChange={(name) => themes.select(name)}>
 			<DropdownMenu.Label>Themes</DropdownMenu.Label>
 			{#each builtIn as theme (theme.name)}{@render item(theme)}{/each}

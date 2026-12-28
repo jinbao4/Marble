@@ -172,7 +172,7 @@
 	<Dialog.Portal>
 		<Dialog.Overlay class="data-open:animate-in data-closed:animate-out data-open:fade-in-0 data-closed:fade-out-0 fixed inset-0 z-50 bg-black/50 duration-150" />
 		<Dialog.Content
-			class="data-open:animate-in data-closed:animate-out data-open:fade-in-0 data-closed:fade-out-0 data-open:zoom-in-95 data-closed:zoom-out-95 bg-popover/90 text-popover-foreground ring-foreground/10 fixed top-[14vh] left-1/2 z-50 flex max-h-[68vh] w-[min(40rem,calc(100vw-2rem))] -translate-x-1/2 flex-col overflow-hidden rounded-2xl shadow-2xl ring-1 shadow-black/50 backdrop-blur-2xl duration-150 outline-none"
+			class="data-open:animate-in data-closed:animate-out data-open:fade-in-0 data-closed:fade-out-0 data-open:zoom-in-95 data-closed:zoom-out-95 bg-popover/90 text-popover-foreground ring-foreground/10 fixed top-[14vh] left-1/2 z-50 flex max-h-[max(68vh,min(80vh,30rem))] w-[min(40rem,calc(100vw-2rem))] -translate-x-1/2 flex-col overflow-hidden rounded-2xl shadow-2xl ring-1 shadow-black/50 backdrop-blur-2xl duration-150 outline-none"
 		>
 			<Dialog.Title class="sr-only">Quick Find</Dialog.Title>
 			<Dialog.Description class="sr-only">Find songs in your playlists, open playlists, change theme or control the player.</Dialog.Description>
