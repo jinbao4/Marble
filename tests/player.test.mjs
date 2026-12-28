@@ -1718,13 +1718,15 @@ test("other Spotify apps keep Marble between songs, and see a song they moved he
 		const ipc = window.__TAURI_INTERNALS__;
 		const invoke = ipc.invoke;
 		const sent = [];
+		let refused;
 		ipc.invoke = async (command, args) => {
+			if (command === "resolve_media" && args.uri === refused) throw { kind: "playback_limited", message: { seconds: 60, estimated: true } };
 			if (command !== "connect_update") return invoke(command, args);
 			sent.push(args.playback);
 			return true;
 		};
 		const song = (n) => ({ uri: `spotify:track:${String(n).padStart(22, "0")}`, durationMs: 180000 });
-		const tracks = [song(1), song(2), song(3)];
+		const tracks = [song(1), song(2), song(3), song(4), song(5)];
 		preferences.values.showOnSpotify = true;
 		player.signedIn = true;
 		try {
@@ -1741,6 +1743,22 @@ test("other Spotify apps keep Marble between songs, and see a song they moved he
 			await player.playFrom({ uri: "", tracks, index: 2, playlist: null, positionMs: 5000, paused: true, shuffle: false, repeat: false });
 			expect(sent.at(-1)).toMatchObject({ uri: tracks[2].uri, playing: false, invited: true, positionMs: 5000 });
 			player.pauseForConnect();
+			expect(sent.at(-1)).toBeNull();
+			// A 429 leaves Marble picked there, showing the song as paused.
+			refused = tracks[3].uri;
+			await player.playFrom({ uri: "", tracks, index: 3, playlist: null, positionMs: 0, paused: false, shuffle: false, repeat: false });
+			expect(player.readyToTry).toBe(true);
+			expect(sent.at(-1)).toMatchObject({ uri: refused, playing: false, invited: true });
+			const tried = attempts();
+			refused = undefined;
+			player.send({ action: "toggle" });
+			await Bun.sleep(0);
+			expect(attempts()).toBe(tried + 1);
+			player.pauseForConnect();
+			player.updateConnect();
+			refused = tracks[4].uri;
+			await player.step(1);
+			await Bun.sleep(0);
 			expect(sent.at(-1)).toBeNull();
 		} finally {
 			preferences.values.showOnSpotify = false;

@@ -29,6 +29,9 @@ export class ConnectReporter {
 	/** `send` answers false when Marble isn't connected to Spotify. */
 	constructor(private readonly send: (sequence: number, enabled: boolean, reconnect: boolean, playback: Playback | null) => Promise<unknown>) {}
 
+	/** Whether other apps have a song from Marble, playing or paused. */
+	get showing() { return this.#last !== null; }
+
 	/** The connection dropped, for example while the computer slept. */
 	lost() {
 		if (Date.now() - this.#connectedAt > 600_000) this.#tries = 0;

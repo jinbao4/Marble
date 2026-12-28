@@ -488,6 +488,8 @@ class Player {
 	#connect = new ConnectReporter(connectUpdate);
 	/** The paused song that was up when another app picked Marble. */
 	#invited: Track | null = null;
+	/** Another device is playing now, so Marble stays out of the way until it plays again. */
+	#taken = false;
 	#connectSeek = 0;
 	#connectSeeking = false;
 	#connectAudible: { audio: WebKitAudio; uri: string; source: number } | null = null;
@@ -495,6 +497,7 @@ class Player {
 		const audio = this.#audio;
 		if (audio && event.target === audio && this.#track && !this.#resolving) {
 			this.#connectAudible = { audio, uri: this.#track.uri, source: this.#source };
+			this.#taken = false;
 		}
 	};
 	#connectNotPlaying = (event: Event) => {
@@ -516,7 +519,9 @@ class Player {
 		const track = this.#track;
 		const list = /^spotify:(playlist|album|artist):[a-zA-Z0-9]+$/.test(this.#queue.uri) ? this.#queue.uri : "";
 		const options = { context: list, shuffle: this.shuffle, repeat: this.repeat };
-		if (track && this.#invited === track && this.#parked && track.durationMs) {
+		// A refused or parked song counts as paused, so Marble stays picked and Play there tries it again.
+		const held = this.#invited === track || this.#connect.showing && !this.#taken;
+		if (track?.uri.startsWith("spotify:track:") && track.durationMs && held && (this.#parked || this.#failed || this.#waiting)) {
 			this.#connect.update(true, {
 				uri: track.uri, source: this.#source, seek: this.#connectSeek, durationMs: track.durationMs,
 				positionMs: Math.min(this.positionMs, track.durationMs), timestampMs: Date.now(), playing: false, invited: true, ...options,
@@ -549,11 +554,13 @@ class Player {
 	invite() {
 		if (!this.#track) return;
 		this.#invited = this.#track;
+		this.#taken = false;
 		this.updateConnect();
 	}
 
 	pauseForConnect() {
 		this.#invited = null;
+		this.#taken = true;
 		this.updateConnect();
 		if (!preferences.values.showOnSpotify || preferences.privateSession || !this.signedIn
 			|| !this.#track?.uri.startsWith("spotify:track:") || !this.#audio || this.#audio.paused) return;
@@ -769,11 +776,10 @@ class Player {
 			if (paused) this.invite();
 			return;
 		}
-		if (paused || positionMs > 0) {
-			// Shown on the other device at once, while the song loads.
-			this.#invited = track;
-			this.#park(track, positionMs);
-		}
+		// Shown on the other device at once, while the song loads.
+		this.#invited = track;
+		this.#taken = false;
+		if (paused || positionMs > 0) this.#park(track, positionMs);
 		if (!paused) return this.#playCurrent();
 	}
 
