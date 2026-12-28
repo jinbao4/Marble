@@ -163,7 +163,7 @@
 			{#if ready("coverVideo")}
 				<SettingRow setting={{ preference: "coverVideo", label: "Cover videos", detail: "Play a song’s looping video in place of its cover." }} />
 				{#if preferences.values.coverVideo}
-					<SettingRow setting={{ preference: "fadeVideo", label: "Fade videos into the side panel", detail: "Turn this off to keep them in a box, like still covers." }} />
+					<SettingRow setting={{ preference: "fadeVideo", label: "Fade videos into the background", detail: "In the side panel and full screen. Turn this off to keep them in a box, like still covers." }} />
 				{/if}
 			{/if}
 			<SettingRow setting={{ preference: "menuBar", label: mac ? "Menu bar icon" : "Taskbar icon", detail: "Play, pause and skip without opening Marble." }} />

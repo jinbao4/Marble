@@ -33,7 +33,7 @@
 		<CoverVideo
 			bind:showing={video}
 			class="rounded-lg"
-			videoClass="aspect-[3/4] shrink-0 {fade ? '-mx-4 -mt-14 -mb-8 rounded-none bg-transparent [mask-image:linear-gradient(#000_50%,#000b_70%,#0005_85%,#0000)]' : 'w-full'}"
+			videoClass="aspect-[3/4] shrink-0 {fade ? '-mx-4 -mt-14 -mb-8 rounded-none bg-transparent [mask-repeat:no-repeat] [mask-image:linear-gradient(#000_50%,#000b_70%,#0005_85%,#0000)]' : 'w-full'}"
 		/>
 
 		<div class="relative mt-4">

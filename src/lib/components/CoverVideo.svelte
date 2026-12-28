@@ -32,7 +32,7 @@
 			clearTimeout(wait);
 		};
 	});
-	$effect(() => { showing = !!video; });
+	$effect(() => { showing = !!video && shown; });
 	$effect(() => {
 		if (!element) return;
 		if (moving) void element.play().catch(() => {});
@@ -40,9 +40,10 @@
 	});
 </script>
 
+<!-- The cover stays until the video can really play, so nothing half-loaded shows. -->
+{#if !video || !shown}<Cover src={player.now?.track.artwork} class={className} />{/if}
 {#if video}
-	<div class={cn("relative overflow-hidden bg-black", className, videoClass)}>
-		{#if !shown}<Cover src={player.now?.track.artwork} class="absolute inset-0 size-full object-cover" />{/if}
+	<div class={cn("relative overflow-hidden bg-black", className, videoClass, !shown && "pointer-events-none absolute size-px opacity-0")}>
 		<video
 			bind:this={element}
 			src={video.src}
@@ -52,9 +53,7 @@
 			aria-hidden="true"
 			onloadeddata={() => (shown = true)}
 			onerror={() => (video = null)}
-			class="absolute inset-0 size-full object-cover transition-opacity duration-500 {shown ? '' : 'opacity-0'}"
+			class="absolute inset-0 size-full object-cover"
 		></video>
 	</div>
-{:else}
-	<Cover src={player.now?.track.artwork} class={className} />
 {/if}

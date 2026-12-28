@@ -253,7 +253,7 @@
 		background-position: 0 0;
 	}
 	.glowing [aria-current="true"] .lyric-word.sung {
-		filter: drop-shadow(0 0 0.35em color-mix(in oklab, var(--foreground) 35%, transparent));
+		filter: drop-shadow(0 0 0.4em color-mix(in oklab, var(--foreground) 18%, transparent));
 	}
 	[aria-current="true"] .lyric-word.now {
 		translate: 0 -0.06em;
@@ -265,9 +265,9 @@
 		transition-duration: var(--sweep), 400ms, var(--sweep), var(--sweep);
 	}
 	.glowing [aria-current="true"] .lyric-word.now {
-		filter: drop-shadow(0 0 0.45em color-mix(in oklab, var(--foreground) 70%, transparent));
+		filter: drop-shadow(0 0 0.45em color-mix(in oklab, var(--foreground) 40%, transparent));
 	}
 	.glowing [aria-current="true"] .lyric-word.now.held {
-		filter: drop-shadow(0 0 0.6em color-mix(in oklab, var(--foreground) 85%, transparent));
+		filter: drop-shadow(0 0 0.6em color-mix(in oklab, var(--foreground) 55%, transparent));
 	}
 </style>
