@@ -279,6 +279,42 @@ fn cluster_device(cluster: &[u8]) -> Option<&str> {
 struct Snapshot {
     timestamp: u64,
     rows: Vec<Device>,
+    elsewhere: Option<Elsewhere>,
+}
+/// What another device is playing, so it can carry on here.
+#[derive(Clone, Debug)]
+pub(super) struct Elsewhere {
+    pub device: String,
+    pub uri: String,
+    position_ms: u64,
+    duration_ms: u64,
+    seen: Instant,
+}
+impl Elsewhere {
+    pub(super) fn position_ms(&self) -> u64 {
+        let played = self.seen.elapsed().as_millis() as u64;
+        let position = self.position_ms.saturating_add(played);
+        // Without a length there's nothing to say how far it can have got.
+        if self.duration_ms == 0 {
+            self.position_ms
+        } else {
+            position.min(self.duration_ms)
+        }
+    }
+}
+/// PlayerState: timestamp=1, track=7, position_as_of_timestamp=10, duration=11.
+/// Cluster.server_timestamp_ms (9) is the same clock, so a wrong one here doesn't matter.
+fn elsewhere(cluster: &[u8], player: &[u8], device: &str) -> Option<Elsewhere> {
+    let since = number_field(cluster, 9)
+        .zip(number_field(player, 1))
+        .map_or(0, |(now, then)| now.saturating_sub(then));
+    Some(Elsewhere {
+        device: device.to_owned(),
+        uri: string(field(player, 7)?, 1)?.to_owned(),
+        position_ms: number_field(player, 10).unwrap_or(0).saturating_add(since),
+        duration_ms: number_field(player, 11).unwrap_or(0),
+        seen: Instant::now(),
+    })
 }
 fn snapshot(cluster: &[u8], local_id: &str) -> Option<Snapshot> {
     if cluster.len() > LIMIT {
@@ -340,6 +376,9 @@ fn snapshot(cluster: &[u8], local_id: &str) -> Option<Snapshot> {
             .or_else(|| number_field(cluster, 9))
             .unwrap_or_default(),
         rows,
+        elsewhere: active
+            .filter(|id| playing && *id != local_id && super::discover::valid_device(id))
+            .and_then(|id| elsewhere(cluster, player, id)),
     })
 }
 
@@ -372,6 +411,10 @@ impl Directory {
 
     fn rows(&self) -> Option<Vec<Device>> {
         self.0.lock().ok()?.as_ref().map(|s| s.rows.clone())
+    }
+
+    fn elsewhere(&self) -> Option<Option<Elsewhere>> {
+        self.0.lock().ok()?.as_ref().map(|s| s.elsewhere.clone())
     }
 }
 
@@ -697,6 +740,55 @@ impl Session {
         .map(|_| ())
     }
 }
+/// What the web player sends to control another device.
+pub(super) enum Order {
+    Play {
+        uris: Vec<String>,
+        position_ms: u64,
+    },
+    Pause,
+    /// Carry on there with whatever the account is playing.
+    Transfer,
+}
+impl Order {
+    fn wire(&self) -> (&'static str, Value) {
+        let id = Uuid::new_v4().simple().to_string();
+        let command = |endpoint: &str| serde_json::json!({"endpoint": endpoint, "logging_params": {"command_id": id}});
+        let command = match self {
+            Self::Transfer => {
+                let body = serde_json::json!({
+                    "transfer_options": {"restore_paused": "resume"}, "command_id": id,
+                });
+                return ("connect/transfer", body);
+            }
+            Self::Pause => command("pause"),
+            Self::Play { uris, position_ms } => {
+                let tracks: Vec<_> = uris
+                    .iter()
+                    .map(|uri| serde_json::json!({"uri": uri}))
+                    .collect();
+                let mut play = command("play");
+                play["context"] = serde_json::json!({
+                    "uri": "spotify:internal:harmony-play-tracks", "metadata": {},
+                    "pages": [{"tracks": tracks}],
+                });
+                play["options"] =
+                    serde_json::json!({"skip_to": {"track_index": 0}, "seek_to": position_ms});
+                play
+            }
+        };
+        ("player/command", serde_json::json!({"command": command}))
+    }
+}
+#[derive(Debug, PartialEq)]
+pub(super) enum Sent {
+    Done,
+    /// Spotify said no, so nothing happened.
+    Refused,
+    RateLimited(Option<Instant>),
+    /// No clear answer. It may have happened, so it isn't sent again.
+    Unknown,
+}
 fn authenticated(builder: RequestBuilder, identity: &Identity) -> RequestBuilder {
     builder
         .bearer_auth(&identity.access_token)
@@ -850,6 +942,11 @@ impl Inner {
             .as_ref()
             .is_some_and(|s| s.alive.load(Ordering::SeqCst))
     }
+    fn live(&self, identity: &Identity) -> Option<&Session> {
+        self.session
+            .as_ref()
+            .filter(|s| &s.identity == identity && s.alive.load(Ordering::SeqCst))
+    }
     fn allowed(&self) -> bool {
         !self.blocked && self.rate.can_send()
     }
@@ -913,11 +1010,51 @@ impl Reporter {
 
     pub(super) async fn live_devices(&self, identity: &Identity) -> Option<Vec<Device>> {
         let inner = self.inner.lock().await;
-        let session = inner.session.as_ref()?;
-        if &session.identity != identity || !session.alive.load(Ordering::SeqCst) {
-            return None;
-        }
-        session.directory.rows()
+        inner.live(identity)?.directory.rows()
+    }
+
+    /// None when there's no live connection to ask.
+    pub(super) async fn elsewhere(&self, identity: &Identity) -> Option<Option<Elsewhere>> {
+        let inner = self.inner.lock().await;
+        inner.live(identity)?.directory.elsewhere()
+    }
+
+    /// Asks Spotify to pass something on to another device, once. None when there's no live
+    /// connection. Song reports carry on meanwhile, and a refusal here doesn't stop them.
+    pub(super) async fn send(
+        &self,
+        identity: &Identity,
+        order: &Order,
+        device: &str,
+    ) -> Option<Sent> {
+        let request = {
+            let inner = self.inner.lock().await;
+            let session = inner.live(identity)?;
+            let base = session
+                .url
+                .strip_suffix(&format!("/devices/{}", session.id))?;
+            let (path, body) = order.wire();
+            authenticated(
+                session
+                    .http
+                    .post(format!("{base}/{path}/from/{}/to/{device}", session.id)),
+                identity,
+            )
+            .header("X-Spotify-Connection-Id", &session.connection)
+            .json(&body)
+        };
+        let Ok(response) = request.timeout(TIMEOUT).send().await else {
+            return Some(Sent::Unknown);
+        };
+        Some(match response.status() {
+            s if s.is_success() => Sent::Done,
+            StatusCode::TOO_MANY_REQUESTS => match status(&response) {
+                Err(Failure::RateLimited(until)) => Sent::RateLimited(until),
+                _ => Sent::RateLimited(None),
+            },
+            s if s.is_client_error() => Sent::Refused,
+            _ => Sent::Unknown,
+        })
     }
 
     pub async fn shutdown(&self, quit: bool) {
@@ -1505,6 +1642,146 @@ mod tests {
         verify.failed(Failure::RateLimited(None));
         assert!(!verify.can_send());
         assert_eq!(fresh.action(Some(&sample()), false), UpdateAction::Register);
+    }
+
+    /// Answers every request with `status`, and keeps what was asked.
+    async fn control_server(
+        status: Arc<std::sync::atomic::AtomicU16>,
+    ) -> (String, Arc<StdMutex<Vec<(String, Value)>>>) {
+        let socket = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", socket.local_addr().unwrap());
+        let seen = Arc::new(StdMutex::new(Vec::new()));
+        let records = seen.clone();
+        tokio::spawn(async move {
+            loop {
+                let (stream, _) = socket.accept().await.unwrap();
+                let (records, status) = (records.clone(), status.clone());
+                tokio::spawn(async move {
+                    let service = service_fn(move |req: hyper::Request<hyper::body::Incoming>| {
+                        let (records, status) = (records.clone(), status.clone());
+                        async move {
+                            assert_eq!(req.method(), hyper::Method::POST);
+                            assert_eq!(req.headers()["authorization"], "Bearer test-token");
+                            assert_eq!(req.headers()["client-token"], "test-client");
+                            assert_eq!(req.headers()["x-spotify-connection-id"], "fake-connection");
+                            let path = req.uri().to_string();
+                            let body = req.into_body().collect().await.unwrap().to_bytes();
+                            let body = serde_json::from_slice(&body).unwrap();
+                            records.lock().unwrap().push((path, body));
+                            let mut answer = hyper::Response::new(Full::new(Bytes::from("{}")));
+                            *answer.status_mut() =
+                                StatusCode::from_u16(status.load(Ordering::SeqCst)).unwrap();
+                            Ok::<_, std::convert::Infallible>(answer)
+                        }
+                    });
+                    let _ = http1::Builder::new()
+                        .serve_connection(TokioIo::new(stream), service)
+                        .await;
+                });
+            }
+        });
+        (base, seen)
+    }
+
+    #[tokio::test]
+    async fn play_on_moves_music_over_the_live_connection() {
+        use crate::commands::discover::{HERE, move_to};
+        let status = Arc::new(std::sync::atomic::AtomicU16::new(200));
+        let (base, seen) = control_server(status.clone()).await;
+        let state = AppState::new(None, None);
+        assert!(state.session().unwrap().signed_in(identity()));
+        let mut session = test_session(&sample(), Arc::new(AtomicBool::new(true)));
+        session.http = Client::builder().no_proxy().build().unwrap();
+        session.url = format!("{base}/connect-state/v1/devices/test");
+        session.connection = "fake-connection".into();
+        let directory = session.directory.clone();
+        state.connect.inner.lock().await.session = Some(session);
+        let last = || seen.lock().unwrap().last().cloned().unwrap();
+        let count = || seen.lock().unwrap().len();
+        // The public API can't be reached at this address, so a success never used it.
+        let go = |id: &str, uris: &[&str]| {
+            let uris = uris.iter().map(|uri| uri.to_string()).collect();
+            move_to(&state, id.to_owned(), uris, 42_000, "invalid")
+        };
+        let (a, b) = ("spotify:track:a", "spotify:track:b");
+
+        assert!(
+            go("phone", &[a, "file:///x.mp3", b])
+                .await
+                .unwrap()
+                .is_none()
+        );
+        let (path, body) = last();
+        assert_eq!(path, "/connect-state/v1/player/command/from/test/to/phone");
+        let command = &body["command"];
+        assert_eq!(command["endpoint"], "play");
+        assert_eq!(
+            command["context"]["pages"],
+            serde_json::json!([{"tracks":[{"uri":a},{"uri":b}]}])
+        );
+        assert_eq!(command["options"]["seek_to"], 42_000);
+        assert!(command["logging_params"]["command_id"].is_string());
+
+        // Music that's already on another device keeps its own queue.
+        assert!(go("speaker", &[]).await.unwrap().is_none());
+        let (path, body) = last();
+        assert_eq!(
+            path,
+            "/connect-state/v1/connect/transfer/from/test/to/speaker"
+        );
+        assert_eq!(body["transfer_options"]["restore_paused"], "resume");
+
+        // Nothing is playing elsewhere, so there's nothing to stop.
+        directory.update(&cluster_with_phone("here", 1, true), "here");
+        assert!(go(HERE, &[a, b]).await.unwrap().is_none());
+        assert_eq!(count(), 2);
+
+        // Reported 5 seconds ago, by Spotify's clock.
+        let mut playing = cluster_with_phone("here", 2, false);
+        let mut player = field(&playing, 3).unwrap().to_vec();
+        let mut track = vec![];
+        bytes(&mut track, 1, b.as_bytes());
+        number(&mut player, 1, 10_000);
+        bytes(&mut player, 7, &track);
+        number(&mut player, 10, 30_000);
+        number(&mut player, 11, 180_000);
+        let mut cluster = vec![];
+        number(&mut cluster, 1, 2);
+        bytes(&mut cluster, 2, b"phone");
+        bytes(&mut cluster, 3, &player);
+        for entry in fields(&playing, 4) {
+            bytes(&mut cluster, 4, entry);
+        }
+        number(&mut cluster, 9, 15_000);
+        playing = cluster;
+        directory.update(&playing, "here");
+        assert!(go(HERE, &[a]).await.is_err()); // not in Marble's queue
+        assert_eq!(count(), 2);
+        let spot = go(HERE, &[a, b]).await.unwrap().unwrap();
+        assert_eq!(spot.uri, b);
+        assert!((35_000..37_000).contains(&spot.position_ms));
+        let (path, body) = last();
+        assert_eq!(path, "/connect-state/v1/player/command/from/test/to/phone");
+        assert_eq!(body["command"]["endpoint"], "pause");
+
+        // No clear answer may still have worked, so nothing else is tried.
+        status.store(500, Ordering::SeqCst);
+        let error = format!("{:?}", go("phone", &[a]).await.unwrap_err());
+        assert!(error.contains("didn’t answer"), "{error}");
+        // Refused: asked once, then the public API, which can't be reached here.
+        status.store(404, Ordering::SeqCst);
+        let error = format!("{:?}", go("phone", &[a]).await.unwrap_err());
+        assert!(!error.contains("didn’t answer"), "{error}");
+        assert_eq!(count(), 5);
+        // Rate limited: one request, then none until the wait is over.
+        status.store(429, Ordering::SeqCst);
+        for _ in 0..3 {
+            let error = format!("{:?}", go("phone", &[a]).await.unwrap_err());
+            assert!(error.contains("(429)"), "{error}");
+        }
+        assert_eq!(count(), 6);
+        // Reporting songs carries on.
+        assert!(state.connect.inner.lock().await.allowed());
     }
 
     #[tokio::test]

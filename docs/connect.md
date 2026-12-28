@@ -1,7 +1,8 @@
 # Spotify Connect presence
 
 Marble reports actual audio state only, with an opt-in setting. No Discord IPC,
-playback-command POST, telemetry, licence or unlock request is used.
+telemetry, licence or unlock request is used. Commands are only sent when you pick
+a device in **Play on**.
 
 With the setting on, other Spotify apps on the same account can also pick Marble as
 their device. It registers when it starts, not only when a song plays.
@@ -62,7 +63,8 @@ The menu reads the current session's device map from the registration and
 state PUT replies and dealer ClusterUpdate messages. In connect.proto this is
 Cluster.device (4), with DeviceInfo values. The active ID (2) is paired with
 PlayerState (3) to distinguish a paused device from one actually playing.
-Marble retains only display rows and the cluster timestamp in memory. An open
+Marble retains only display rows, the cluster timestamp and which song another
+device is on in memory. An open
 menu receives a change notification and reads the new rows locally. Opening
 the menu never starts a connection or registers a player.
 
@@ -73,9 +75,22 @@ and checks playback only when a remote device is active and Marble is idle.
 Successful lookups are reused for 10 seconds within the same sign-in. During a
 429 wait the menu can display disabled rows up to two minutes old. Device
 requests and transfers honour Retry-After, with a local 30-second pause if
-no valid wait is given. The countdown never sends a request. Actual transfers
-still use the Web API and may be refused. These waits are independent of
-Connect reporting, manual verification and FairPlay licence requests.
+no valid wait is given. The countdown never sends a request. These waits are
+independent of Connect reporting, manual verification and FairPlay licence requests.
+
+Picking a device uses the live connection when there is one, with the web player's
+own requests (read from its code on 2026-12-28, build 702c8a60):
+
+* `POST /connect-state/v1/player/command/from/{marble}/to/{device}` with
+  `{"command":{"endpoint":"play"}}` for Marble's queue, as one page of songs under
+  `spotify:internal:harmony-play-tracks`, or `"pause"` before carrying on here.
+* `POST /connect-state/v1/connect/transfer/from/{marble}/to/{device}` when the music is
+  already on another device and keeps its own queue.
+
+Each is sent once. If Spotify refuses it (4xx), or there's no live connection, the
+[Web API](https://developer.spotify.com/documentation/web-api/reference/transfer-a-users-playback)
+is asked instead. After a timeout or a 5xx nothing else is sent, as it may have worked.
+A 429 starts the wait above and never falls back. Tested against a fake server only.
 
 ## Live verification (macOS)
 

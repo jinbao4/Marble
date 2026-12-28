@@ -8,8 +8,12 @@ use reqwest::StatusCode;
 use serde_json::{Value, json};
 use tauri::State;
 
-use super::{connect::retry_after, library, liked};
+use super::{
+    connect::{Order, Sent, retry_after},
+    library, liked,
+};
 use crate::{
+    auth::Identity,
     error::{Error, Result},
     models::{
         CreditGroup, Credits, Device, DeviceKind, Genre, GenrePage, GenreSection, Person, Preview,
@@ -150,7 +154,7 @@ async fn spotify(state: &AppState, request: reqwest::RequestBuilder) -> Result<V
 
 async fn spotify_as(
     state: &AppState,
-    identity: &crate::auth::Identity,
+    identity: &Identity,
     request: reqwest::RequestBuilder,
     picker: Option<&mut DevicePicker>,
 ) -> Result<Value> {
@@ -171,7 +175,7 @@ async fn spotify_as(
 
 async fn spotify_response(
     state: &AppState,
-    identity: &crate::auth::Identity,
+    identity: &Identity,
     response: reqwest::Response,
     picker: Option<&mut DevicePicker>,
 ) -> Result<Value> {
@@ -196,10 +200,7 @@ async fn spotify_response(
                     .and_then(|h| h.to_str().ok()),
             );
             if let Some(picker) = picker {
-                // No retry timer. If Spotify gave no deadline, avoid repeated
-                // lookups for 30 seconds before another user-initiated attempt.
-                picker.until =
-                    Some(until.unwrap_or_else(|| Instant::now() + Duration::from_secs(30)));
+                picker.wait(until);
             }
             let wait = until.map(remaining_seconds);
             Err(Error::Network(wait.map_or_else(
@@ -587,6 +588,12 @@ fn wait_for_devices(seconds: u64) -> Error {
 }
 
 impl DevicePicker {
+    /// No retry timer. If Spotify gave no deadline, avoid repeated lookups for
+    /// 30 seconds before another user-initiated attempt.
+    fn wait(&mut self, until: Option<Instant>) {
+        self.until = Some(until.unwrap_or_else(|| Instant::now() + Duration::from_secs(30)));
+    }
+
     fn remaining(&self) -> Option<u64> {
         self.until.map(remaining_seconds).filter(|&n| n > 0)
     }
@@ -718,7 +725,15 @@ fn playable(uris: Vec<String>) -> Result<Vec<String>> {
     Ok(uris.into_iter().filter(spotify).take(UPCOMING).collect())
 }
 
-/// What another device is playing, if Marble's queue has it too.
+/// The song another device is on, if Marble's queue has it too.
+fn queued(uri: Option<&str>, uris: &[String]) -> Result<String> {
+    uri.filter(|uri| uris.iter().any(|u| u == uri))
+        .map(str::to_owned)
+        .ok_or_else(|| {
+            Error::Other("That song isn’t in Marble’s queue. Search for it to play it here.".into())
+        })
+}
+
 fn take_over(current: &Value, uris: &[String]) -> Result<Option<(String, Spot)>> {
     if current["is_playing"] != true {
         return Ok(None);
@@ -726,18 +741,38 @@ fn take_over(current: &Value, uris: &[String]) -> Result<Option<(String, Spot)>>
     let device = playing_on(current)
         .filter(|id| valid_device(id))
         .ok_or_else(|| missing("the active device"))?;
-    let uri = text(&current["item"]["uri"])
-        .filter(|uri| uris.iter().any(|u| u == uri))
-        .ok_or_else(|| {
-            Error::Other("That song isn’t in Marble’s queue. Search for it to play it here.".into())
-        })?;
     Ok(Some((
         device.into(),
         Spot {
-            uri: uri.into(),
+            uri: queued(text(&current["item"]["uri"]), uris)?,
             position_ms: current["progress_ms"].as_u64().unwrap_or(0),
         },
     )))
+}
+
+/// Sends it over the live connection, as the web player does. False when there isn't one or
+/// Spotify said no, so the public API can be asked instead.
+async fn sent(
+    state: &AppState,
+    identity: &Identity,
+    picker: &mut DevicePicker,
+    order: &Order,
+    device: &str,
+) -> Result<bool> {
+    match state.connect.send(identity, order, device).await {
+        Some(Sent::Done) => {
+            picker.cached = None;
+            Ok(true)
+        }
+        None | Some(Sent::Refused) => Ok(false),
+        Some(Sent::RateLimited(until)) => {
+            picker.wait(until);
+            Err(wait_for_devices(picker.remaining().unwrap_or(1)))
+        }
+        Some(Sent::Unknown) => Err(Error::Network(
+            "Spotify didn’t answer. Check the other device before trying again.".into(),
+        )),
+    }
 }
 
 /// Moves the music. `uris` is Marble's queue from the current song on. When it's empty, the new
@@ -749,14 +784,47 @@ pub async fn play_on(
     uris: Vec<String>,
     position_ms: u64,
 ) -> Result<Option<Spot>> {
+    move_to(&state, id, uris, position_ms, PLAYER).await
+}
+
+pub(super) async fn move_to(
+    state: &AppState,
+    id: String,
+    uris: Vec<String>,
+    position_ms: u64,
+    player_url: &str,
+) -> Result<Option<Spot>> {
     if !valid_device(&id) {
         return Err(Error::InvalidInput("Invalid Spotify device."));
     }
     let mut picker = state.device_picker.lock().await;
+    if let Some(seconds) = picker.remaining() {
+        return Err(wait_for_devices(seconds));
+    }
     let identity = state.identity()?;
     let client = state.http()?;
     if id == HERE || id == state.connect.device_id() {
-        let current = spotify_as(&state, &identity, client.get(PLAYER), Some(&mut picker)).await?;
+        match state.connect.elsewhere(&identity).await {
+            Some(None) => return Ok(None),
+            Some(Some(playing)) => {
+                let uri = queued(Some(&playing.uri), &uris)?;
+                let position_ms = playing.position_ms();
+                if sent(
+                    state,
+                    &identity,
+                    &mut picker,
+                    &Order::Pause,
+                    &playing.device,
+                )
+                .await?
+                {
+                    return Ok(Some(Spot { uri, position_ms }));
+                }
+            }
+            None => {}
+        }
+        let current =
+            spotify_as(state, &identity, client.get(player_url), Some(&mut picker)).await?;
         if playing_on(&current) == Some(state.connect.device_id()) {
             return Ok(None);
         }
@@ -764,25 +832,36 @@ pub async fn play_on(
             return Ok(None);
         };
         let pause = client
-            .put(format!("{PLAYER}/pause"))
+            .put(format!("{player_url}/pause"))
             .query(&[("device_id", device)])
             .header("Content-Length", "0");
-        spotify_as(&state, &identity, pause, Some(&mut picker)).await?;
+        spotify_as(state, &identity, pause, Some(&mut picker)).await?;
         picker.cached = None;
         return Ok(Some(spot));
     }
     let uris = playable(uris)?;
+    let order = if uris.is_empty() {
+        Order::Transfer
+    } else {
+        Order::Play {
+            uris: uris.clone(),
+            position_ms,
+        }
+    };
+    if sent(state, &identity, &mut picker, &order, &id).await? {
+        return Ok(None);
+    }
     let request = if uris.is_empty() {
         client
-            .put(PLAYER)
+            .put(player_url)
             .json(&json!({"device_ids":[id],"play":true}))
     } else {
         client
-            .put(format!("{PLAYER}/play"))
+            .put(format!("{player_url}/play"))
             .query(&[("device_id", &id)])
             .json(&json!({"uris":uris,"position_ms":position_ms}))
     };
-    spotify_as(&state, &identity, request, Some(&mut picker)).await?;
+    spotify_as(state, &identity, request, Some(&mut picker)).await?;
     picker.cached = None;
     Ok(None)
 }
@@ -925,7 +1004,7 @@ mod tests {
 
     #[tokio::test]
     async fn fallback_reuses_the_list_and_obeys_429_across_reopens_without_leaking_devices() {
-        use crate::auth::{ExpirySource, Identity};
+        use crate::auth::ExpirySource;
         let state = AppState::new(None, None);
         let mut identity = Identity {
             access_token: "test-account".into(),
