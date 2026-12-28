@@ -16,7 +16,7 @@
 		album.year,
 		`${detail.tracks.length} ${detail.tracks.length === 1 ? "song" : "songs"}`,
 		minutes >= 60 ? `${Math.floor(minutes / 60)} hr ${minutes % 60} min` : `${Math.max(1, minutes)} min`,
-	].filter(Boolean));
+	].filter(Boolean).map((fact) => fact!.replaceAll(" ", "\u00a0")));
 </script>
 
 <DetailHeader image={album.image} kind={album.kind} title={album.name}>

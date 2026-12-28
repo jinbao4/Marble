@@ -30,22 +30,24 @@
 	// How many covers fit on one line. Each is at least 8.5rem wide, 0.25rem apart.
 	let width = $state(0);
 	const fits = $derived(Math.max(1, Math.floor((width + 4) / 140)));
+	// The shortcuts at the top fill whole lines. The rest go under "More of your playlists".
+	const shortcuts = $derived(width >= 696 ? 8 : width >= 344 ? 6 : 4);
 </script>
 
 <div bind:clientWidth={width} class="-mx-3"></div>
 
-<h1 class="text-3xl font-bold tracking-tight">{greeting}</h1>
+<h1 class="text-2xl font-bold tracking-tight @sm:text-3xl">{greeting}</h1>
 
 {#if playlists.length}
-	<div class="mt-6 grid grid-cols-2 gap-2 @2xl:grid-cols-4">
-		{#each playlists.slice(0, 8) as playlist (playlist.uri)}
+	<div class="mt-5 grid grid-cols-1 gap-2 @xs:grid-cols-2 @lg:grid-cols-3 @2xl:grid-cols-4">
+		{#each playlists.slice(0, shortcuts) as playlist (playlist.uri)}
 			<a
 				href={`/playlist?uri=${encodeURIComponent(playlist.uri)}`}
 				data-card
 				class="bg-accent hover:bg-muted focus-visible:ring-ring/50 flex min-w-0 items-center gap-3 overflow-hidden rounded-lg pr-3 transition-colors duration-200 outline-none focus-visible:ring-3"
 			>
 				<Artwork src={playlist.image} class="size-14 rounded-none" />
-				<span class="truncate text-sm font-medium">{playlist.name}</span>
+				<span class="line-clamp-2 text-sm leading-tight font-medium wrap-anywhere">{playlist.name}</span>
 			</a>
 		{/each}
 	</div>
@@ -54,14 +56,14 @@
 {#if preferences.values.showMixes && spotifyData.mixesError}
 	<div class="text-muted-foreground mt-8 flex items-center gap-4 text-sm">
 		<p role="status">Couldn’t load Daily Mixes. {spotifyData.mixesError}</p>
-		<Button variant="secondary" size="sm" onclick={() => spotifyData.refresh()}>Retry</Button>
+		<Button variant="secondary" onclick={() => spotifyData.refresh()}>Retry</Button>
 	</div>
 {/if}
 
 {#if preferences.values.showMixes && (spotifyData.dailyMixes.length || spotifyData.loading)}
-	<section class="mt-10">
+	<section class="mt-8 @3xl:mt-10">
 		<h2 class="mb-3 text-xl font-semibold tracking-tight">Made for you</h2>
-		<div class="grid grid-cols-3 gap-4 @2xl:grid-cols-6">
+		<div class="grid grid-cols-3 gap-3 @2xl:grid-cols-6 @3xl:gap-4">
 			{#each spotifyData.dailyMixes as playlist (playlist.uri)}
 				<PlaylistCard {playlist} />
 			{:else}
@@ -72,7 +74,7 @@
 {/if}
 
 {#if preferences.values.showMixes && spotifyData.songs.length}
-	<section class="mt-10">
+	<section class="mt-8 @3xl:mt-10">
 		<h2 class="mb-3 text-xl font-semibold tracking-tight">Songs for you</h2>
 		<div class="grid grid-cols-1 gap-2 @lg:grid-cols-2 @3xl:grid-cols-3 @6xl:grid-cols-4">
 			{#each spotifyData.songs as track, i (track.uri)}
@@ -82,7 +84,7 @@
 	</section>
 {/if}
 
-<section class="mt-10">
+<section class="mt-8 @3xl:mt-10">
 	{#if recent.length}
 		<h2 class="mb-1 text-xl font-semibold tracking-tight">
 			<a href="/recent" class="group focus-visible:ring-ring/50 inline-flex items-center gap-1 rounded-md outline-none focus-visible:ring-3">
@@ -107,11 +109,11 @@
 	{/if}
 </section>
 
-{#if playlists.length > 8}
-	<section class="mt-10">
+{#if playlists.length > shortcuts}
+	<section class="mt-8 @3xl:mt-10">
 		<h2 class="mb-1 text-xl font-semibold tracking-tight">More of your playlists</h2>
 		<div class="-mx-3 grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-1">
-			{#each playlists.slice(8, 8 + fits * 2) as playlist (playlist.uri)}
+			{#each playlists.slice(shortcuts, shortcuts + fits * 2) as playlist (playlist.uri)}
 				<PlaylistTile {playlist} />
 			{/each}
 		</div>

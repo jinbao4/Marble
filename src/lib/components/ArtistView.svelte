@@ -29,7 +29,7 @@
 	<h2 class="mb-3 text-xl font-semibold tracking-tight">Popular</h2>
 	<TrackRows {set} limit={all ? 10 : 5} />
 	{#if detail.popular.length > 5}
-		<Button variant="ghost" size="sm" class="text-muted-foreground mt-2" onclick={() => (all = !all)}>
+		<Button variant="ghost" class="text-muted-foreground mt-2" onclick={() => (all = !all)}>
 			{all ? "Show less" : "See more"}
 		</Button>
 	{/if}
@@ -37,9 +37,9 @@
 
 {#each sections as { title, albums } (title)}
 	{#if albums.length}
-		<section class="mt-10">
+		<section class="mt-8 @3xl:mt-10">
 			<h2 class="mb-1 text-xl font-semibold tracking-tight">{title}</h2>
-			<div class="-mx-3 grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))]">
+			<div class="-mx-3 grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] @3xl:grid-cols-[repeat(auto-fill,minmax(10rem,1fr))]">
 				{#each albums as album (album.uri)}<AlbumTile {album} />{/each}
 			</div>
 		</section>
