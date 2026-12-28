@@ -1,3 +1,14 @@
+<script module lang="ts">
+	import { MediaQuery } from "svelte/reactivity";
+	import { preferences } from "$lib/preferences.svelte";
+	import { ui } from "$lib/ui.svelte";
+
+	const narrow = new MediaQuery("width < 1100px");
+	/** In a narrow window the open side panel needs the library's room. Your own choice stays saved. */
+	export const makesRoom = () => narrow.current && !!ui.panel;
+	export const isSlim = () => preferences.values.slimLibrary || makesRoom();
+</script>
+
 <script lang="ts">
 	import QueueActions from "$lib/components/QueueActions.svelte";
 	import { page } from "$app/state";
@@ -14,23 +25,23 @@
 	import { libraryRows, savedOpenFolders, toggleFolder } from "$lib/folders";
 	import { localFiles } from "$lib/localFiles.svelte";
 	import { player } from "$lib/player.svelte";
-	import { preferences } from "$lib/preferences.svelte";
 	import { recents } from "$lib/recents.svelte";
 	import { spotifyData } from "$lib/spotifyData.svelte";
 
 	const row =
-		"hover:bg-accent aria-[current=page]:bg-muted focus-visible:ring-ring/50 flex w-full items-center gap-3 rounded-lg p-2 text-left transition-colors duration-200 outline-none focus-visible:ring-3";
+		"hover:bg-accent aria-[current=page]:bg-muted focus-visible:ring-ring/50 flex w-full items-center gap-3 rounded-lg p-2 short:py-1.5 text-left transition-colors duration-200 outline-none focus-visible:ring-3";
 	const openUri = $derived(page.url.pathname === "/playlist" ? page.url.searchParams.get("uri") : null);
 	// Slim is a strip of covers; compact is a list of names. Slim wins.
-	const slim = $derived(preferences.values.slimLibrary);
+	const slim = $derived(isSlim());
 	const compact = $derived(preferences.values.compactLibrary && !slim);
+	const cover = $derived(slim ? "size-11" : "size-11 short:size-9");
 	let openFolders = $state.raw(savedOpenFolders());
 	const rows = $derived(libraryRows(spotifyData.library, openFolders));
 	const indent = (depth: number) => (depth && !slim ? `padding-left: ${0.5 + Math.min(depth, 4) * 0.75}rem` : undefined);
 </script>
 
 {#snippet item(image: string | null, title: string, subtitle: string, active: boolean)}
-	{#if !compact}<Artwork small src={image} class="size-11" />{/if}
+	{#if !compact}<Artwork small src={image} class={cover} />{/if}
 	<span class={slim ? "sr-only" : "min-w-0"}>
 		<span class="block truncate text-sm font-medium {active ? 'text-primary' : ''}">{title}</span>
 		{#if !compact}<span class="text-muted-foreground block truncate text-xs">{subtitle}</span>{/if}
@@ -42,7 +53,7 @@
 {/snippet}
 
 <nav aria-label="Your Library" data-part="library" class="bg-background mr-(--gap) flex shrink-0 flex-col overflow-hidden rounded-(--panel-radius) transition-[width] duration-200 {slim ? 'w-19' : 'w-60'}">
-	<div class="flex h-14 shrink-0 items-center {slim ? 'justify-center' : 'justify-between pr-2 pl-4'}">
+	<div class="flex h-14 short:h-12 shrink-0 items-center {slim ? 'justify-center' : 'justify-between pr-2 pl-4'}">
 		<h2 class="flex items-center gap-2.5 text-sm font-semibold whitespace-nowrap">
 			<Library class="text-muted-foreground size-5" /><span class={slim ? "sr-only" : ""}>Your Library</span>
 		</h2>
@@ -94,7 +105,7 @@
 						{#if compact}
 							{@render folderIcon(entry.open, "text-muted-foreground size-4 shrink-0")}
 						{:else}
-							<span class="bg-muted text-muted-foreground grid size-11 shrink-0 place-items-center rounded-md">{@render folderIcon(entry.open, "size-5")}</span>
+							<span class="bg-muted text-muted-foreground grid {cover} shrink-0 place-items-center rounded-md">{@render folderIcon(entry.open, "size-5")}</span>
 						{/if}
 						<span class={slim ? "sr-only" : "min-w-0 flex-1"}>
 							<span class="block truncate text-sm font-medium {!entry.open && entry.playlists.some((pl) => pl.uri === player.playlistUri) ? 'text-primary' : ''}">{entry.name}</span>
@@ -118,8 +129,8 @@
 			{/each}
 		{:else if spotifyData.loading}
 			{#each { length: 7 }, i (i)}
-				<div class="flex items-center gap-3 p-2">
-					<Skeleton class="size-11 shrink-0" />
+				<div class="flex items-center gap-3 p-2 short:py-1.5">
+					<Skeleton class="{cover} shrink-0" />
 					<div class="flex-1 space-y-2 {slim ? 'hidden' : ''}"><Skeleton class="h-3 w-3/4" /><Skeleton class="h-2.5 w-1/2" /></div>
 				</div>
 			{/each}

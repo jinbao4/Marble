@@ -332,7 +332,7 @@
 			</main>
 			{#if ui.panel}
 				<div
-					class="ml-(--gap) flex min-h-0 shrink-0 rounded-(--panel-radius) max-[900px]:absolute max-[900px]:inset-y-0 max-[900px]:right-2 max-[900px]:z-10 max-[900px]:shadow-2xl"
+					class="ml-(--gap) flex min-h-0 shrink-0 rounded-(--panel-radius) max-[720px]:absolute max-[720px]:top-0 max-[720px]:right-(--gap) max-[720px]:bottom-(--gap) max-[720px]:z-10 max-[720px]:shadow-2xl"
 					transition:slide={{ axis: "x", duration }}
 				>
 					<SidePanel />

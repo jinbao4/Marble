@@ -51,23 +51,23 @@
 	</span>
 {/snippet}
 
-<div class="flex h-14 shrink-0 items-center justify-between pr-2 pl-4">
+<div class="flex h-14 short:h-12 shrink-0 items-center justify-between pr-2 pl-4">
 	<h2 class="flex items-center gap-2 text-sm font-semibold"><ListMusic class="size-4" />Queue</h2>
 	<IconButton label="Close queue" onclick={() => ui.queueOpen = false}><X /></IconButton>
 </div>
 {#if current}
 	<div class="px-4">
-		<h3 class="text-muted-foreground mb-2 text-xs font-medium">
+		<h3 class="text-muted-foreground mb-2 short:mb-1 text-xs font-medium">
 			{player.parked ? "Ready to play" : player.retrySeconds ? "Waiting for Spotify" : active ? "Now playing" : "Paused"}
 		</h3>
 		<button class="bg-accent hover:bg-muted focus-visible:ring-ring/50 flex w-full items-center gap-3 rounded-lg p-2 pr-3 text-left outline-none focus-visible:ring-3"
 			aria-label={`${active ? "Pause" : "Play"} ${current.title}`} onclick={() => player.send({ action: "toggle" })}>
-			<Artwork small src={current.artwork} class="size-12" />
+			<Artwork small src={current.artwork} class="size-12 short:size-10" />
 			{@render label(current)}
 			{#if active}<Pause class="text-primary size-4 fill-current" />{:else}<Play class="text-primary size-4 fill-current" />{/if}
 		</button>
-		<div class="mt-5 mb-2 flex items-center justify-between gap-2">
-			<h3 class="min-w-0 truncate text-sm font-semibold">Up next{#if queue.remaining} · {queue.remaining}{/if}
+		<div class="mt-5 short:mt-3 mb-2 short:mb-1 flex items-center justify-between gap-2">
+			<h3 class="min-w-0 truncate text-sm font-semibold">Up next{#if queue.remaining}{" · "}{queue.remaining}{/if}
 				{#if duration}<span class="text-muted-foreground font-normal"> · {duration}</span>{/if}
 			</h3>
 			{#if queue.remaining}
