@@ -1,10 +1,19 @@
 export type News = {
 	version: string;
-	points: { icon: "compass" | "radio" | "video" | "sparkles" | "moon" | "monitor" | "sort" | "clock" | "click" | "keyboard" | "next" | "screen" | "saver" | "light" | "list"; name: string; text: string }[];
+	points: { icon: "ban" | "compass" | "radio" | "video" | "sparkles" | "moon" | "monitor" | "sort" | "clock" | "click" | "keyboard" | "next" | "screen" | "saver" | "light" | "list"; name: string; text: string }[];
 };
 
 /** Shown once after each update, newest first. `bun run release` also uses it for the notes on GitHub. */
 export const releases: News[] = [
+	{
+		version: "0.4.2",
+		points: [
+			{ icon: "ban", name: "Never play", text: "Right-click a song to skip it, or its artist, from now on. Settings can skip AI artists too." },
+			{ icon: "list", name: "Also in", text: "When a playlist has room, small covers show which of your other playlists each song is in." },
+			{ icon: "next", name: "See what’s next", text: "Point at the Next button to see the next song." },
+			{ icon: "sparkles", name: "Softer covers", text: "The cover in the side panel fades into its colours." },
+		],
+	},
 	{
 		version: "0.4.1",
 		points: [

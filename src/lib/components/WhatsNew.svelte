@@ -2,6 +2,7 @@
 	import { Dialog } from "bits-ui";
 	import type { Component } from "svelte";
 	import ArrowDownUp from "@lucide/svelte/icons/arrow-down-up";
+	import Ban from "@lucide/svelte/icons/ban";
 	import Clock from "@lucide/svelte/icons/clock";
 	import Compass from "@lucide/svelte/icons/compass";
 	import Feather from "@lucide/svelte/icons/feather";
@@ -22,7 +23,7 @@
 	import type { News } from "$lib/whatsNew";
 
 	const icons: Record<News["points"][number]["icon"], Component> = {
-		compass: Compass, radio: Radio, video: Video, sparkles: Sparkles, moon: Moon, monitor: MonitorUp, sort: ArrowDownUp, clock: Clock, click: MousePointerClick, keyboard: Keyboard, next: SkipForward, screen: Maximize, saver: MoonStar, light: Feather, list: ListMusic,
+		ban: Ban, compass: Compass, radio: Radio, video: Video, sparkles: Sparkles, moon: Moon, monitor: MonitorUp, sort: ArrowDownUp, clock: Clock, click: MousePointerClick, keyboard: Keyboard, next: SkipForward, screen: Maximize, saver: MoonStar, light: Feather, list: ListMusic,
 	};
 	const news = $derived(updates.news.map(({ version, points }) => ({ version, points: points.map((point) => ({ ...point, Icon: icons[point.icon] })) })));
 	let done = $state<HTMLElement | null>(null);
