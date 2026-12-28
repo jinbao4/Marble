@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{collections::HashSet, time::Duration};
 
 use serde::Deserialize;
 use tauri::State;
@@ -123,6 +123,7 @@ async fn find(
         }
     };
     Ok(entry
+        .map(|entry| right_words(entry, &copies, base))
         .map(|entry| well_timed(entry, copies))
         .and_then(Entry::lyrics))
 }
@@ -177,6 +178,70 @@ fn best(copies: Vec<Entry>, seconds: f64) -> Option<Entry> {
             .then(a.labelled().cmp(&b.labelled()))
             .then(off(a).total_cmp(&off(b)))
     })
+}
+
+/// Anyone can upload to LRCLIB, and some copies are jokes or another song's words. Swaps
+/// `chosen` when it never says the title and more people wrote down other words that do.
+fn right_words(chosen: Entry, copies: &[Entry], title: &str) -> Entry {
+    let title = plain_text(title);
+    let own = words(&chosen);
+    // In another alphabet the title may be there, only spelled differently.
+    if title.is_empty() || own.is_empty() || own.concat().contains(&title) || !latin(&own) {
+        return chosen;
+    }
+    let mut texts = vec![(own, &chosen)];
+    for copy in copies {
+        let words = words(copy);
+        // The same words with the same timing are one upload copied, so still one opinion.
+        let copied = |(other, entry): &(Vec<String>, &Entry)| {
+            *other == words && starts(entry) == starts(copy)
+        };
+        if !words.is_empty() && !texts.iter().any(copied) {
+            texts.push((words, copy));
+        }
+    }
+    let agreeing = |of: usize| {
+        let alike = |(words, _): &&(Vec<String>, &Entry)| same_words(words, &texts[of].0);
+        texts.iter().filter(alike).count()
+    };
+    let votes = agreeing(0).max(1);
+    let better = (1..texts.len())
+        .filter(|&other| {
+            texts[other].0.concat().contains(&title)
+                && !same_words(&texts[0].0, &texts[other].0)
+                && (texts[other].1.synced() || !chosen.synced())
+        })
+        .map(|other| (other, agreeing(other)))
+        .filter(|&(_, count)| count > votes)
+        // The first of the most agreed on, since LRCLIB lists the best match first.
+        .rev()
+        .max_by_key(|&(_, count)| count);
+    match better {
+        Some((other, _)) => texts[other].1.clone(),
+        None => chosen,
+    }
+}
+
+fn words(entry: &Entry) -> Vec<String> {
+    let text = entry.synced_lyrics.as_ref().or(entry.plain_lyrics.as_ref());
+    text.map_or("", String::as_str)
+        .lines()
+        .flat_map(|line| split_time(line).1.split_whitespace())
+        .map(plain_text)
+        .filter(|word| !word.is_empty())
+        .collect()
+}
+
+/// Whether two copies share at least half of their different words.
+fn same_words(a: &[String], b: &[String]) -> bool {
+    let (a, b): (HashSet<_>, HashSet<_>) = (a.iter().collect(), b.iter().collect());
+    a.intersection(&b).count() * 2 >= a.len().min(b.len())
+}
+
+fn latin(words: &[String]) -> bool {
+    let letters = || words.iter().flat_map(|word| word.chars());
+    let known = letters().filter(|c| matches!(c, '\0'..='\u{24f}' | '\u{1e00}'..='\u{1eff}'));
+    known.count() * 2 > letters().count()
 }
 
 const AGREE_MS: i64 = 700;
@@ -519,6 +584,36 @@ mod tests {
     }
 
     #[test]
+    fn swaps_joke_lyrics_for_the_words_people_agree_on() {
+        let copy = |id: f64, text: &str| Entry {
+            duration: id,
+            synced_lyrics: Some(format!("[00:01.00] {text}")),
+            ..Entry::default()
+        };
+        let pick = |chosen: &Entry, copies: &[Entry]| {
+            right_words(chosen.clone(), copies, "Snowy Day").duration
+        };
+        let joke = copy(1.0, "we only ever play table tennis");
+        let real = copy(2.0, "walking home on a snowy day");
+        let also = copy(3.0, "Walking home, on a snowy day again");
+        // However often the joke was uploaded, it's one opinion.
+        let all = [joke.clone(), joke.clone(), joke.clone(), real.clone(), also];
+        assert_eq!(pick(&joke, &all), 2.0);
+        assert_eq!(pick(&real, &all), 2.0);
+        // One other copy isn't enough to tell which is right.
+        assert_eq!(pick(&joke, &[real.clone(), real.clone()]), 1.0);
+        // The same words timed by someone else are a second opinion.
+        let mut timed = real.clone();
+        timed.synced_lyrics = Some("[00:01.40] walking home on a snowy day".into());
+        assert_eq!(pick(&joke, &[real.clone(), timed]), 2.0);
+        // Plenty of songs never say their title.
+        let untitled = copy(4.0, "we only ever play table tennis now");
+        assert_eq!(pick(&joke, &[untitled]), 1.0);
+        // The original isn't swapped for a version in another alphabet.
+        assert_eq!(pick(&copy(5.0, "눈 오는 날 집으로"), &all), 5.0);
+    }
+
+    #[test]
     fn an_instrumental_has_no_lyrics() {
         let entry: Entry = serde_json::from_str(
             r#"{"trackName":"Song","instrumental":true,"syncedLyrics":null,"plainLyrics":""}"#,
@@ -596,6 +691,12 @@ mod tests {
             let text = found.and_then(|l| l.synced).unwrap_or_default();
             assert!(!text.lines().any(|line| is_label(split_time(line).1)));
         }
+        // The exact entry, and most copies, are a joke about another subject.
+        let (title, album) = ("Winter Wonderland", "A Very Laufey Holiday");
+        let found =
+            tauri::async_runtime::block_on(find(&http, title, "Laufey", album, 133_000)).unwrap();
+        let text = found.and_then(|l| l.synced).unwrap_or_default();
+        assert!(plain_text(&text).contains("winterwonderland"));
         // The exact entry marks where each line ends, about three seconds late.
         let title = "keep me going (BIRDBRAIN)";
         let found =
