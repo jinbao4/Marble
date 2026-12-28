@@ -8,6 +8,7 @@
 	import CoverVideo from "$lib/components/CoverVideo.svelte";
 	import Lyrics from "$lib/components/Lyrics.svelte";
 	import IconButton from "$lib/components/IconButton.svelte";
+	import { dj } from "$lib/dj.svelte";
 	import { player } from "$lib/player.svelte";
 	import { preferences } from "$lib/preferences.svelte";
 	import { spotifyData } from "$lib/spotifyData.svelte";
@@ -25,7 +26,7 @@
 <div class="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4">
 	<!-- Sits on a faded video and scrolls away with it. The shade keeps the name readable on bright ones. -->
 	<div class="relative z-10 -mx-4 flex h-14 short:h-12 shrink-0 items-center justify-between pr-2 pl-4 {fade ? 'from-background/70 bg-gradient-to-b to-transparent' : ''}">
-		<p class="truncate text-sm font-semibold">{playlist?.name ?? "Now playing"}</p>
+		<p class="truncate text-sm font-semibold">{dj.block ? `DJ · ${dj.block.name}` : (playlist?.name ?? "Now playing")}</p>
 		<IconButton label="Close" onclick={() => ui.toggleNowPlaying()}><X /></IconButton>
 	</div>
 

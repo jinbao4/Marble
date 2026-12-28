@@ -1,6 +1,7 @@
 mod auth;
 mod commands;
 mod debug;
+mod downloads;
 mod error;
 mod models;
 mod playback_limit;
@@ -88,6 +89,9 @@ pub fn run() {
             commands::podcasts::podcast_episodes,
             commands::podcasts::open_episode,
             podcast_audio::resolve_episode,
+            downloads::download_episode,
+            downloads::downloads,
+            downloads::remove_download,
             library::library,
             library::recently_played,
             library::daily_mixes,

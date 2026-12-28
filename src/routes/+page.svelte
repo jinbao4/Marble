@@ -1,6 +1,11 @@
 <script lang="ts">
 	import { untrack, type Snippet } from "svelte";
+	import { toast } from "svelte-sonner";
 	import ChevronRight from "@lucide/svelte/icons/chevron-right";
+	import Disc3 from "@lucide/svelte/icons/disc-3";
+	import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+	import Play from "@lucide/svelte/icons/play";
+	import SkipForward from "@lucide/svelte/icons/skip-forward";
 	import Artwork from "$lib/components/Artwork.svelte";
 	import AlbumTile from "$lib/components/AlbumTile.svelte";
 	import HomeEditor from "$lib/components/HomeEditor.svelte";
@@ -11,6 +16,8 @@
 	import RecentCard from "$lib/components/RecentCard.svelte";
 	import { Button } from "$lib/components/ui/button";
 	import { Skeleton } from "$lib/components/ui/skeleton";
+	import { errorText } from "$lib/api";
+	import { dj } from "$lib/dj.svelte";
 	import { nextGreeting } from "$lib/greeting";
 	import { home } from "$lib/home.svelte";
 	import type { HomePart } from "$lib/homeLayout";
@@ -30,6 +37,10 @@
 	const recent = $derived(
 		spotifyData.recentlyPlayed.length ? spotifyData.recentlyPlayed : recents.entries,
 	);
+	const djLabel = $derived(dj.on ? (dj.next ? "Change it up" : "New set") : "Start");
+	function pressDj() {
+		void (dj.on ? dj.changeItUp() : dj.start())?.catch((error: unknown) => toast.error(errorText(error)));
+	}
 	function playSong(index: number) {
 		void player.playList("", spotifyData.songs, index);
 	}
@@ -39,7 +50,7 @@
 	const shortcuts = $derived(width >= 696 ? 8 : width >= 344 ? 6 : 4);
 	const rest = $derived(home.shown.includes("playlists") ? playlists.slice(shortcuts) : playlists);
 	const section = "mt-8 @3xl:mt-10";
-	const parts: Record<HomePart, Snippet> = { playlists: top, mixes, releases: fresh, songs, recent: played, more };
+	const parts: Record<HomePart, Snippet> = { playlists: top, dj: djCard, mixes, releases: fresh, songs, recent: played, more };
 
 	$effect(() => {
 		if (player.signedIn && spotifyData.profile?.account && home.shown.includes("releases")) untrack(() => void releases.load());
@@ -66,6 +77,24 @@
 				</a>
 			{/each}
 		</div>
+	{/if}
+{/snippet}
+
+{#snippet djCard()}
+	{#if player.signedIn}
+		<section class={section} aria-label="DJ">
+			<div data-card class="from-primary/25 to-foreground/[0.07] flex items-center gap-3 rounded-xl bg-gradient-to-r p-3 @lg:gap-4 @lg:p-4">
+				<span class="bg-primary text-primary-foreground grid size-11 shrink-0 place-items-center rounded-full @lg:size-14"><Disc3 class="size-6 @lg:size-7 {dj.on && player.now?.playing ? 'motion-safe:animate-[spin_4s_linear_infinite]' : ''}" /></span>
+				<div class="min-w-0 flex-1">
+					<h2 class="truncate text-lg leading-tight font-bold tracking-tight">{dj.block?.name ?? "DJ"}</h2>
+					<p class="text-muted-foreground mt-0.5 line-clamp-2 text-sm">{dj.on ? (dj.next ? `Next: ${dj.next.name}` : "Last songs of this set") : "Your likes and mixes, with a voice in between."}</p>
+				</div>
+				<Button class="shrink-0 gap-2 px-3 @lg:px-4" aria-label={djLabel} title={djLabel} disabled={dj.loading} onclick={pressDj}>
+					{#if dj.loading}<LoaderCircle class="size-4 animate-spin" />{:else if dj.on}<SkipForward class="size-4 fill-current" />{:else}<Play class="size-4 fill-current" />{/if}
+					<span class="hidden @lg:inline">{djLabel}</span>
+				</Button>
+			</div>
+		</section>
 	{/if}
 {/snippet}
 

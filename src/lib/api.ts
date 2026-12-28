@@ -1,7 +1,7 @@
-import { invoke, isTauri } from "@tauri-apps/api/core";
+import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { isLocal } from "./localFiles.svelte";
 import type { Quality } from "./preferences.svelte";
-import type { AlbumDetail, AppError, ArtistDetail, Credits, Device, EpisodePage, Genre, GenrePage, Library, Lyrics, NewRelease, NowPlaying, Playlist, Podcast, Preview, SearchResults, Track } from "./types";
+import type { AlbumDetail, AppError, ArtistDetail, Credits, Device, EpisodePage, Genre, GenrePage, Library, Lyrics, NewRelease, NowPlaying, Playlist, Podcast, Preview, Saved, SearchResults, Track } from "./types";
 
 export const signIn = () => invoke<void>("sign_in");
 
@@ -50,6 +50,14 @@ export const podcast = (uri: string) => invoke<Podcast>("podcast", { uri });
 export const podcastEpisodes = (uri: string, offset: number) => invoke<EpisodePage>("podcast_episodes", { uri, offset });
 export const resolveEpisode = ({ uri, album, artist, title }: Track) =>
 	invoke<string>("resolve_episode", { uri, show: album, publisher: artist, title });
+export const downloads = () => (desktop() ? invoke<Saved[]>("downloads") : Promise.resolve([]));
+/** Answers null if it was stopped. */
+export function downloadEpisode(episode: Track, onprogress: (done: number) => void) {
+	const progress = new Channel<number>();
+	progress.onmessage = onprogress;
+	return invoke<Saved | null>("download_episode", { episode, progress });
+}
+export const removeDownload = (uri: string) => invoke<void>("remove_download", { uri });
 export const openEpisode = (uri: string) => invoke<void>("open_episode", { uri });
 
 export const recentlyPlayed = () => invoke<Track[]>("recently_played");

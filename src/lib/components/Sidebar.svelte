@@ -10,8 +10,10 @@
 </script>
 
 <script lang="ts">
+	import ArrowDownToLine from "@lucide/svelte/icons/arrow-down-to-line";
 	import Plus from "@lucide/svelte/icons/plus";
 	import QueueActions from "$lib/components/QueueActions.svelte";
+	import { downloads } from "$lib/downloads.svelte";
 	import { folderLook } from "$lib/folderLook.svelte";
 	import { page } from "$app/state";
 	import Library from "@lucide/svelte/icons/library";
@@ -107,6 +109,15 @@
 				{#if !slim}<QueueActions {track} />{/if}
 				</div>
 			{/each}
+		{/if}
+		{#if downloads.saved.length}
+			<a href="/downloads" title="Downloads" aria-current={page.url.pathname === "/downloads" ? "page" : undefined} class={row}>
+				{#if !compact}<span class="bg-muted text-muted-foreground grid {cover} shrink-0 place-items-center rounded-md"><ArrowDownToLine class="size-5" /></span>{/if}
+				<span class={slim ? "sr-only" : "min-w-0 flex-1"}>
+					<span class="block truncate text-sm font-medium">Downloads</span>
+					{#if !compact}<span class="text-muted-foreground block truncate text-xs">{downloads.saved.length} {downloads.saved.length === 1 ? "episode" : "episodes"}</span>{/if}
+				</span>
+			</a>
 		{/if}
 		{#if spotifyData.libraryError && !slim}
 			<div role="status" class="text-muted-foreground p-2 text-sm">

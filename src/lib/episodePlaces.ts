@@ -1,4 +1,5 @@
-import type { Episode } from "./types";
+import type { player } from "./player.svelte";
+import type { Episode, Track } from "./types";
 
 const KEY = "marble:episode-places";
 const MOST = 300;
@@ -35,3 +36,11 @@ export function placeOf(episode: Pick<Episode, "uri" | "durationMs" | "playedMs"
 }
 
 export const allPlaces = read;
+
+/** Plays or pauses an episode, from where you left it. Takes the player, so this file stays easy to test. */
+export function playEpisode(on: typeof player, uri: string, tracks: Track[], index: number, episode: Pick<Episode, "uri" | "durationMs" | "playedMs" | "finished"> = tracks[index]) {
+	if (on.now?.track.uri === tracks[index].uri) return on.send({ action: "toggle" });
+	const { ms } = placeOf(episode);
+	if (ms > 0) void on.playFrom({ uri, tracks, index, playlist: null, positionMs: ms, paused: false, shuffle: false, repeat: false });
+	else void on.playList(uri, tracks, index);
+}

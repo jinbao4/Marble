@@ -7,7 +7,8 @@
 	import { errorText, openEpisode, podcastEpisodes } from "$lib/api";
 	import Artwork from "$lib/components/Artwork.svelte";
 	import PageActions from "$lib/components/PageActions.svelte";
-	import { allPlaces, placeOf } from "$lib/episodePlaces";
+	import { allPlaces, placeOf, playEpisode } from "$lib/episodePlaces";
+	import DownloadButton from "$lib/components/DownloadButton.svelte";
 	import DetailHeader from "$lib/components/DetailHeader.svelte";
 	import QueueActions from "$lib/components/QueueActions.svelte";
 	import { Button } from "$lib/components/ui/button";
@@ -56,14 +57,7 @@
 
 	onMount(() => { void more(); });
 
-	function play(index: number) {
-		if (player.now?.track.uri === tracks[index].uri) player.send({ action: "toggle" });
-		else {
-			const { ms } = placeOf(episodes[index]);
-			if (ms > 0) void player.playFrom({ uri: show.uri, tracks, index, playlist: null, positionMs: ms, paused: false, shuffle: false, repeat: false });
-			else void player.playList(show.uri, tracks, index);
-		}
-	}
+	const play = (index: number) => playEpisode(player, show.uri, tracks, index, episodes[index]);
 </script>
 
 <DetailHeader image={show.image} kind="Podcast" title={show.name}>
@@ -97,6 +91,7 @@
 				onclick={() => openEpisode(ep.uri).catch((e) => toast.error(errorText(e)))}>
 				<ExternalLink class="size-4" />
 			</button>
+			<DownloadButton episode={tracks[i]} />
 			<QueueActions track={tracks[i]} />
 		</li>
 	{/each}

@@ -1,19 +1,28 @@
 //! Public audio enclosures only. Spotify credentials never go to a directory,
 //! publisher, redirect destination or the local audio reader.
 use crate::{
+    downloads,
     error::{Error, Result},
     state::catalog_uri,
 };
+use http_body_util::StreamBody;
 use hyper::{
-    Method, Request, Response, StatusCode, body::Incoming, header, server::conn::http1,
+    Method, Request, Response, StatusCode,
+    body::{Bytes, Frame, Incoming},
+    header,
+    server::conn::http1,
     service::service_fn,
 };
 use hyper_util::rt::TokioIo;
 use quick_xml::{Reader, events::Event};
 use reqwest::{Body, Url};
 use serde_json::Value;
-use std::{collections::VecDeque, convert::Infallible, net::IpAddr, sync::Mutex, time::Duration};
+use std::{
+    collections::VecDeque, convert::Infallible, net::IpAddr, path::PathBuf, sync::Mutex,
+    time::Duration,
+};
 use tokio::{
+    io::{AsyncReadExt, AsyncSeekExt},
     net::{TcpListener, lookup_host},
     time::timeout,
 };
@@ -228,14 +237,33 @@ async fn lookup(show: &str, publisher: &str, title: &str) -> Option<Url> {
     enclosure(&data, title)
 }
 
+/// Where an episode's sound comes from.
+#[derive(Clone)]
+enum Source {
+    Publisher(Url),
+    Download(PathBuf, String),
+}
+
 #[tauri::command]
 pub async fn resolve_episode(
+    app: tauri::AppHandle,
     uri: String,
     show: String,
     publisher: String,
     title: String,
 ) -> Result<String> {
-    if !catalog_uri(&uri, "spotify:episode:")
+    if let Some((path, mime)) = downloads::find(&app, &uri) {
+        return serve(Source::Download(path, mime)).await;
+    }
+    serve(Source::Publisher(
+        find(&uri, &show, &publisher, &title).await?,
+    ))
+    .await
+}
+
+/// The publisher's own address for an episode.
+pub async fn find(uri: &str, show: &str, publisher: &str, title: &str) -> Result<Url> {
+    if !catalog_uri(uri, "spotify:episode:")
         || show.trim().is_empty()
         || title.trim().is_empty()
         || show.len() + publisher.len() + title.len() > 4096
@@ -244,11 +272,36 @@ pub async fn resolve_episode(
             "Expected a podcast episode and its show.",
         ));
     }
-    let audio = timeout(Duration::from_secs(25), lookup(&show, &publisher, &title))
+    timeout(Duration::from_secs(25), lookup(show, publisher, title))
         .await
         .map_err(|_| Error::Network("Podcast lookup timed out.".into()))?
-        .ok_or_else(unavailable)?;
-    serve(audio).await
+        .ok_or_else(unavailable)
+}
+
+/// The whole episode, to keep. Also says what kind of audio it is.
+pub async fn open(audio: Url) -> Result<(reqwest::Response, String)> {
+    let source = timeout(Duration::from_secs(25), fetch(audio, Method::GET, None))
+        .await
+        .ok()
+        .flatten()
+        .filter(|source| source.status() == StatusCode::OK)
+        .ok_or_else(|| Error::Network("The publisher’s audio isn’t available right now.".into()))?;
+    let mime = audio_type(&source).ok_or_else(unavailable)?;
+    Ok((source, mime))
+}
+
+fn audio_type(source: &reqwest::Response) -> Option<String> {
+    let mime = source
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("audio/mpeg");
+    if mime.starts_with("audio/") {
+        Some(mime.into())
+    } else {
+        mime.starts_with("application/octet-stream")
+            .then(|| "audio/mpeg".into())
+    }
 }
 
 // Keep WebKit's media policy narrow. A random local path exposes one audio
@@ -260,11 +313,20 @@ fn failure(code: StatusCode) -> Response<Body> {
         .unwrap()
 }
 
-async fn relay(request: Request<Incoming>, path: &str, audio: Url) -> Response<Body> {
+async fn relay(request: Request<Incoming>, path: &str, audio: Source) -> Response<Body> {
     if request.uri().path() != path || !matches!(*request.method(), Method::GET | Method::HEAD) {
         return failure(StatusCode::NOT_FOUND);
     }
     let range = request.headers().get(header::RANGE);
+    let audio = match audio {
+        Source::Publisher(url) => url,
+        Source::Download(path, mime) => {
+            let range = range.and_then(|value| value.to_str().ok());
+            return downloaded(path, &mime, range, request.method() == Method::HEAD)
+                .await
+                .unwrap_or_else(|_| failure(StatusCode::NOT_FOUND));
+        }
+    };
     let Ok(Some(source)) = timeout(
         Duration::from_secs(25),
         fetch(audio, request.method().clone(), range),
@@ -284,15 +346,8 @@ fn audio_response(source: reqwest::Response) -> Response<Body> {
     ) {
         return failure(StatusCode::BAD_GATEWAY);
     }
-    let mime = source
-        .headers()
-        .get(header::CONTENT_TYPE)
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("audio/mpeg");
-    if !mime.starts_with("audio/")
-        && !mime.starts_with("application/octet-stream")
-        && status != StatusCode::RANGE_NOT_SATISFIABLE
-    {
+    let mime = audio_type(&source);
+    if mime.is_none() && status != StatusCode::RANGE_NOT_SATISFIABLE {
         return failure(StatusCode::UNSUPPORTED_MEDIA_TYPE);
     }
     let mut response = Response::builder()
@@ -300,11 +355,7 @@ fn audio_response(source: reqwest::Response) -> Response<Body> {
         .header(header::CACHE_CONTROL, "no-store")
         .header(
             header::CONTENT_TYPE,
-            if mime.starts_with("audio/") {
-                mime
-            } else {
-                "audio/mpeg"
-            },
+            mime.as_deref().unwrap_or("audio/mpeg"),
         );
     for name in [
         header::CONTENT_LENGTH,
@@ -318,7 +369,69 @@ fn audio_response(source: reqwest::Response) -> Response<Body> {
     response.body(Body::from(source)).unwrap()
 }
 
-async fn serve(audio: Url) -> Result<String> {
+/// The first and last byte asked for. Nothing when the file doesn't reach that far.
+fn span(range: &str, size: u64) -> Option<(u64, u64)> {
+    let (from, to) = range.strip_prefix("bytes=")?.split_once('-')?;
+    let last = size.checked_sub(1)?;
+    let (from, to) = match (from.trim(), to.trim()) {
+        ("", tail) => (size.saturating_sub(tail.parse().ok()?), last),
+        (from, "") => (from.parse().ok()?, last),
+        (from, to) => (from.parse().ok()?, to.parse::<u64>().ok()?.min(last)),
+    };
+    (from <= to).then_some((from, to))
+}
+
+async fn downloaded(
+    path: PathBuf,
+    mime: &str,
+    range: Option<&str>,
+    head: bool,
+) -> std::io::Result<Response<Body>> {
+    let mut file = tokio::fs::File::open(path).await?;
+    let size = file.metadata().await?.len();
+    let mut response = Response::builder()
+        .header(header::CACHE_CONTROL, "no-store")
+        .header(header::ACCEPT_RANGES, "bytes")
+        .header(header::CONTENT_TYPE, mime);
+    let (from, to) = match range {
+        None => (0, size.saturating_sub(1)),
+        Some(range) => {
+            let Some((from, to)) = span(range, size) else {
+                return Ok(response
+                    .status(StatusCode::RANGE_NOT_SATISFIABLE)
+                    .header(header::CONTENT_RANGE, format!("bytes */{size}"))
+                    .body(Body::default())
+                    .unwrap());
+            };
+            response = response
+                .status(StatusCode::PARTIAL_CONTENT)
+                .header(header::CONTENT_RANGE, format!("bytes {from}-{to}/{size}"));
+            (from, to)
+        }
+    };
+    let length = if size == 0 { 0 } else { to - from + 1 };
+    file.seek(std::io::SeekFrom::Start(from)).await?;
+    let body = if head {
+        Body::default()
+    } else {
+        // Read as it plays, so a long episode never sits in memory.
+        let parts =
+            futures_util::stream::try_unfold((file, length), |(mut file, left)| async move {
+                let mut part = vec![0; left.min(64 * 1024) as usize];
+                let read = file.read(&mut part).await?;
+                part.truncate(read);
+                let next = (Frame::data(Bytes::from(part)), (file, left - read as u64));
+                Ok::<_, std::io::Error>((read > 0).then_some(next))
+            });
+        Body::wrap(StreamBody::new(parts))
+    };
+    Ok(response
+        .header(header::CONTENT_LENGTH, length)
+        .body(body)
+        .unwrap())
+}
+
+async fn serve(audio: Source) -> Result<String> {
     static ACTIVE: Mutex<VecDeque<tokio::task::AbortHandle>> = Mutex::new(VecDeque::new());
     let listener = TcpListener::bind(("127.0.0.1", 0)).await?;
     let path = format!("/{}/episode", uuid::Uuid::new_v4());
@@ -379,6 +492,35 @@ mod tests {
         assert!(enclosure(xml, "Missing").is_none());
     }
     #[test]
+    fn plays_a_download_from_any_place() {
+        let path = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        std::fs::write(&path, b"0123456789").unwrap();
+        tauri::async_runtime::block_on(async {
+            let address = serve(Source::Download(path.clone(), "audio/mp4".into()))
+                .await
+                .unwrap();
+            let client = reqwest::Client::builder().no_proxy().build().unwrap();
+            for (range, status, part) in [
+                ("bytes=0-1", 206, "01"),
+                ("bytes=4-", 206, "456789"),
+                ("bytes=-3", 206, "789"),
+                ("bytes=8-99", 206, "89"),
+                ("bytes=10-", 416, ""),
+                ("bytes=5-2", 416, ""),
+            ] {
+                let request = client.get(&address).header(header::RANGE, range);
+                let response = request.send().await.unwrap();
+                assert_eq!(response.status(), status, "{range}");
+                assert_eq!(response.text().await.unwrap(), part, "{range}");
+            }
+            let whole = client.get(&address).send().await.unwrap();
+            assert_eq!(whole.headers()[header::CONTENT_TYPE], "audio/mp4");
+            assert_eq!(whole.content_length(), Some(10));
+            assert_eq!(whole.text().await.unwrap(), "0123456789");
+        });
+        std::fs::remove_file(path).unwrap();
+    }
+    #[test]
     fn relays_partial_audio_without_forwarding_publisher_cookies() {
         use http_body_util::BodyExt;
         let source = Response::builder()
@@ -401,9 +543,11 @@ mod tests {
     #[test]
     fn listener_rejects_unknown_paths_and_methods_before_any_lookup() {
         tauri::async_runtime::block_on(async {
-            let url = serve(Url::parse("https://podcast.invalid/").unwrap())
-                .await
-                .unwrap();
+            let url = serve(Source::Publisher(
+                Url::parse("https://podcast.invalid/").unwrap(),
+            ))
+            .await
+            .unwrap();
             let client = reqwest::Client::builder().no_proxy().build().unwrap();
             assert_eq!(client.post(&url).send().await.unwrap().status(), 404);
             assert_eq!(

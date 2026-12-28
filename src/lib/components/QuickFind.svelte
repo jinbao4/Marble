@@ -4,8 +4,10 @@
 	import { page } from "$app/state";
 	import { untrack, type Component } from "svelte";
 	import { toast } from "svelte-sonner";
+	import ArrowDownToLine from "@lucide/svelte/icons/arrow-down-to-line";
 	import Compass from "@lucide/svelte/icons/compass";
 	import Dices from "@lucide/svelte/icons/dices";
+	import Disc3 from "@lucide/svelte/icons/disc-3";
 	import EyeOff from "@lucide/svelte/icons/eye-off";
 	import House from "@lucide/svelte/icons/house";
 	import ListMusic from "@lucide/svelte/icons/list-music";
@@ -25,6 +27,8 @@
 	import Artwork from "$lib/components/Artwork.svelte";
 	import SongBadges from "$lib/components/SongBadges.svelte";
 	import { collectSongs, findNamed, findSongs, placeNames, shuffled, type Found, type Song } from "$lib/finder";
+	import { dj } from "$lib/dj.svelte";
+	import { downloads } from "$lib/downloads.svelte";
 	import { player } from "$lib/player.svelte";
 	import { playlistPlays } from "$lib/playlistPlays";
 	import { preferences } from "$lib/preferences.svelte";
@@ -73,6 +77,8 @@
 		...(ready("previews") ? [{ name: "Discover", icon: Compass, run: () => goto("/discover") }] : []),
 		{ name: ui.panel === "queue" ? "Hide queue" : "Show queue", icon: ListMusic, run: () => (ui.queueOpen = ui.panel !== "queue") },
 		{ name: `Turn private session ${preferences.privateSession ? "off" : "on"}`, icon: EyeOff, run: () => (preferences.privateSession = !preferences.privateSession) },
+		...(player.signedIn ? [{ name: dj.on ? "DJ: change it up" : "Start the DJ", icon: Disc3, run: () => (dj.on ? dj.changeItUp() : dj.start())?.catch((error: unknown) => toast.error(errorText(error))) }] : []),
+		...(downloads.saved.length ? [{ name: "Downloads", icon: ArrowDownToLine, run: () => goto("/downloads") }] : []),
 		{ name: "Go home", icon: House, run: () => goto("/") },
 		{ name: "Equalizer", icon: SlidersVertical, run: () => (ui.equalizer = true) },
 		{ name: "Marble settings", icon: Settings2, run: () => goto("/settings?tab=ssc") },

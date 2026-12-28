@@ -340,7 +340,8 @@ class Player {
 	};
 
 	#needsSignIn(track: Track) {
-		return this.sessionInterrupted && !isLocal(track.uri);
+		// Podcasts come from their publisher, or from a download.
+		return this.sessionInterrupted && !isLocal(track.uri) && !episode(track.uri);
 	}
 
 	#blocked(track: Track) {

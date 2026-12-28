@@ -115,6 +115,11 @@ export interface Episode extends Link {
 	finished?: boolean;
 }
 
+/** A podcast episode kept on this computer. */
+export interface Saved extends Track {
+	bytes: number;
+}
+
 export interface EpisodePage {
 	episodes: Episode[];
 	total: number | null;
