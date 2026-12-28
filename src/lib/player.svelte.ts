@@ -1351,6 +1351,8 @@ class Player {
 			const session = audio.webkitKeys?.createSession("video/mp4", data);
 			if (!session) throw new Error("WebKit could not create a FairPlay session.");
 			this.#sessions.add(session);
+			// WebKit can deliver the same message after update() returns. Keep
+			// a short per-session deduplication window only for successful sends.
 			const pending = new Set<Uint8Array>();
 			session.addEventListener("webkitkeymessage", async (message) => {
 				if (source !== this.#source || this.#skipKey(audio)) return;
@@ -1359,11 +1361,13 @@ class Player {
 					if (sent.length === challenge.length && sent.every((value, i) => value === challenge[i])) return;
 				}
 				pending.add(challenge);
+				let applied = false;
 				try {
 					const license = new Uint8Array(await fairplayLicense(challenge));
 					if (source !== this.#source) return;
 					if (!license.length) throw new Error("Spotify returned an empty license.");
 					session.update(license);
+					applied = true;
 					if (this.#estimated) {
 						this.#estimated = false;
 						this.#retryAt = 0;
@@ -1374,7 +1378,8 @@ class Player {
 					if (source !== this.#source) return;
 					this.#requestFailed(error, "FairPlay license failed — ");
 				} finally {
-					pending.delete(challenge);
+					if (applied) setTimeout(() => pending.delete(challenge), 2000);
+					else pending.delete(challenge);
 				}
 			});
 			session.addEventListener("webkitkeyerror", () => {

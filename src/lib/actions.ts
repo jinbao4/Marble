@@ -8,6 +8,8 @@ export function playTrack(track: Track) {
 // Look a song up when the mouse rests on it, or on a primary press, so it starts
 // sooner. Moving across a list and keyboard focus make no media requests.
 const REST_MS = 150;
+const HOVER_GAP_MS = 5000;
+let lastHover = -Infinity;
 
 export function prepareTrack(track?: Track) {
 	return (node: HTMLElement) => {
@@ -21,7 +23,14 @@ export function prepareTrack(track?: Track) {
 		const leave = () => clearTimeout(resting);
 		const enter = (event: PointerEvent) => {
 			leave();
-			if (event.pointerType === "mouse") resting = setTimeout(ready, REST_MS);
+			if (event.pointerType !== "mouse") return;
+			resting = setTimeout(() => {
+				// One speculative lookup across the list. A press always wins.
+				const now = performance.now();
+				if (now - lastHover < HOVER_GAP_MS) return;
+				lastHover = now;
+				ready();
+			}, REST_MS);
 		};
 		const press = (event: PointerEvent) => {
 			leave();

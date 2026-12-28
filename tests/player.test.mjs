@@ -130,6 +130,21 @@ test("duplicate player events share a license request and a failed license allow
 		expect(player.error).toBeNull();
 	}));
 
+test("a duplicate message after a successful update sends no second request, but a new one does", () =>
+	withPlayer(async (player, audio, session, attempts, counts) => {
+		const answer = unlock(counts, session);
+		await player.play({ uri: "A" });
+		await playThrough(counts, session, answer);
+		await answer();
+		expect(counts.licenses).toBe(1);
+		session().dispatchEvent(Object.assign(new Event("webkitkeymessage"), { message: new Uint8Array([2]) }));
+		await Bun.sleep(0);
+		expect(counts.licenses).toBe(2);
+		await player.play({ uri: "B" });
+		await playThrough(counts, session, answer);
+		expect(counts.licenses).toBe(3);
+	}));
+
 test("a license 429 resumes once at the interrupted position and keeps the queue", () =>
 	withPlayer(async (player, audio, session, attempts, counts) => {
 		const original = Date.now;
@@ -559,8 +574,13 @@ test("only a song the mouse rests on is looked up early", () =>
 		expect(attempts()).toBe(0);
 		await Bun.sleep(200);
 		expect(attempts()).toBe(1);
-		await player.play({ uri: "R" });
+		passed.dispatchEvent(point("pointerenter"));
+		await Bun.sleep(200);
 		expect(attempts()).toBe(1);
+		passed.dispatchEvent(Object.assign(new Event("pointerdown"), { button: 0, isPrimary: true }));
+		expect(attempts()).toBe(2);
+		await player.play({ uri: "R" });
+		expect(attempts()).toBe(2);
 		stop.forEach((end) => end());
 	}));
 
