@@ -82,7 +82,7 @@
 <svelte:window oncontextmenu={show} />
 
 <Menu.Root bind:open={ui.menu}>
-	<Menu.Content customAnchor={anchor} side="bottom" align="start" sideOffset={2} class="min-w-52" aria-label="Menu">
+	<Menu.Content customAnchor={anchor} side="bottom" align="start" sideOffset={2} collisionPadding={8} class="min-w-52" aria-label="Menu">
 		{#if selected}
 			<Menu.Item onSelect={() => void copyText(selected)}><Copy />Copy</Menu.Item>
 			<Menu.Separator />

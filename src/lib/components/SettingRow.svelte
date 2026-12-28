@@ -39,10 +39,10 @@
 	}
 </script>
 
-<div class="flex min-h-15 flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
+<div class="flex min-h-15 flex-wrap items-center justify-between gap-x-4 gap-y-3 py-3.5 @lg:gap-x-6">
 	<div class="min-w-0 flex-1 basis-40">
 		<p class="text-sm font-medium" id="{id}-label">{setting.label}</p>
-		{#if setting.detail}<p id="{id}-detail" class="text-muted-foreground mt-0.5 text-sm leading-5">{setting.detail}</p>{/if}
+		{#if setting.detail}<p id="{id}-detail" class="text-muted-foreground mt-1 text-sm leading-5 text-pretty">{setting.detail}</p>{/if}
 	</div>
 	{#if children}
 		{@render children()}
@@ -57,7 +57,7 @@
 			</Select.Content>
 		</Select.Root>
 	{:else if setting.action === "spotify"}
-		<Button variant="secondary" size="sm" onclick={() => openSpotifySettings().catch((error) => toast.error(errorText(error)))}>
+		<Button variant="secondary" onclick={() => openSpotifySettings().catch((error) => toast.error(errorText(error)))}>
 			Open Spotify <ArrowUpRight />
 		</Button>
 	{:else if setting.action === "proxy"}
@@ -72,7 +72,7 @@
 				if (name) preferences.toggle(name);
 				else preferences.privateSession = !preferences.privateSession;
 			}}
-			class="bg-muted-foreground/50 aria-checked:bg-primary focus-visible:ring-ring/50 group flex h-6 w-11 shrink-0 items-center rounded-md p-1 transition-colors duration-200 outline-none focus-visible:ring-3"
+			class="bg-muted-foreground/50 aria-checked:bg-primary focus-visible:ring-ring/50 group relative flex h-6 w-11 shrink-0 items-center rounded-md p-1 transition-colors duration-200 outline-none after:absolute after:-inset-2 focus-visible:ring-3"
 		>
 			<span class="group-aria-checked:bg-primary-foreground size-4 rounded-[5px] bg-white shadow transition-transform duration-200 group-aria-checked:translate-x-5"></span>
 		</button>

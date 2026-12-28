@@ -35,7 +35,7 @@
 <Dialog.Root bind:open={() => !!track, setOpen}>
 	<Dialog.Portal>
 		<Dialog.Overlay class="data-open:animate-in data-closed:animate-out data-open:fade-in-0 data-closed:fade-out-0 fixed inset-0 z-50 bg-black/50 duration-150" />
-		<Dialog.Content class="data-open:animate-in data-closed:animate-out data-open:fade-in-0 data-closed:fade-out-0 data-open:zoom-in-95 data-closed:zoom-out-95 bg-popover text-popover-foreground ring-foreground/10 fixed top-1/2 left-1/2 z-50 flex max-h-[80vh] w-[min(27rem,calc(100vw-2rem))] -translate-1/2 flex-col overflow-hidden rounded-2xl shadow-2xl ring-1 shadow-black/50 duration-150 outline-none">
+		<Dialog.Content class="data-open:animate-in data-closed:animate-out data-open:fade-in-0 data-closed:fade-out-0 data-open:zoom-in-95 data-closed:zoom-out-95 bg-popover text-popover-foreground ring-foreground/10 fixed top-1/2 left-1/2 z-50 flex max-h-[90vh] w-[min(27rem,calc(100vw-2rem))] -translate-1/2 flex-col overflow-hidden rounded-2xl shadow-2xl ring-1 shadow-black/50 duration-150 outline-none">
 			<div class="flex items-center gap-4 p-6 pb-5">
 				<Artwork src={shown?.artwork} class="size-14 rounded-lg" />
 				<div class="min-w-0">
@@ -70,7 +70,7 @@
 					{#if found.sources.length}<p class="text-muted-foreground text-xs">Source: {found.sources.join(", ")}</p>{/if}
 				{/if}
 			</div>
-			<div class="p-6"><Button class="w-full" size="lg" variant="secondary" onclick={close}>Close</Button></div>
+			<div class="px-6 pt-4 pb-6"><Button class="w-full" size="lg" variant="secondary" onclick={close}>Close</Button></div>
 		</Dialog.Content>
 	</Dialog.Portal>
 </Dialog.Root>

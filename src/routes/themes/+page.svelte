@@ -49,12 +49,12 @@
 	}
 </script>
 
-<div class="flex flex-wrap items-end justify-between gap-4">
-	<div>
+<div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+	<div class="min-w-0 flex-1 basis-56">
 		<h1 class="text-3xl font-bold tracking-tight">Themes</h1>
-		<p class="text-muted-foreground mt-1 text-sm">Spicetify’s community themes, with their colours and their look. Click one to use it.</p>
+		<p class="text-muted-foreground mt-1 text-sm text-pretty">Spicetify’s community themes, with their colours and their look. Click one to use it.</p>
 	</div>
-	<label class="relative w-full max-w-64">
+	<label class="relative w-full @lg:max-w-64">
 		<Search class="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
 		<Input type="search" placeholder="Find a theme" aria-label="Find a theme" class="h-10 rounded-lg pl-9" bind:value={query} />
 	</label>
@@ -68,7 +68,7 @@
 				<span class="bg-primary/15 text-primary flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium"><Sparkles class="size-3" />Animated</span>
 			{/if}
 		</h2>
-		<div class="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-4">
+		<div class="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-x-4 gap-y-5 @lg:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))]">
 			{#each section.items as theme (theme.name)}
 				<button
 					aria-pressed={theme.name === themes.current}

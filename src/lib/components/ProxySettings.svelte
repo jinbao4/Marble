@@ -41,5 +41,5 @@
 	{#if custom}
 		<input aria-label="Proxy host and port" required maxlength="255" disabled={busy} class="bg-secondary focus-visible:ring-ring/50 h-8 w-36 rounded-lg px-3 text-sm outline-none focus-visible:ring-3" placeholder="localhost:8080" bind:value={address} />
 	{/if}
-	{#if dirty}<Button type="submit" size="sm" disabled={busy}>Apply</Button>{/if}
+	{#if dirty}<Button type="submit" disabled={busy}>Apply</Button>{/if}
 </form>

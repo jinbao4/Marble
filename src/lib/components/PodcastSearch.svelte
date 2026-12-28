@@ -36,7 +36,7 @@
 {:else if !results.length}
 	<p class="text-muted-foreground mt-6 text-sm">No podcasts found.</p>
 {:else}
-	<div class="mt-5 grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))]">
+	<div class="-mx-3 mt-3 grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-1">
 		{#each results as show (show.uri)}
 			<a class="hover:bg-accent flex min-w-0 flex-col gap-2 rounded-xl p-3" href={`/podcast?uri=${encodeURIComponent(show.uri)}`}>
 				<Artwork src={show.image} class="w-full rounded-xl" />

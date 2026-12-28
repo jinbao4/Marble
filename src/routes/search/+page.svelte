@@ -80,7 +80,7 @@
 {:else if !query.trim()}
 	<Browse />
 {:else if !results}
-	<div class="mt-6" role="status" aria-label="Searching">
+	<div class="-mx-2 mt-4" role="status" aria-label="Searching">
 		{#each { length: 8 }, i (i)}
 			<div class="flex items-center gap-3 p-2">
 				<Skeleton class="size-11" />
@@ -91,7 +91,7 @@
 {:else if !results.length}
 	<p class="text-muted-foreground mt-6 text-sm">No songs found.</p>
 {:else}
-	<ul class="-mx-2 mt-6 transition-opacity duration-200 {loading ? 'opacity-60' : ''}">
+	<ul class="-mx-2 mt-4 transition-opacity duration-200 {loading ? 'opacity-60' : ''}">
 		{#each results as track (track.uri)}
 			<li class="hover:bg-accent flex items-center rounded-lg pr-1 {blocks.has(track) ? 'opacity-45' : ''}">
 				<div class="group relative flex min-w-0 flex-1 items-center gap-3 rounded-lg p-2 text-left text-sm">
@@ -106,7 +106,7 @@
 						</span>
 						<span class="text-muted-foreground block truncate"><SongBadges {track} /><ArtistLinks {track} />{#if track.album}{" · "}<AlbumLink {track} text={track.album} />{/if}</span>
 					</span>
-					<span class="text-muted-foreground pointer-events-none relative tabular-nums">{formatTime(track.durationMs)}</span>
+					<span class="text-muted-foreground pointer-events-none relative hidden tabular-nums @sm:block">{formatTime(track.durationMs)}</span>
 				</div>
 				<LikeButton {track} />
 				<QueueActions {track} />

@@ -26,16 +26,16 @@
 	</a>
 {/if}
 {#if ready("genres")}
-	<h2 class="mt-10 mb-3 text-xl font-semibold tracking-tight">Browse all</h2>
+	<h2 class="mt-8 mb-3 text-xl font-semibold tracking-tight">Browse all</h2>
 	{#if error}
 		<p role="alert" class="text-muted-foreground text-sm">{error}</p>
 	{:else}
-		<div class="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-4" role={list ? undefined : "status"} aria-label={list ? undefined : "Loading genres"}>
+		<div class="grid grid-cols-2 gap-3 @lg:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] @lg:gap-4" role={list ? undefined : "status"} aria-label={list ? undefined : "Loading genres"}>
 			{#each list ?? [] as { uri, name, colour, image } (uri)}
 				<a href={`/genre?uri=${encodeURIComponent(uri)}`} style:background={colour}
 					class="group focus-visible:ring-ring/50 relative block aspect-[8/5] overflow-hidden rounded-xl outline-none focus-visible:ring-3">
 					<span class="absolute inset-0 bg-gradient-to-br from-black/5 to-black/35"></span>
-					<span class="relative block p-3 text-lg leading-tight font-bold tracking-tight text-white wrap-anywhere">{name}</span>
+					<span class="relative block p-3 text-base leading-tight @md:text-lg font-bold tracking-tight text-white wrap-anywhere">{name}</span>
 					{#if image}<img src={image} alt="" loading="lazy" class="absolute -right-3 -bottom-2 size-[45%] rotate-[22deg] rounded-md object-cover shadow-lg" />{/if}
 				</a>
 			{:else}
