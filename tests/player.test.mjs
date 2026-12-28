@@ -736,6 +736,26 @@ test("switching playlists after an undated licence 429 waits for Play but reuses
 		expect(player.readyToTry).toBe(false);
 	}));
 
+test("a song picked on another device during an undated licence 429 waits for Play", () =>
+	withPlayer(async (player, audio, session, attempts, counts) => {
+		const gate = refuseUnlock(counts, session);
+		await player.play({ uri: "refused" });
+		await playThrough(counts, session, gate.answer);
+		expect(player.readyToTry).toBe(true);
+		await player.playFrom({ uri: "", tracks: [{ uri: "picked" }], index: 0, playlist: null, positionMs: 7000, paused: false, shuffle: false, repeat: false });
+		expect(player.now.track.uri).toBe("picked");
+		expect(player.parked).toBe(true);
+		expect(player.readyToTry).toBe(true);
+		expect(player.positionMs).toBe(7000);
+		expect(attempts()).toBe(1);
+		expect(counts.licenses).toBe(1);
+		gate.refuse(false);
+		player.send({ action: "toggle" });
+		await Bun.sleep(0);
+		await playThrough(counts, session, gate.answer);
+		expect(attempts()).toBe(2);
+	}));
+
 test("Previous and auto-advance keep a refused song ready at its saved position", () =>
 	withPlayer(async (player, audio, session, attempts, counts) => {
 		const gate = refuseUnlock(counts, session);

@@ -785,8 +785,12 @@ class Player {
 		// Shown on the other device at once, while the song loads.
 		this.#invited = track;
 		this.#taken = false;
-		if (paused || positionMs > 0) this.#park(track, positionMs);
-		if (!paused) return this.#playCurrent();
+		// As with songs picked here, only Play tries again during an undated refusal.
+		const waiting = !paused && this.#estimated && Date.now() < this.#retryAt
+			&& track.uri !== this.#track?.uri && !this.#hasSong(track.uri);
+		if (waiting) this.#waiting = "paused";
+		if (paused || waiting || positionMs > 0) this.#park(track, positionMs);
+		if (!paused && !waiting) return this.#playCurrent();
 	}
 
 	enqueue(track: Track, next = false) {
