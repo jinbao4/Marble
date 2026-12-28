@@ -3,7 +3,7 @@ import { checkUpdate, desktop, errorText, installUpdate, restartApp } from "./ap
 import { player } from "./player.svelte";
 import { preferences } from "./preferences.svelte";
 import { ui } from "./ui.svelte";
-import { newsSince, releases, type News } from "./whatsNew";
+import { newsSince, releases, shown, type News } from "./whatsNew";
 
 const FIRST_MS = 10_000;
 const EVERY_MS = 6 * 60 * 60 * 1000;
@@ -34,7 +34,7 @@ class Updates {
 		this.error = "";
 		try {
 			const found = await checkUpdate();
-			this.version = found?.version ?? "";
+			this.version = shown(found?.version ?? "");
 			this.notes = found?.notes ?? "";
 			this.status = found ? "available" : "current";
 		} catch (error) {
@@ -62,7 +62,8 @@ class Updates {
 		return restartApp();
 	}
 
-	welcome(version: string, used = usedBefore) {
+	welcome(running: string, used = usedBefore) {
+		const version = shown(running);
 		this.current = version;
 		try {
 			const seen = localStorage.getItem(SEEN);

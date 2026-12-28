@@ -1,6 +1,7 @@
 #!/bin/zsh
 # Publishes the version in package.json, so every Marble updates itself to it.
 #   1. Raise "version" in package.json and say what changed in src/lib/whatsNew.ts. Commit and push.
+#      Write a small fix like 0.4.2.1 as 0.4.2+1 in package.json. Everywhere else it is 0.4.2.1.
 #   2. bun run release
 # Needs the GitHub CLI and the signing key. Without that exact key, installed copies refuse the update.
 set -euo pipefail
@@ -20,11 +21,12 @@ trap 'rm -rf "$work"' EXIT
 git archive HEAD | tar -x -C "$work"
 cd "$work"
 version=$(bun -e 'console.log((await Bun.file("package.json").json()).version)')
-tag=v$version
+shown=${version/+/.}
+tag=v$shown
 # The same notes people see inside Marble after updating.
-notes=$(VERSION=$version bun -e 'const { releases } = await import(process.cwd() + "/src/lib/whatsNew.ts");
+notes=$(VERSION=$shown bun -e 'const { releases } = await import(process.cwd() + "/src/lib/whatsNew.ts");
 console.log(releases.find(({ version }) => version === process.env.VERSION)?.points.map(({ name, text }) => `${name}. ${text}`).join("\n") ?? "");')
-[[ -n $notes ]] || { print -u2 "Say what changed in $version in src/lib/whatsNew.ts first."; exit 1 }
+[[ -n $notes ]] || { print -u2 "Say what changed in $shown in src/lib/whatsNew.ts first."; exit 1 }
 if gh release view "$tag" -R $repo >/dev/null 2>&1; then print -u2 "$tag is already out. Raise the version in package.json."; exit 1; fi
 
 bun install --frozen-lockfile
@@ -48,4 +50,4 @@ if [[ -n ${DRY_RUN:-} ]]; then
 	print "Built $tag in $DRY_RUN. Nothing was published."
 	exit
 fi
-gh release create "$tag" "$file" latest.json -R $repo --target macos --title "Marble $version" --notes "$notes"
+gh release create "$tag" "$file" latest.json -R $repo --target macos --title "Marble $shown" --notes "$notes"

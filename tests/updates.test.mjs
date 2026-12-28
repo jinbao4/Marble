@@ -26,6 +26,9 @@ test("updates install once, stay quiet when offline and wait for a restart", asy
 		await updates.check(true);
 		expect([updates.status, updates.version]).toEqual(["available", "9.0.0"]);
 		expect(calls).not.toContain("install_update");
+		answer = async () => ({ version: "9.0.0+1", notes: "Fix" });
+		await updates.check(true);
+		expect(updates.version).toBe("9.0.0.1");
 		preferences.values.autoUpdate = true;
 		await Promise.all([updates.check(true), updates.check(true)]);
 		expect(updates.status).toBe("ready");

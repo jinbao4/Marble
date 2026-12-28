@@ -6,6 +6,12 @@ export type News = {
 /** Shown once after each update, newest first. `bun run release` also uses it for the notes on GitHub. */
 export const releases: News[] = [
 	{
+		version: "0.4.2.1",
+		points: [
+			{ icon: "next", name: "Restart keeps playing", text: "Press Restart after an update and your song carries on from the same spot." },
+		],
+	},
+	{
 		version: "0.4.2",
 		points: [
 			{ icon: "ban", name: "Never play", text: "Right-click a song to skip it, or its artist, from now on. Settings can skip AI artists too." },
@@ -46,9 +52,12 @@ export const releases: News[] = [
 	},
 ];
 
+/** Updates only understand three numbers, so a small fix is stored as 0.4.2+1. People see 0.4.2.1. */
+export const shown = (version: string) => version.replace("+", ".");
+
 export function newer(a: string, b: string) {
 	const [left, right] = [a, b].map((version) => version.split(".").map((part) => Number.parseInt(part, 10) || 0));
-	for (let i = 0; i < 3; i++) {
+	for (let i = 0; i < 4; i++) {
 		if ((left[i] ?? 0) !== (right[i] ?? 0)) return (left[i] ?? 0) > (right[i] ?? 0);
 	}
 	return false;
