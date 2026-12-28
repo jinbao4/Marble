@@ -27,6 +27,7 @@
       "allow-install-update",
       "allow-restart-app",
       "allow-keep-awake",
+      "allow-others-playing",
       "allow-open-spotify-settings",
       "allow-sign-in",
       "allow-spotify-profile",

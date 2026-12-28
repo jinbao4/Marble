@@ -54,6 +54,7 @@ pub fn run() {
             commands::updates::install_update,
             commands::updates::restart_app,
             commands::awake::keep_awake,
+            commands::others::others_playing,
             commands::settings::open_spotify_settings,
             commands::auth::sign_in,
             commands::auth::spotify_profile,
@@ -103,12 +104,18 @@ pub fn run() {
         .run(|app, event| {
             if let tauri::RunEvent::ExitRequested { code, api, .. } = event {
                 let state = app.state::<state::AppState>();
-                if code == Some(tauri::RESTART_EXIT_CODE) || state.connect.is_quitting() { return; }
+                if code == Some(tauri::RESTART_EXIT_CODE) || state.connect.is_quitting() {
+                    return;
+                }
                 api.prevent_exit();
                 let app = app.clone();
                 tauri::async_runtime::spawn(async move {
                     let state = app.state::<state::AppState>();
-                    let _ = tokio::time::timeout(std::time::Duration::from_secs(2), state.connect.shutdown(true)).await;
+                    let _ = tokio::time::timeout(
+                        std::time::Duration::from_secs(2),
+                        state.connect.shutdown(true),
+                    )
+                    .await;
                     app.exit(code.unwrap_or(0));
                 });
             }

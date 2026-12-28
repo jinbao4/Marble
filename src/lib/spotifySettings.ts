@@ -1,3 +1,4 @@
+import { mac } from "./api";
 import type { Choice, Preference } from "./preferences.svelte";
 
 export type Setting = {
@@ -54,6 +55,7 @@ export const spotifySettings: { title: string; settings: Setting[] }[] = [
 		settings: [
 			{ label: "Play the next song automatically", detail: "Continue through a playlist when a song ends.", preference: "autoAdvance" },
 			{ label: "Autoplay", detail: "When your queue ends, continue with other Spotify songs by the same artist.", preference: "autoplay" },
+			...(mac ? [{ label: "When another app plays sound", choice: "otherSound" as const, detail: "For when you forget a playlist under a YouTube video. Calls and short sounds don’t count, and pressing Play keeps both." }] : []),
 			{ label: "Automix", detail: "Spotify manages transitions in supported playlists in its own app.", action: "spotify" },
 		],
 	},

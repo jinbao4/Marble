@@ -20,7 +20,7 @@
 	import * as Tooltip from "$lib/components/ui/tooltip";
 	import { listen } from "@tauri-apps/api/event";
 	import { coverColour } from "$lib/accent";
-	import { album, artist, desktop, errorText, keepAwake, menuBar, songs } from "$lib/api";
+	import { album, artist, desktop, errorText, keepAwake, mac, menuBar, othersPlaying, songs } from "$lib/api";
 	import { attention } from "$lib/attention.svelte";
 	import { blocks } from "$lib/blocks.svelte";
 	import { watchWindow } from "$lib/desktop";
@@ -32,6 +32,7 @@
 	import { bindSaver } from "$lib/saver";
 	import { screen } from "$lib/screen.svelte";
 	import { shortcuts } from "$lib/shortcuts.svelte";
+	import { StepAside } from "$lib/stepAside";
 	import { spotifyData } from "$lib/spotifyData.svelte";
 	import { themes } from "$lib/themes.svelte";
 	import { ui } from "$lib/ui.svelte";
@@ -189,6 +190,36 @@
 		if (!showing) return;
 		void keepAwake(true).catch(() => { /* The display may just dim as usual. */ });
 		return () => void keepAwake(false).catch(() => {});
+	});
+
+	// A playlist left on under a video is easy to forget, so it can step aside by itself.
+	const aside = new StepAside();
+	const stepsAside = $derived(mac && desktop() && preferences.values.otherSound !== "Keep playing");
+	const sounding = $derived(isPlaying || player.buffering);
+	let steppedAside = $state(false);
+	$effect(() => {
+		if (!stepsAside) return untrack(() => { aside.reset(); steppedAside = false; });
+		if (!sounding && !steppedAside) {
+			// Longer than the gap between two songs, so you paused it. Playing again starts afresh.
+			const stopped = setTimeout(() => aside.reset(), 3000);
+			return () => clearTimeout(stopped);
+		}
+		let current = true;
+		const check = async () => {
+			const apps = await othersPlaying().catch(() => null);
+			if (!apps || !current) return;
+			const next = aside.check(apps, sounding);
+			if (next === "pause") {
+				player.pause();
+				toast("Paused for another app", { id: "marble-aside", duration: 2800 });
+			} else if (next === "resume" && preferences.values.otherSound === "Pause, then carry on") {
+				if (player.now && !sounding && !player.error) player.send({ action: "toggle" });
+			}
+			steppedAside = aside.waiting;
+		};
+		void check();
+		const timer = setInterval(check, 1000);
+		return () => { current = false; clearInterval(timer); };
 	});
 
 	const song = $derived(player.now ? `${player.now.track.title} · ${player.now.track.artist}` : null);

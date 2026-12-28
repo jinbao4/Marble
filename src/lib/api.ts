@@ -87,6 +87,7 @@ export function errorText(e: unknown): string {
 export const desktop = () => typeof window !== "undefined" && isTauri();
 export const mac = typeof navigator !== "undefined" && navigator.userAgent.includes("Mac");
 export const loginStart = () => invoke<boolean>("login_start");
+export const othersPlaying = () => invoke<number[]>("others_playing");
 export const keepAwake = (on: boolean) => (desktop() ? invoke<void>("keep_awake", { on }) : Promise.resolve());
 /** Opens or closes the lyrics window. With a second display, it fills that one. */
 export const lyricsScreen = (on: boolean) => invoke<void>("lyrics_screen", { on });

@@ -8,6 +8,7 @@ fn main() {
         "install_update",
         "restart_app",
         "keep_awake",
+        "others_playing",
         "open_spotify_settings",
         "sign_in",
         "spotify_profile",
