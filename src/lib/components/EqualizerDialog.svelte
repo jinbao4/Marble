@@ -3,11 +3,15 @@
 	import EqBar from "$lib/components/EqBar.svelte";
 	import { Button } from "$lib/components/ui/button";
 	import { bandName, bands, presetNames, RANGE } from "$lib/equalizer";
+	import { isLocal } from "$lib/localFiles.svelte";
+	import { player } from "$lib/player.svelte";
 	import { preferences } from "$lib/preferences.svelte";
 	import { ui } from "$lib/ui.svelte";
 
 	const chosen = $derived(preferences.values.equalizer);
 	const sound = $derived(preferences.sound);
+	// Spotify songs and podcasts never reach the bars, so moving one would seem broken.
+	const unchanged = $derived(player.now !== null && !isLocal(player.now.track.uri));
 	// A smooth line through the bars. Each bar sits in the middle of its column.
 	const line = $derived.by(() => {
 		const x = (i: number) => ((i + 0.5) / bands.length) * 100;
@@ -50,7 +54,7 @@
 						<EqBar value={sound.boost} min={0} max={RANGE} name="Loud" label="Loudness" onchange={(boost) => { if (boost !== sound.boost) preferences.tune({ boost }); }} />
 					</div>
 				</div>
-				<p class="text-muted-foreground mt-4 min-h-5 text-sm short:mt-2" aria-live="polite">{sound.boost > 6 ? "This is very loud. Turn your volume down first." : ""}</p>
+				<p class="text-muted-foreground mt-4 min-h-5 text-sm short:mt-2" aria-live="polite">{unchanged ? "What’s playing now isn’t one of your own files, so the bars don’t change it." : sound.boost > 6 ? "This is very loud. Turn your volume down first." : ""}</p>
 			</div>
 			<div class="flex justify-between gap-2 p-5 pt-3 short:py-3">
 				<Button variant="ghost" class="px-4" onclick={() => preferences.choose("equalizer", "Off")}>Reset</Button>
