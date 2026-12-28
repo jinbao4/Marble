@@ -200,7 +200,7 @@ const LOOKUP_ATTEMPTS: u32 = 3;
 /// point is that a second stumble waits longer instead of asking again at
 /// the same rate that just failed.
 fn backoff_base(attempt: u32) -> Duration {
-    Duration::from_millis(600_u64.saturating_mul(1_u64 << attempt.min(3)))
+    Duration::from_millis(600_u64.saturating_mul(1_u64 << attempt.min(4)))
         .min(Duration::from_secs(5))
 }
 
