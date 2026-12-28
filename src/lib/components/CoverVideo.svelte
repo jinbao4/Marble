@@ -1,3 +1,9 @@
+<script module lang="ts">
+	import { remember } from "$lib/remember";
+
+	const recent = remember<string | null>(20);
+</script>
+
 <script lang="ts">
 	import { coverVideo } from "$lib/api";
 	import { attention } from "$lib/attention.svelte";
@@ -25,7 +31,7 @@
 		let current = true;
 		// Skipping through songs shouldn't ask for every video.
 		const wait = setTimeout(() => {
-			coverVideo(song).then((src) => { if (current && src) video = { uri: song, src }; }, () => { /* The cover is fine. */ });
+			recent(song, () => coverVideo(song)).then((src) => { if (current && src) video = { uri: song, src }; }, () => { /* The cover is fine. */ });
 		}, 600);
 		return () => {
 			current = false;

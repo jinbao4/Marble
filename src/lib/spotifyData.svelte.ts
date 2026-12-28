@@ -3,7 +3,6 @@ import {
 	spotifyProfile,
 	dailyMixes as fetchDailyMixes,
 	library as fetchLibrary,
-	playlistTracks,
 	recentlyPlayed as fetchRecentlyPlayed,
 } from "./api";
 import { likedSongs } from "./likedSongs.svelte";
@@ -127,10 +126,7 @@ class SpotifyData {
 		const mixes = this.dailyMixes.slice(0, 2);
 		const from = mixes.map((mix) => mix.uri).join();
 		if (from === this.#songsFrom) return;
-		const lists = await Promise.all(mixes.map((mix) => playlistTracks(mix.uri).then((found) => {
-			if (request === this.#request) playlistCache.set(mix.uri, found);
-			return found.tracks;
-		}, () => [] as Track[])));
+		const lists = await Promise.all(mixes.map((mix) => playlistCache.load(mix.uri).then((found) => found.tracks, () => [] as Track[])));
 		if (request !== this.#request) return;
 		const mixed = Array.from({ length: 12 }, (_, i) => lists.map((tracks) => tracks[i])).flat();
 		const seen = new Set<string>();

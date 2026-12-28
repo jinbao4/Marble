@@ -2,6 +2,9 @@ import { playlistTracks, setTrackLiked } from "./api";
 import { LIKED_URI } from "./collection";
 import type { Track } from "./types";
 
+/** Changes made in Marble show at once, so the whole list is only read again after a while. */
+const FRESH_MS = 5 * 60 * 1000;
+
 type Detail = Awaited<ReturnType<typeof playlistTracks>>;
 
 function edit(tracks: Track[], track: Track, liked: boolean) {
@@ -16,11 +19,14 @@ class LikedSongs {
 	#saved = $state.raw(new Set<string>());
 	#pending = $state.raw(new Set<string>());
 	#session = 0;
+	#at = 0;
+	#loading?: Promise<void>;
 	#refresh?: Map<string, { track: Track; liked: boolean }>;
 
 	clear() {
 		this.#session++;
 		this.#refresh = undefined;
+		this.#loading = undefined;
 		this.#saved = new Set();
 		this.#pending = new Set();
 		this.detail = null;
@@ -29,7 +35,15 @@ class LikedSongs {
 	has(uri: string) { return this.#saved.has(uri); }
 	pending(uri: string) { return this.#pending.has(uri); }
 
-	async refresh() {
+	refresh(): Promise<void> {
+		if (this.detail && Date.now() - this.#at < FRESH_MS) return Promise.resolve();
+		const loading = this.#loading ??= this.#load().finally(() => {
+			if (loading === this.#loading) this.#loading = undefined;
+		});
+		return loading;
+	}
+
+	async #load() {
 		// Replay confirmed changes made while the pages were loading.
 		const edits = this.#refresh = new Map<string, { track: Track; liked: boolean }>();
 		try {
@@ -38,6 +52,7 @@ class LikedSongs {
 			let tracks = result.tracks;
 			for (const { track, liked } of edits.values()) tracks = edit(tracks, track, liked);
 			this.detail = { playlist: result.playlist, tracks };
+			this.#at = Date.now();
 			this.#saved = new Set(tracks.map((track) => track.uri));
 		} finally {
 			if (edits === this.#refresh) this.#refresh = undefined;

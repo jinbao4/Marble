@@ -13,7 +13,7 @@
 	import Play from "@lucide/svelte/icons/play";
 	import Volume2 from "@lucide/svelte/icons/volume-2";
 	import { prepareTrack } from "$lib/actions";
-	import { errorText, playlistTracks } from "$lib/api";
+	import { errorText } from "$lib/api";
 	import SortMenu from "$lib/components/SortMenu.svelte";
 	import Artwork from "$lib/components/Artwork.svelte";
 	import LongList from "$lib/components/LongList.svelte";
@@ -72,9 +72,8 @@
 			}).catch((e) => { if (active && !detail) error = errorText(e); });
 			return () => { active = false; };
 		}
-		playlistTracks(uri).then((result) => {
+		playlistCache.load(uri).then((result) => {
 			if (!active) return;
-			playlistCache.set(uri, result);
 			if (mine) songIndex.learn(uri, result, mine);
 			loaded = result;
 		}).catch((e) => {

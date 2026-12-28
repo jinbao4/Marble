@@ -1,10 +1,16 @@
+<script module lang="ts">
+	import { remember } from "$lib/remember";
+	import type { Credits } from "$lib/types";
+
+	const recent = remember<Credits>(20);
+</script>
+
 <script lang="ts">
 	import { Dialog } from "bits-ui";
 	import { credits, errorText } from "$lib/api";
 	import Artwork from "$lib/components/Artwork.svelte";
 	import { Button } from "$lib/components/ui/button";
 	import { Skeleton } from "$lib/components/ui/skeleton";
-	import type { Credits } from "$lib/types";
 	import { ui } from "$lib/ui.svelte";
 
 	const track = $derived(ui.credits);
@@ -19,7 +25,7 @@
 		found = null;
 		error = "";
 		let current = true;
-		credits(track.uri).then((result) => { if (current) found = result; }, (e) => { if (current) error = errorText(e); });
+		recent(track.uri, () => credits(track.uri)).then((result) => { if (current) found = result; }, (e) => { if (current) error = errorText(e); });
 		return () => (current = false);
 	});
 	const close = () => (ui.credits = null);

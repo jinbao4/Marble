@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from "bun:test";
+import { beforeEach, expect, setSystemTime, test } from "bun:test";
 
 globalThis.$state ??= (value) => value;
 globalThis.$state.raw ??= (value) => value;
@@ -104,6 +104,7 @@ test("Liked Songs loads on open, updates only after confirmation, and clears on 
 	await data.refresh();
 	expect(reads).toBe(0);
 	await likedSongs.refresh();
+	await likedSongs.refresh();
 	expect(reads).toBe(1);
 	expect(likedSongs.has(old.uri)).toBe(true);
 	let finish;
@@ -142,9 +143,47 @@ test("late Liked Songs responses cannot undo edits or repopulate a different acc
 	respond({ tracks: [] });
 	await first;
 	expect(likedSongs.detail.tracks).toEqual([song]);
-	const second = likedSongs.refresh();
-	data.clear();
-	respond({ tracks: [song] });
-	await second;
-	expect(likedSongs.detail).toBeNull();
+	const asked = respond;
+	try {
+		setSystemTime(new Date(Date.now() + 10 * 60 * 1000));
+		const second = likedSongs.refresh();
+		expect(respond).not.toBe(asked);
+		data.clear();
+		respond({ tracks: [song] });
+		await second;
+		expect(likedSongs.detail).toBeNull();
+	} finally {
+		setSystemTime();
+	}
+});
+
+test("a playlist is asked for once at a time, again after a while, and never kept after sign-out", async () => {
+	await fresh();
+	const { playlistCache } = await import("../src/lib/playlistCache.ts");
+	playlistCache.clear();
+	const waiting = [];
+	answers.playlist_tracks = () => new Promise((done, fail) => waiting.push({ done, fail }));
+	const list = { playlist: { uri: "p" }, tracks: [] };
+	const both = [playlistCache.load("p"), playlistCache.load("p")];
+	expect(waiting).toHaveLength(1);
+	waiting[0].done(list);
+	await Promise.all(both);
+	await playlistCache.load("p");
+	expect(waiting).toHaveLength(1);
+	try {
+		setSystemTime(new Date(Date.now() + 10 * 60 * 1000));
+		const failed = playlistCache.load("p");
+		expect(waiting).toHaveLength(2);
+		waiting[1].fail(new Error("offline"));
+		await expect(failed).rejects.toThrow("offline");
+		expect(playlistCache.get("p")).toBeDefined();
+		const late = playlistCache.load("p");
+		expect(waiting).toHaveLength(3);
+		playlistCache.clear();
+		waiting[2].done(list);
+		await late;
+		expect(playlistCache.get("p")).toBeUndefined();
+	} finally {
+		setSystemTime();
+	}
 });

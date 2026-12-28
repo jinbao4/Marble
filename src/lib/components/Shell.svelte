@@ -20,7 +20,7 @@
 	import * as Tooltip from "$lib/components/ui/tooltip";
 	import { listen } from "@tauri-apps/api/event";
 	import { coverColour } from "$lib/accent";
-	import { album, artist, desktop, errorText, keepAwake, menuBar, playlistTracks, songs } from "$lib/api";
+	import { album, artist, desktop, errorText, keepAwake, menuBar, songs } from "$lib/api";
 	import { attention } from "$lib/attention.svelte";
 	import { blocks } from "$lib/blocks.svelte";
 	import { watchWindow } from "$lib/desktop";
@@ -77,13 +77,7 @@
 					return;
 				}
 				const picked = await selection(command, {
-					playlist: async (uri) => {
-						const known = playlistCache.get(uri);
-						if (known) return known;
-						const found = await playlistTracks(uri);
-						playlistCache.set(uri, found);
-						return found;
-					},
+					playlist: async (uri) => playlistCache.get(uri) ?? playlistCache.load(uri),
 					album, artist, songs,
 				});
 				if (mine !== asked) return;
