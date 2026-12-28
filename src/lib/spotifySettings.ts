@@ -6,7 +6,7 @@ export type Setting = {
 	detail?: string;
 	preference?: Preference;
 	choice?: Choice;
-	action?: "spotify" | "private" | "proxy";
+	action?: "spotify" | "private" | "proxy" | "equalizer";
 	value?: string;
 };
 
@@ -64,7 +64,7 @@ export const spotifySettings: { title: string; settings: Setting[] }[] = [
 			{ label: "Crossfade songs", detail: "Overlap the last three seconds of local songs when advancing automatically.", preference: "crossfade" },
 			{ label: "Even out volume", detail: "Reduce the difference between loud and quiet passages.", preference: "normalize" },
 			{ label: "Mono audio", detail: "Play the same sound in both ears.", preference: "mono" },
-			{ label: "Equalizer", choice: "equalizer" },
+			{ label: "Equalizer", detail: "Set the bass, voices, treble and loudness.", action: "equalizer" },
 		],
 	},
 	{

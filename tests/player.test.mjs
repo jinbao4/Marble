@@ -12,12 +12,13 @@ async function withPlayer(run) {
 	let audio, session, attempts = 0;
 	const ramps = [];
 	const node = () => ({
-		connect(next) { return next; }, threshold: {}, ratio: {}, knee: {}, frequency: {},
-		gain: { cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime(v) { ramps.push(v); } },
+		connect(next) { return next; }, threshold: {}, ratio: {}, knee: {}, attack: {}, release: {}, frequency: {}, Q: {},
+		gain: { setTargetAtTime() {}, cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime(v) { ramps.push(v); } },
 	});
 	class AudioContext {
 		createGain = node;
 		createBiquadFilter = node;
+		createWaveShaper = node;
 		createDynamicsCompressor = node;
 		createMediaElementSource = node;
 		close() {}

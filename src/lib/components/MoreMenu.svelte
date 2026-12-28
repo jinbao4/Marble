@@ -5,6 +5,7 @@
 	import Music from "@lucide/svelte/icons/music";
 	import type { Snippet } from "svelte";
 	import Radio from "@lucide/svelte/icons/radio";
+	import SlidersVertical from "@lucide/svelte/icons/sliders-vertical";
 	import ScrollText from "@lucide/svelte/icons/scroll-text";
 	import { goto } from "$app/navigation";
 	import { toast } from "svelte-sonner";
@@ -21,6 +22,7 @@
 
 	const track = $derived(player.now?.track);
 	const song = $derived(track?.uri.startsWith("spotify:track:") ? track : undefined);
+	const local = $derived(!!track && !track.uri.startsWith("spotify:"));
 	const left = $derived(sleepTimer.minutesLeft);
 	const sleep = $derived(left ? `${left} min` : sleepTimer.afterSong ? "This song" : "");
 	const name = (minutes: number) => (minutes < 60 ? `${minutes} minutes` : minutes === 60 ? "1 hour" : `${minutes / 60} hours`);
@@ -54,6 +56,7 @@
 				<Menu.Item disabled={!track} onSelect={() => set(() => sleepTimer.setAfterSong(), "Music stops when this song ends")}>End of this song</Menu.Item>
 			</Menu.SubContent>
 		</Menu.Sub>
+		{#if local}<Menu.Item onSelect={() => (ui.equalizer = true)}><SlidersVertical />Equalizer</Menu.Item>{/if}
 		<Menu.Item disabled={!desktop()} onSelect={() => void screen.toggle().catch((error) => toast.error(errorText(error)))}>
 			<MonitorUp />{screen.open ? "Close lyrics window" : "Open lyrics window"}
 		</Menu.Item>

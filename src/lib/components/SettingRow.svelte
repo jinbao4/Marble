@@ -7,6 +7,7 @@
 	import * as Select from "$lib/components/ui/select";
 	import { choices, preferences, type Choice } from "$lib/preferences.svelte";
 	import type { Setting } from "$lib/spotifySettings";
+	import { ui } from "$lib/ui.svelte";
 	import ProxySettings from "$lib/components/ProxySettings.svelte";
 
 	let { setting, children }: { setting: Setting; children?: Snippet } = $props();
@@ -60,6 +61,8 @@
 		<Button variant="secondary" onclick={() => openSpotifySettings().catch((error) => toast.error(errorText(error)))}>
 			Open Spotify <ArrowUpRight />
 		</Button>
+	{:else if setting.action === "equalizer"}
+		<Button variant="secondary" aria-describedby="{id}-label" onclick={() => (ui.equalizer = true)}>{preferences.values.equalizer}</Button>
 	{:else if setting.action === "proxy"}
 		<ProxySettings />
 	{:else if name || setting.action === "private"}

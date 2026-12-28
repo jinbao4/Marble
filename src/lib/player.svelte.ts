@@ -223,12 +223,12 @@ class Player {
 	};
 
 	applyAudioSettings() {
-		const { level, mono, equalizer, normalize } = preferences.values;
+		const { level, mono, normalize } = preferences.values;
 		const gain = { Quiet: 0.6, Normal: 1, Loud: 1.25 }[level];
 		const volume = Math.min(1, this.#volume / 100 * gain) * this.#softness;
 		if (this.#audio) this.#audio.volume = volume;
 		if (this.#outgoing) this.#outgoing.audio.volume = volume;
-		this.#local?.update({ mono, equalizer, normalize });
+		this.#local?.update({ mono, normalize, sound: preferences.sound });
 	}
 
 	/** Turns playback down without touching the volume you chose. 1 is normal. */

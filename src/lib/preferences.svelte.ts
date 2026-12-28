@@ -1,3 +1,5 @@
+import { presetNames, presets, readSound, type Sound } from "./equalizer";
+
 const key = "ssc:preferences";
 const defaults = {
 	showMixes: true,
@@ -34,7 +36,7 @@ export const choices = {
 	quality: ["Automatic", "Low", "Normal", "High"],
 	level: ["Normal", "Quiet", "Loud"],
 	startup: ["No", "Minimized", "Yes"],
-	equalizer: ["Off", "Bass boost", "Vocals", "Treble boost"],
+	equalizer: presetNames,
 	otherSound: ["Keep playing", "Pause", "Pause, then carry on"],
 	saver: ["Never", "5 minutes", "10 minutes", "20 minutes"],
 	effect: ["Match theme", "Off", "Starry sky", "Turntable", "Both"],
@@ -50,11 +52,11 @@ export const zoom = { normal: 85, min: 60, max: 140, step: 5 };
 
 export type Preference = keyof typeof defaults;
 export type Choice = keyof typeof choices;
-type Values = typeof defaults & { zoom: number } & { [K in Choice]: (typeof choices)[K][number] };
+type Values = typeof defaults & { zoom: number; sound: Sound } & { [K in Choice]: (typeof choices)[K][number] };
 export type Quality = Values["quality"];
 
 function load() {
-	const values: Values = { ...defaults, zoom: zoom.normal, quality: "Automatic", level: "Normal", startup: "No", equalizer: "Off", otherSound: "Keep playing", saver: "5 minutes", effect: "Match theme", lyricEffect: "Off", clock: "Small", clockStyle: "Rounded", clockShows: "Time and date", clockHours: "Automatic" };
+	const values: Values = { ...defaults, zoom: zoom.normal, sound: readSound(null), quality: "Automatic", level: "Normal", startup: "No", equalizer: "Off", otherSound: "Keep playing", saver: "5 minutes", effect: "Match theme", lyricEffect: "Off", clock: "Small", clockStyle: "Rounded", clockShows: "Time and date", clockHours: "Automatic" };
 	try {
 		const stored = JSON.parse(localStorage.getItem(key) ?? "{}");
 		for (const name of Object.keys(defaults) as Preference[]) {
@@ -67,6 +69,7 @@ function load() {
 			}
 		}
 		if (stored?.zoom >= zoom.min && stored?.zoom <= zoom.max) values.zoom = Number(stored.zoom);
+		values.sound = readSound(stored?.sound);
 	} catch {
 	}
 	return values;
@@ -85,6 +88,19 @@ class Preferences {
 	choose(name: Choice, value: string) {
 		if (!(choices[name] as readonly string[]).includes(value)) return;
 		Object.assign(this.values, { [name]: value });
+		this.save();
+	}
+
+	/** What the equalizer does now. */
+	get sound(): Sound {
+		const { equalizer, sound } = this.values;
+		return equalizer === "Custom" ? sound : presets[equalizer];
+	}
+
+	/** Moving a bar starts from what's playing now and becomes Custom. */
+	tune(change: Partial<Sound>) {
+		this.values.sound = readSound({ ...this.sound, ...change });
+		this.values.equalizer = "Custom";
 		this.save();
 	}
 

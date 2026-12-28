@@ -50,6 +50,7 @@ class Ui {
 	credits = $state.raw<Track | null>(null);
 	/** Adding songs to a playlist, making an empty one, or giving one a new name. */
 	playlistDialog = $state.raw<{ tracks: Track[] } | { rename: Playlist } | null>(null);
+	equalizer = $state(false);
 	menu = $state(false);
 	finder = $state(false);
 }
