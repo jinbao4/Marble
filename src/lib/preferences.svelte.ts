@@ -21,7 +21,6 @@ const defaults = {
 	mediaOverlay: true,
 	minimizeOnClose: false,
 	autoplay: false,
-	djVoice: true,
 	autoUpdate: true,
 	mono: false,
 	normalize: false,

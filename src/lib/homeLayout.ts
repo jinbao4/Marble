@@ -1,7 +1,6 @@
 /** The parts of Home below the greeting, in their usual order. */
 export const homeParts = [
 	{ id: "playlists", name: "Your top playlists" },
-	{ id: "dj", name: "DJ" },
 	{ id: "mixes", name: "Made for you" },
 	{ id: "releases", name: "New from artists you follow" },
 	{ id: "songs", name: "Songs for you" },

@@ -244,7 +244,6 @@
 					{unavailable ? "—" : usage?.count ?? "…"}
 				</span>
 			</SettingRow>
-			<SettingRow setting={{ preference: "djVoice", label: "DJ voice", detail: "Marble’s DJ says what’s coming, with a voice from your computer. Off plays the same set without talking." }} />
 			<SettingRow setting={{ preference: "preload", label: "Prepare tracks in advance", detail: "Prepare songs when you point at or press them, and the next song while this one plays." }} />
 			<SettingRow setting={{ preference: "restWhenAway", label: "Rest when you switch apps", detail: "Lyrics and moving colours stop while you use something else, then catch up when you come back. The music keeps playing." }} />
 			<SettingRow setting={{ action: "proxy", label: "Proxy type", detail: "Applies to Marble’s Spotify API requests. WebKit uses your system network settings." }} />

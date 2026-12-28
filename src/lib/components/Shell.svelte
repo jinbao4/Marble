@@ -37,7 +37,6 @@
 	import { shortcuts } from "$lib/shortcuts.svelte";
 	import { StepAside } from "$lib/stepAside";
 	import { spotifyData } from "$lib/spotifyData.svelte";
-	import { dj } from "$lib/dj.svelte";
 	import { downloads } from "$lib/downloads.svelte";
 	import { themes } from "$lib/themes.svelte";
 	import { ui } from "$lib/ui.svelte";
@@ -226,12 +225,6 @@
 		void check();
 		const timer = setInterval(check, 1000);
 		return () => { current = false; clearInterval(timer); };
-	});
-
-	// The DJ talks when its next kind of songs begins.
-	$effect(() => {
-		const [uri, on, waiting] = [playing, isPlaying, player.buffering];
-		untrack(() => dj.hear(uri, on, waiting));
 	});
 
 	// Podcasts are long, so each episode remembers where you were.
