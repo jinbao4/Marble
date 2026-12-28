@@ -10,6 +10,11 @@ export const releases: News[] = [
 		points: [
 			{ icon: "radio", name: "Show it on Discord", text: "Songs you play in Marble can show as your Spotify status, on Discord too. Turn it on under History in Settings, with Spotify linked in Discord." },
 			{ icon: "radio", name: "Pick songs on the web", text: "With that on, choose Marble as the device in Spotify’s web player. Songs you pick there play here." },
+			{ icon: "list", name: "Change your playlists", text: "Right-click a song to add it to a playlist. In your own playlists you can drag songs by their number, take them out, or rename the playlist." },
+			{ icon: "compass", name: "Cleaner search", text: "Songs, artists and albums come first. Playlists that only copy a song’s name or cover stay out of the way." },
+			{ icon: "sort", name: "More in your library", text: "Saved albums and followed artists have their own tabs. Right-click a folder to shuffle it or give it a picture." },
+			{ icon: "sparkles", name: "Make Home yours", text: "Choose Edit Home at the bottom to hide or move parts. New music from artists you follow is there too." },
+			{ icon: "monitor", name: "Room in small windows", text: "Lists, covers and controls fit better when Marble’s window is small." },
 			{ icon: "video", name: "Videos in full screen", text: "Cover videos fill the left side and fade into the background. Turn it off in Settings to keep them in a box." },
 			{ icon: "sparkles", name: "Likes work again", text: "Liking a song or following an artist no longer shows a 429 error when it worked." },
 		],

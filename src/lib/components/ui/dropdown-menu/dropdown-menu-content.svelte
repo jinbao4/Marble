@@ -8,6 +8,7 @@
 		ref = $bindable(null),
 		sideOffset = 8,
 		align = "start",
+		collisionPadding = 8,
 		portalProps,
 		class: className,
 		...restProps
@@ -22,6 +23,7 @@
 		data-slot="dropdown-menu-content"
 		{sideOffset}
 		{align}
+		{collisionPadding}
 		class={cn(
 			"data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 ring-foreground/10 bg-popover/90 backdrop-blur-2xl text-popover-foreground min-w-44 rounded-xl p-1.5 shadow-2xl shadow-black/50 ring-1 duration-150 ease-out z-50 max-h-(--bits-dropdown-menu-content-available-height) w-(--bits-dropdown-menu-anchor-width) origin-(--bits-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto data-closed:overflow-hidden",
 			className

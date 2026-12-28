@@ -35,7 +35,12 @@ Free Spotify client for Mac. Windows soon.
 - 100+ Spicetify themes, or import your own `color.ini`
 - ⌘K to search every playlist you have
 - Liked Songs, folders, queue
-- Podcasts
+- Add songs to playlists, make new ones, and reorder or rename your own
+- Search for songs, artists and albums, without the copycat playlists
+- Saved albums, followed artists and their new releases
+- A Home you can rearrange
+- Pause when another app plays sound (Mac, off by default)
+- Podcasts that carry on where you left off
 - Never play a song or artist again, and tag or skip AI artists
 - Show what you play as your Spotify status, on Discord too (off by default)
 - Auto updates
