@@ -32,6 +32,7 @@
 
 	const now = $derived(player.now);
 	const off = $derived(!now);
+	const next = $derived(player.adjacent(1));
 	const retry = $derived(player.retrySeconds ? formatTime(player.retrySeconds * 1000) : "");
 	const playLabel = $derived(
 		player.autoResume ? `Cancel automatic resume in ${retry}`
@@ -62,6 +63,19 @@
 
 	const onLyrics = $derived(page.url.pathname === "/lyrics");
 </script>
+
+{#snippet upNext()}
+	{#if next}
+		<span class="-mx-1 flex max-w-60 items-center gap-2.5 py-0.5">
+			<Artwork small src={next.artwork} class="size-10" />
+			<span class="min-w-0">
+				<span class="block opacity-70">Next</span>
+				<span class="block truncate font-medium">{next.title}</span>
+				<span class="block truncate opacity-70">{next.artist}</span>
+			</span>
+		</span>
+	{/if}
+{/snippet}
 
 <footer class="bg-player relative isolate grid grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_minmax(0,1fr)] items-center gap-4 px-4 py-3">
 	<Ambience shape="bar" />
@@ -108,7 +122,8 @@
 			</IconButton>
 			<IconButton
 				label="Next"
-				{@attach prepareTrack(player.adjacent(1))}
+				tip={next && upNext}
+				{@attach prepareTrack(next)}
 				disabled={!player.canSkip}
 				onclick={() => player.skip()}><SkipForward class="size-5 fill-current" /></IconButton
 			>

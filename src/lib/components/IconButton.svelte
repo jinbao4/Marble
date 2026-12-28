@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { mergeProps } from "bits-ui";
+	import type { Snippet } from "svelte";
 	import { Button, type ButtonProps } from "$lib/components/ui/button";
 	import * as Tooltip from "$lib/components/ui/tooltip";
 	import { cn } from "$lib/utils";
 
-	let { label, class: className, children, ...rest }: ButtonProps & { label: string } = $props();
+	/** `tip` shows more than the label when it's pointed at. */
+	let { label, tip, class: className, children, ...rest }: ButtonProps & { label: string; tip?: Snippet } = $props();
 </script>
 
 <Tooltip.Root>
@@ -24,5 +26,5 @@
 			</Button>
 		{/snippet}
 	</Tooltip.Trigger>
-	<Tooltip.Content sideOffset={6}>{label}</Tooltip.Content>
+	<Tooltip.Content sideOffset={6}>{#if tip}{@render tip()}{:else}{label}{/if}</Tooltip.Content>
 </Tooltip.Root>
