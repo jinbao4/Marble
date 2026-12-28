@@ -36,8 +36,12 @@ playback-command POST, telemetry, licence or unlock request is used.
   off/private removes that connection, so enabling it again may register the
   same run-scoped device ID. One inactive update may clear previous public
   playback on entering local playback; no local URI or private track is sent.
-  429 delays suppress all further Connect HTTP requests until Retry-After
+  If the dealer drops, one replacement registration using the same device ID is
+  allowed on the next real play (resume or new song), not on a seek or timer.
+  429 delays suppress further Connect HTTP requests until Retry-After
   (or until restart if no valid delay); no timer retries or repeated plays.
+  The manual Web API verification has its own independent Retry-After cooldown
+  and never acquires the reporter lock.
 
 ## Live verification (macOS)
 

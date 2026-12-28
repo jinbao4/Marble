@@ -512,14 +512,41 @@ async fn listen(
     alive.store(false, Ordering::SeqCst);
 }
 
+#[derive(Default)]
+struct RateLimit {
+    cooldown: Option<Instant>,
+    rate_without_deadline: bool,
+}
+impl RateLimit {
+    fn can_send(&self) -> bool {
+        !self.rate_without_deadline && self.cooldown.is_none_or(|t| Instant::now() >= t)
+    }
+    fn failed(&mut self, failure: Failure) {
+        match failure {
+            Failure::RateLimited(Some(until)) => self.cooldown = Some(until),
+            Failure::RateLimited(None) => self.rate_without_deadline = true,
+            _ => {}
+        }
+    }
+}
+
+#[derive(Default)]
 struct Inner {
     session: Option<Session>,
-    cooldown: Option<Instant>,
+    // Last real audio snapshot, even if a request was skipped or failed.
+    observed: Option<Playback>,
+    rate: RateLimit,
     blocked: bool,
-    rate_without_deadline: bool,
+}
+#[derive(Debug, PartialEq, Eq)]
+enum UpdateAction {
+    Ignore,
+    Register,
+    Report,
 }
 pub struct Reporter {
     inner: Mutex<Inner>,
+    verify_rate: Mutex<RateLimit>,
     id: String,
     latest: AtomicU64,
     epoch: AtomicU64,
@@ -533,12 +560,8 @@ impl Default for Reporter {
             &Uuid::new_v4().simple().to_string()[..8]
         );
         Self {
-            inner: Mutex::new(Inner {
-                session: None,
-                cooldown: None,
-                blocked: false,
-                rate_without_deadline: false,
-            }),
+            inner: Mutex::new(Inner::default()),
+            verify_rate: Mutex::new(RateLimit::default()),
             id,
             latest: AtomicU64::new(0),
             epoch: AtomicU64::new(0),
@@ -548,25 +571,47 @@ impl Default for Reporter {
 }
 impl Inner {
     fn allowed(&self) -> bool {
-        !self.blocked && self.can_send()
-    }
-    fn can_send(&self) -> bool {
-        !self.rate_without_deadline && self.cooldown.is_none_or(|t| Instant::now() >= t)
+        !self.blocked && self.rate.can_send()
     }
     fn failed(&mut self, failure: Failure) {
-        match failure {
-            Failure::RateLimited(Some(until)) => self.cooldown = Some(until),
-            Failure::RateLimited(None) => self.rate_without_deadline = true,
-            Failure::Refused => self.blocked = true,
-            Failure::Network => {}
+        if matches!(failure, Failure::Refused) {
+            self.blocked = true;
+        }
+        self.rate.failed(failure);
+    }
+    fn action(&mut self, playback: Option<&Playback>) -> UpdateAction {
+        let real_play = playback.is_some_and(|p| {
+            p.playing
+                && self.observed.as_ref().is_none_or(|last| {
+                    !last.playing || last.uri != p.uri || last.source != p.source
+                })
+        });
+        // Consume the event even during a cooldown. A later seek or duplicate
+        // must not turn a suppressed play into another registration attempt.
+        self.observed = playback.cloned();
+        if !self.allowed() {
+            UpdateAction::Ignore
+        } else if self
+            .session
+            .as_ref()
+            .is_some_and(|s| s.alive.load(Ordering::SeqCst))
+        {
+            UpdateAction::Report
+        } else if real_play {
+            // Reuse the same device ID. Keep any dead session for quit/sign-out
+            // cleanup until a new registration succeeds; never reconnect in a loop.
+            UpdateAction::Register
+        } else {
+            UpdateAction::Ignore
         }
     }
     async fn remove(&mut self) {
+        self.observed = None;
         if let Some(session) = self.session.take() {
             session.claiming.store(false, Ordering::SeqCst);
             session.active.store(false, Ordering::SeqCst);
             session.listener.abort();
-            if self.can_send() {
+            if self.rate.can_send() {
                 if let Err(e) = request(authenticated(
                     session.http.delete(&session.url),
                     &session.identity,
@@ -634,22 +679,15 @@ impl Reporter {
         {
             inner.remove().await;
         }
+        if !current() {
+            return;
+        }
         let playback = playback.filter(Playback::valid);
-        if !inner.allowed() {
+        let action = inner.action(playback.as_ref());
+        if action == UpdateAction::Ignore {
             return;
         }
-        if let Some(session) = inner.session.as_ref()
-            && !session.alive.load(Ordering::SeqCst)
-        {
-            // No automatic re-registration on a dead dealer.
-            inner.remove().await;
-            inner.blocked = true;
-            return;
-        }
-        if inner.session.is_none() {
-            if !playback.as_ref().is_some_and(|p| p.playing) {
-                return;
-            }
+        if action == UpdateAction::Register {
             let Ok(http) = state.http() else {
                 return;
             };
@@ -819,10 +857,12 @@ pub async fn connect_verify(state: State<'_, AppState>) -> crate::error::Result<
             "Connect verification is only available in development.",
         ));
     }
-    let mut inner = state.connect.inner.lock().await;
-    if !inner.can_send() {
+    // The public Web API and the Connect service have independent cooldowns.
+    // Do not hold the reporter mutex while performing this diagnostic request.
+    let mut rate = state.connect.verify_rate.lock().await;
+    if !rate.can_send() {
         return Err(Error::Network(
-            "Spotify requested a wait before another Connect request.".into(),
+            "Spotify requested a wait before another playback verification.".into(),
         ));
     }
     let identity = state.identity()?;
@@ -834,9 +874,7 @@ pub async fn connect_verify(state: State<'_, AppState>) -> crate::error::Result<
     {
         Ok(response) => response,
         Err(e) => {
-            if matches!(e, Failure::RateLimited(_)) {
-                inner.failed(e);
-            }
+            rate.failed(e);
             return Err(Error::Network(
                 "Spotify did not return playback state.".into(),
             ));
@@ -940,16 +978,93 @@ mod tests {
         );
         assert!(retry_after(Some("37")).unwrap() >= Instant::now() + Duration::from_secs(36));
         assert!(retry_after(Some("nonsense")).is_none());
-        let mut inner = Inner {
-            session: None,
-            cooldown: None,
-            blocked: false,
-            rate_without_deadline: false,
-        };
+        let mut inner = Inner::default();
         inner.failed(Failure::RateLimited(retry_after(Some("30"))));
         assert!(!inner.allowed());
         inner.failed(Failure::RateLimited(None));
         assert!(!inner.allowed());
+    }
+
+    #[tokio::test]
+    async fn dead_dealer_registers_once_on_next_real_play_not_seek_or_tick() {
+        let mut inner = Inner::default();
+        let p = sample();
+        assert_eq!(inner.action(Some(&p)), UpdateAction::Register);
+        let alive = Arc::new(AtomicBool::new(true));
+        inner.session = Some(Session {
+            identity: identity(),
+            http: Client::new(),
+            url: "https://example.invalid/connect-state/v1/devices/test".into(),
+            connection: "fake-connection".into(),
+            last: Some(p.clone()),
+            started: p.timestamp_ms,
+            active: Arc::new(AtomicBool::new(true)),
+            claiming: Arc::new(AtomicBool::new(true)),
+            alive: alive.clone(),
+            listener: tokio::spawn(std::future::pending()),
+        });
+        assert_eq!(inner.action(Some(&p)), UpdateAction::Report);
+        alive.store(false, Ordering::SeqCst);
+        let mut seek = p.clone();
+        seek.seek += 1;
+        seek.position_ms += 1000;
+        assert_eq!(inner.action(Some(&seek)), UpdateAction::Ignore);
+        assert_eq!(inner.action(Some(&seek)), UpdateAction::Ignore);
+        let mut pause = seek.clone();
+        pause.playing = false;
+        assert_eq!(inner.action(Some(&pause)), UpdateAction::Ignore);
+        assert_eq!(inner.action(Some(&seek)), UpdateAction::Register);
+        // Even if that attempted registration failed, don't retry the same play.
+        inner.failed(Failure::Network);
+        assert_eq!(inner.action(Some(&seek)), UpdateAction::Ignore);
+        assert!(inner.session.is_some()); // Still available for cleanup.
+        assert!(!inner.blocked);
+        let mut next = seek;
+        next.source += 1;
+        assert_eq!(inner.action(Some(&next)), UpdateAction::Register);
+    }
+
+    #[test]
+    fn reconnect_waits_for_retry_after_and_a_new_play() {
+        let mut inner = Inner::default();
+        let p = sample();
+        assert_eq!(inner.action(Some(&p)), UpdateAction::Register);
+        inner.failed(Failure::RateLimited(Some(
+            Instant::now() + Duration::from_secs(30),
+        )));
+        let mut next = p;
+        next.source += 1;
+        assert_eq!(inner.action(Some(&next)), UpdateAction::Ignore);
+        inner.rate.cooldown = Some(Instant::now()); // Cooldown expired; no timer retry.
+        next.seek += 1;
+        assert_eq!(inner.action(Some(&next)), UpdateAction::Ignore);
+        assert_eq!(inner.action(None), UpdateAction::Ignore);
+        assert_eq!(inner.action(Some(&next)), UpdateAction::Register);
+        inner.failed(Failure::Refused);
+        next.source += 1;
+        assert_eq!(inner.action(Some(&next)), UpdateAction::Ignore);
+    }
+
+    #[tokio::test]
+    async fn verification_and_connect_have_independent_cooldowns_and_locks() {
+        let reporter = Reporter::default();
+        let mut inner = reporter.inner.lock().await;
+        let mut verify = reporter.verify_rate.try_lock().unwrap();
+        verify.failed(Failure::RateLimited(Some(
+            Instant::now() + Duration::from_secs(30),
+        )));
+        assert!(!verify.can_send());
+        assert!(inner.allowed());
+        assert_eq!(inner.action(Some(&sample())), UpdateAction::Register);
+        verify.cooldown = Some(Instant::now());
+        inner.failed(Failure::RateLimited(None));
+        assert!(!inner.allowed());
+        assert!(verify.can_send());
+        // Missing Retry-After also affects only the service that returned it.
+        let mut fresh = Inner::default();
+        verify.failed(Failure::RateLimited(None));
+        assert!(!verify.can_send());
+        assert_eq!(fresh.action(Some(&sample())), UpdateAction::Register);
     }
 
     #[tokio::test]
