@@ -6,6 +6,8 @@
 	import { toast } from "svelte-sonner";
 	import { errorText, openEpisode, podcastEpisodes } from "$lib/api";
 	import Artwork from "$lib/components/Artwork.svelte";
+	import PageActions from "$lib/components/PageActions.svelte";
+	import { allPlaces, placeOf } from "$lib/episodePlaces";
 	import DetailHeader from "$lib/components/DetailHeader.svelte";
 	import QueueActions from "$lib/components/QueueActions.svelte";
 	import { Button } from "$lib/components/ui/button";
@@ -22,6 +24,14 @@
 		uri: episode.uri, title: episode.name, artist: show.publisher, album: show.name,
 		durationMs: episode.durationMs, artwork: episode.image ?? show.image,
 	})));
+
+	// Read again whenever something else starts, which is when a place was last kept.
+	const places = $derived((void [player.now?.track.uri, player.now?.playing], allPlaces()));
+	const length = (ms: number) => `${Math.ceil(ms / 60000)} min`;
+	function progress(episode: Episode) {
+		const { ms, done } = placeOf(episode, places);
+		return done ? "Played" : ms > 0 && episode.durationMs > ms ? `${length(episode.durationMs - ms)} left` : episode.durationMs ? length(episode.durationMs) : "";
+	}
 
 	async function more() {
 		if (loading || next === null) return;
@@ -48,7 +58,11 @@
 
 	function play(index: number) {
 		if (player.now?.track.uri === tracks[index].uri) player.send({ action: "toggle" });
-		else void player.playList(show.uri, tracks, index);
+		else {
+			const { ms } = placeOf(episodes[index]);
+			if (ms > 0) void player.playFrom({ uri: show.uri, tracks, index, playlist: null, positionMs: ms, paused: false, shuffle: false, repeat: false });
+			else void player.playList(show.uri, tracks, index);
+		}
 	}
 </script>
 
@@ -56,6 +70,7 @@
 	<p class="text-sm font-medium">{show.publisher}</p>
 	{#if show.description}<p class="text-foreground/80 mt-2 line-clamp-3 text-sm">{show.description}</p>{/if}
 </DetailHeader>
+<div class="mt-4 flex"><PageActions uri={show.uri} name={show.name} /></div>
 
 <h2 class="mt-8 mb-1 text-xl font-semibold tracking-tight">Episodes{total !== null ? ` · ${total.toLocaleString()}` : ""}</h2>
 <p class="text-muted-foreground mb-4 text-sm">Marble plays public audio from the publisher. For other episodes, use Open in Spotify.</p>
@@ -68,7 +83,7 @@
 				<span class="min-w-0 flex-1">
 					<span class="line-clamp-2 text-sm font-medium {player.now?.track.uri === ep.uri ? 'text-primary' : ''}">{ep.name}</span>
 					<span class="text-muted-foreground mt-1 block text-xs">
-						{[ep.released, ep.durationMs ? `${Math.ceil(ep.durationMs / 60000)} min` : ""].filter(Boolean).join(" · ")}
+						{[ep.released, progress(ep)].filter(Boolean).join(" · ")}
 					</span>
 				</span>
 				{#if player.now?.track.uri === ep.uri && (player.now.playing || player.buffering)}

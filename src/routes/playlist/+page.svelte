@@ -21,6 +21,7 @@
 	import { Button } from "$lib/components/ui/button";
 	import { Skeleton } from "$lib/components/ui/skeleton";
 	import { formatTime } from "$lib/lrc";
+	import { playlistEdits } from "$lib/playlistEdits.svelte";
 	import { playlistCache } from "$lib/playlistCache";
 	import { player } from "$lib/player.svelte";
 	import PageActions from "$lib/components/PageActions.svelte";
@@ -90,6 +91,50 @@
 		return () => { active = false; };
 	}
 
+	// Songs were added, moved or taken out, here or from a menu.
+	$effect(() => {
+		if (playlistEdits.version) untrack(() => { loaded = playlistCache.get(uri) ?? loaded; });
+	});
+
+	const ROW = 56;
+	const movable = $derived(!!playlist?.editable && sort.by === "Playlist order" && !sort.reversed && !collection);
+	let drag = $state.raw<{ from: number; to: number } | null>(null);
+
+	/** Drags a row by its number. Without moving, it's a click that plays the song. */
+	function grab(event: PointerEvent, from: number) {
+		const row = (event.currentTarget as HTMLElement).closest("li");
+		const page = row?.closest("main");
+		if (event.button || !row || !page) return;
+		event.preventDefault();
+		const track = tracks[from];
+		const list = uri;
+		const top = row.getBoundingClientRect().top - from * ROW + page.scrollTop;
+		let y = event.clientY;
+		const aim = () => {
+			if (!drag && Math.abs(y - event.clientY) < 5) return;
+			const to = Math.floor((y - top + page.scrollTop) / ROW);
+			drag = { from, to: Math.max(0, Math.min(tracks.length - 1, to)) };
+		};
+		// Near the top or bottom, the page comes along.
+		const scroll = setInterval(() => {
+			const { top, bottom } = page.getBoundingClientRect();
+			const by = y < top + 60 ? -12 : y > bottom - 60 ? 12 : 0;
+			if (drag && by) { page.scrollBy(0, by); aim(); }
+		}, 16);
+		const listening = new AbortController();
+		const { signal } = listening;
+		const stop = () => { listening.abort(); clearInterval(scroll); drag = null; };
+		window.addEventListener("pointermove", (moved) => { y = moved.clientY; aim(); }, { signal });
+		window.addEventListener("pointerup", () => {
+			const to = drag?.to;
+			stop();
+			if (to === undefined) select(from);
+			else if (list === uri && to !== from) void playlistEdits.move(list, track, to);
+		}, { signal });
+		window.addEventListener("pointercancel", stop, { signal });
+		window.addEventListener("keydown", (pressed) => { if (pressed.key === "Escape") stop(); }, { signal });
+	}
+
 	function arrange(next: Sort) {
 		sort = next;
 		saveSort(uri, next);
@@ -124,7 +169,7 @@
 	<Button variant="secondary" class="mt-4 px-4" onclick={() => attempt++}>Retry</Button>
 {:else if !playlist}
 	<div role="status" aria-label="Loading playlist">
-		<div class="flex items-end gap-4 @lg:gap-5 @lg:pt-6 [@media(max-height:44rem)]:pt-0">
+		<div class="flex items-end gap-4 @lg:gap-5 @lg:pt-6 short:pt-0">
 			<Skeleton class="{PICTURE} shrink-0 rounded-lg" />
 			<div class="flex-1 space-y-3"><Skeleton class="h-10 w-1/2" /><Skeleton class="h-4 w-1/3" /></div>
 		</div>
@@ -144,13 +189,13 @@
 			<p class="text-sm font-medium">{tracks.length} {tracks.length === 1 ? "song" : "songs"}</p>
 		</DetailHeader>
 		{#if tracks.length}
-			<div class="my-5 flex flex-wrap items-center gap-2 [@media(max-height:44rem)]:my-4">
+			<div class="my-5 flex flex-wrap items-center gap-2 short:my-4">
 				<button class="bg-primary text-primary-foreground hover:bg-primary-active focus-visible:ring-ring/50 mr-2 grid size-13 shrink-0 place-items-center rounded-xl transition duration-200 outline-none focus-visible:ring-3 active:scale-95"
 					{@attach prepareTrack(current ? undefined : tracks[0])}
 					aria-label={playing ? "Pause playlist" : "Play playlist"} onclick={() => select()}>
 					{#if playing}<Pause fill="currentColor" />{:else}<Play fill="currentColor" />{/if}
 				</button>
-				<PageActions {uri} name={playlist.name} />
+				<PageActions {uri} name={playlist.name} {playlist} />
 				<SortMenu {sort} onchange={arrange} />
 			</div>
 			<!-- Built like the rows, with room for their two buttons at the end, so the columns line up. -->
@@ -161,9 +206,10 @@
 					<span class="hidden w-10 @xs:block"><Clock3 class="ml-auto size-4" aria-label="Duration" /></span>
 				</div>
 			</div>
-			<LongList items={tracks} height={56}>
+			<LongList items={tracks} height={ROW}>
 				{#snippet row(track, i)}
-					<li aria-setsize={tracks.length} aria-posinset={i + 1} class="hover:bg-accent flex h-14 items-center rounded-lg pr-1 {blocks.has(track) ? 'opacity-45' : ''}">
+					<li aria-setsize={tracks.length} aria-posinset={i + 1} class="hover:bg-accent flex h-14 items-center relative rounded-lg pr-1 {blocks.has(track) || drag?.from === i ? 'opacity-45' : ''}">
+						{#if drag && drag.to === i && drag.to !== drag.from}<span class="bg-primary pointer-events-none absolute inset-x-2 z-10 h-0.5 rounded-full {drag.to > drag.from ? '-bottom-px' : '-top-px'}"></span>{/if}
 						<div class="group relative flex min-w-0 flex-1 items-center gap-3 rounded-lg p-2 text-left text-sm">
 							<button class="focus-visible:ring-ring/50 absolute inset-0 rounded-lg outline-none focus-visible:ring-3"
 								aria-current={selectedIndex === i ? "true" : undefined}
@@ -176,6 +222,10 @@
 							<span class="pointer-events-none relative hidden w-6 shrink-0 place-items-center @sm:group-hover:grid">
 								{#if selectedIndex === i && playing}<Pause class="size-4" />{:else}<Play class="size-4" />{/if}
 							</span>
+							{#if movable && track.uid}
+								<!-- Moving is in the song's menu too, for the keyboard. -->
+								<span aria-hidden="true" title="Drag to move" class="absolute inset-y-0 left-0 z-10 hidden w-10 touch-none @sm:block {drag ? 'cursor-grabbing' : 'cursor-grab'}" onpointerdown={(event) => grab(event, i)}></span>
+							{/if}
 							<Artwork small src={track.artwork} class="pointer-events-none size-10" />
 							<span class="pointer-events-none relative min-w-0 flex-1">
 								<span class="block truncate font-medium {selectedIndex === i ? 'text-primary' : ''}">{track.title}</span>

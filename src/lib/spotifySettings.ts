@@ -38,7 +38,6 @@ export const spotifySettings: { title: string; settings: Setting[] }[] = [
 		title: "Display",
 		settings: [
 			{ label: "Show the now-playing panel when a song starts", preference: "openNowPlaying" },
-			{ label: "Show Daily Mixes on Home", preference: "showMixes" },
 			{ label: "Show media key overlay", detail: "Show a note in Marble when you use a media key.", preference: "mediaOverlay" },
 			{ label: "Friend Activity and Canvas", detail: "These features are available in the Spotify app.", action: "spotify" },
 		],

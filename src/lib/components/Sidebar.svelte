@@ -10,7 +10,9 @@
 </script>
 
 <script lang="ts">
+	import Plus from "@lucide/svelte/icons/plus";
 	import QueueActions from "$lib/components/QueueActions.svelte";
+	import { folderLook } from "$lib/folderLook.svelte";
 	import { page } from "$app/state";
 	import Library from "@lucide/svelte/icons/library";
 	import Trash2 from "@lucide/svelte/icons/trash-2";
@@ -35,13 +37,24 @@
 	const slim = $derived(isSlim());
 	const compact = $derived(preferences.values.compactLibrary && !slim);
 	const cover = $derived(slim ? "size-11" : "size-11 short:size-9");
+	const VIEW = "marble:library-view";
+	const views = ["Playlists", "Albums", "Artists"] as const;
+	let view = $state<(typeof views)[number]>(views.find((name) => name === localStorage.getItem(VIEW)) ?? "Playlists");
+	const saved = $derived(view === "Albums"
+		? spotifyData.albums.map(({ uri, name, image, artists }) => ({ uri, name, image, by: artists.map((artist) => artist.name).join(", "), page: "album" }))
+		: view === "Artists" ? spotifyData.artists.map(({ uri, name, image }) => ({ uri, name, image, by: "Artist", page: "artist" })) : []);
+	function look(name: (typeof views)[number]) {
+		view = name;
+		try { localStorage.setItem(VIEW, name); } catch { /* Playlists next time. */ }
+	}
+	const openThing = $derived(page.url.pathname === "/album" || page.url.pathname === "/artist" ? page.url.searchParams.get("uri") : null);
 	let openFolders = $state.raw(savedOpenFolders());
 	const rows = $derived(libraryRows(spotifyData.library, openFolders));
 	const indent = (depth: number) => (depth && !slim ? `padding-left: ${0.5 + Math.min(depth, 4) * 0.75}rem` : undefined);
 </script>
 
-{#snippet item(image: string | null, title: string, subtitle: string, active: boolean)}
-	{#if !compact}<Artwork small src={image} class={cover} />{/if}
+{#snippet item(image: string | null, title: string, subtitle: string, active: boolean, round = false)}
+	{#if !compact}<Artwork small src={image} class="{cover} {round ? 'rounded-full' : ''}" />{/if}
 	<span class={slim ? "sr-only" : "min-w-0"}>
 		<span class="block truncate text-sm font-medium {active ? 'text-primary' : ''}">{title}</span>
 		{#if !compact}<span class="text-muted-foreground block truncate text-xs">{subtitle}</span>{/if}
@@ -59,8 +72,17 @@
 		</h2>
 		{#if !slim && !spotifyData.library.length && recents.items.length}
 			<IconButton label="Clear library" onclick={() => recents.clear()}><Trash2 /></IconButton>
+		{:else if !slim && player.signedIn}
+			<IconButton label="New playlist" onclick={() => (ui.playlistDialog = { tracks: [] })}><Plus /></IconButton>
 		{/if}
 	</div>
+	{#if !slim && (spotifyData.albums.length || spotifyData.artists.length)}
+		<div class="flex shrink-0 gap-1 px-2 pb-2" role="group" aria-label="Show in library">
+			{#each views as name (name)}
+				<button class="text-muted-foreground hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground focus-visible:ring-ring/50 h-8 flex-1 rounded-lg text-xs font-medium outline-none focus-visible:ring-3" aria-pressed={view === name} onclick={() => look(name)}>{name}</button>
+			{/each}
+		</div>
+	{/if}
 
 	<div class="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-2 pb-2">
 		{#if preferences.values.showLocalFiles}
@@ -91,11 +113,25 @@
 				</Button>
 			</div>
 		{/if}
-		{#if spotifyData.library.length}
+		{#if view !== "Playlists" && spotifyData.library.length}
+			{#each saved as thing (thing.uri)}
+				<a
+					href={`/${thing.page}?uri=${encodeURIComponent(thing.uri)}`}
+					aria-current={openThing === thing.uri ? "page" : undefined}
+					title={thing.name}
+					class={row}
+				>
+					{@render item(thing.image, thing.name, thing.by, player.playlistUri === thing.uri, thing.page === "artist")}
+				</a>
+			{:else}
+				{#if !slim}<p class="text-muted-foreground p-2 text-sm">{view === "Albums" ? "Albums you save show up here." : "Artists you follow show up here."}</p>{/if}
+			{/each}
+		{:else if spotifyData.library.length}
 			{#each rows as entry (entry.uri)}
 				{#if entry.kind === "folder"}
 					<button
 						type="button"
+						data-folder={entry.uri}
 						aria-expanded={entry.open}
 						title={entry.name}
 						class={row}
@@ -104,6 +140,8 @@
 					>
 						{#if compact}
 							{@render folderIcon(entry.open, "text-muted-foreground size-4 shrink-0")}
+						{:else if folderLook.pictures[entry.uri]}
+							<Artwork small src={folderLook.pictures[entry.uri]} class={cover} />
 						{:else}
 							<span class="bg-muted text-muted-foreground grid {cover} shrink-0 place-items-center rounded-md">{@render folderIcon(entry.open, "size-5")}</span>
 						{/if}

@@ -1,6 +1,10 @@
 <script lang="ts">
+	import { untrack, type Snippet } from "svelte";
 	import ChevronRight from "@lucide/svelte/icons/chevron-right";
 	import Artwork from "$lib/components/Artwork.svelte";
+	import AlbumTile from "$lib/components/AlbumTile.svelte";
+	import HomeEditor from "$lib/components/HomeEditor.svelte";
+	import OneLine from "$lib/components/OneLine.svelte";
 	import PlaylistCard from "$lib/components/PlaylistCard.svelte";
 	import PlaylistTile from "$lib/components/PlaylistTile.svelte";
 	import SongCard from "$lib/components/SongCard.svelte";
@@ -8,7 +12,9 @@
 	import { Button } from "$lib/components/ui/button";
 	import { Skeleton } from "$lib/components/ui/skeleton";
 	import { nextGreeting } from "$lib/greeting";
-	import { preferences } from "$lib/preferences.svelte";
+	import { home } from "$lib/home.svelte";
+	import type { HomePart } from "$lib/homeLayout";
+	import { releases } from "$lib/releases.svelte";
 	import { player } from "$lib/player.svelte";
 	import { playlistPlays } from "$lib/playlistPlays";
 	import { recents } from "$lib/recents.svelte";
@@ -27,95 +33,119 @@
 		void player.playList("", spotifyData.songs, index);
 	}
 
-	// How many covers fit on one line. Each is at least 8.5rem wide, 0.25rem apart.
 	let width = $state(0);
-	const fits = $derived(Math.max(1, Math.floor((width + 4) / 140)));
 	// The shortcuts at the top fill whole lines. The rest go under "More of your playlists".
 	const shortcuts = $derived(width >= 696 ? 8 : width >= 344 ? 6 : 4);
+	const rest = $derived(home.shown.includes("playlists") ? playlists.slice(shortcuts) : playlists);
+	const section = "mt-8 @3xl:mt-10";
+	const parts: Record<HomePart, Snippet> = { playlists: top, mixes, releases: fresh, songs, recent: played, more };
+
+	$effect(() => {
+		if (player.signedIn && spotifyData.profile?.account && home.shown.includes("releases")) untrack(() => void releases.load());
+	});
 </script>
 
 <div bind:clientWidth={width} class="-mx-3"></div>
 
 <h1 class="text-2xl font-bold tracking-tight @sm:text-3xl">{greeting}</h1>
 
-{#if playlists.length}
-	<div class="mt-5 grid grid-cols-1 gap-2 @xs:grid-cols-2 @lg:grid-cols-3 @2xl:grid-cols-4">
-		{#each playlists.slice(0, shortcuts) as playlist (playlist.uri)}
-			<a
-				href={`/playlist?uri=${encodeURIComponent(playlist.uri)}`}
-				data-card
-				class="bg-accent hover:bg-muted focus-visible:ring-ring/50 flex min-w-0 items-center gap-3 overflow-hidden rounded-lg pr-3 transition-colors duration-200 outline-none focus-visible:ring-3"
-			>
-				<Artwork src={playlist.image} class="size-14 rounded-none" />
-				<span class="line-clamp-2 text-sm leading-tight font-medium wrap-anywhere">{playlist.name}</span>
-			</a>
-		{/each}
-	</div>
-{/if}
+{#snippet heading(title: string)}<h2 class="mb-3 text-xl font-semibold tracking-tight">{title}</h2>{/snippet}
 
-{#if preferences.values.showMixes && spotifyData.mixesError}
-	<div class="text-muted-foreground mt-8 flex items-center gap-4 text-sm">
-		<p role="status">Couldn’t load Daily Mixes. {spotifyData.mixesError}</p>
-		<Button variant="secondary" onclick={() => spotifyData.refresh()}>Retry</Button>
-	</div>
-{/if}
-
-{#if preferences.values.showMixes && (spotifyData.dailyMixes.length || spotifyData.loading)}
-	<section class="mt-8 @3xl:mt-10">
-		<h2 class="mb-3 text-xl font-semibold tracking-tight">Made for you</h2>
-		<div class="grid grid-cols-3 gap-3 @2xl:grid-cols-6 @3xl:gap-4">
-			{#each spotifyData.dailyMixes as playlist (playlist.uri)}
-				<PlaylistCard {playlist} />
-			{:else}
-				{#each { length: 6 }, i (i)}<Skeleton class="aspect-square rounded-lg" />{/each}
+{#snippet top()}
+	{#if playlists.length}
+		<div class="mt-5 grid grid-cols-1 gap-2 @xs:grid-cols-2 @lg:grid-cols-3 @2xl:grid-cols-4">
+			{#each playlists.slice(0, shortcuts) as playlist (playlist.uri)}
+				<a
+					href={`/playlist?uri=${encodeURIComponent(playlist.uri)}`}
+					data-card
+					class="bg-accent hover:bg-muted focus-visible:ring-ring/50 flex min-w-0 items-center gap-3 overflow-hidden rounded-lg pr-3 transition-colors duration-200 outline-none focus-visible:ring-3"
+				>
+					<Artwork src={playlist.image} class="size-14 rounded-none" />
+					<span class="line-clamp-2 text-sm leading-tight font-medium wrap-anywhere">{playlist.name}</span>
+				</a>
 			{/each}
 		</div>
-	</section>
-{/if}
-
-{#if preferences.values.showMixes && spotifyData.songs.length}
-	<section class="mt-8 @3xl:mt-10">
-		<h2 class="mb-3 text-xl font-semibold tracking-tight">Songs for you</h2>
-		<div class="grid grid-cols-1 gap-2 @lg:grid-cols-2 @3xl:grid-cols-3 @6xl:grid-cols-4">
-			{#each spotifyData.songs as track, i (track.uri)}
-				<SongCard {track} onclick={() => playSong(i)} />
-			{/each}
-		</div>
-	</section>
-{/if}
-
-<section class="mt-8 @3xl:mt-10">
-	{#if recent.length}
-		<h2 class="mb-1 text-xl font-semibold tracking-tight">
-			<a href="/recent" class="group focus-visible:ring-ring/50 inline-flex items-center gap-1 rounded-md outline-none focus-visible:ring-3">
-				Recently played
-				<ChevronRight class="text-muted-foreground group-hover:text-foreground size-5 transition duration-200 group-hover:translate-x-0.5" />
-			</a>
-		</h2>
-		<div class="-mx-3 grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-1">
-			{#each recent.slice(0, fits) as entry (entry.uri)}
-				<RecentCard {entry} />
-			{/each}
-		</div>
-	{:else}
-		<h2 class="mb-3 text-xl font-semibold tracking-tight">Recently played</h2>
-		<p class="text-muted-foreground text-sm">
-			{#if player.signedIn}
-				Search for a song and play it. It’ll show up here.
-			{:else}
-				Sign in to Spotify at the top right to get started.
-			{/if}
-		</p>
 	{/if}
-</section>
+{/snippet}
 
-{#if playlists.length > shortcuts}
-	<section class="mt-8 @3xl:mt-10">
-		<h2 class="mb-1 text-xl font-semibold tracking-tight">More of your playlists</h2>
-		<div class="-mx-3 grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-1">
-			{#each playlists.slice(shortcuts, shortcuts + fits * 2) as playlist (playlist.uri)}
-				<PlaylistTile {playlist} />
-			{/each}
+{#snippet mixes()}
+	{#if spotifyData.mixesError}
+		<div class="text-muted-foreground mt-8 flex items-center gap-4 text-sm">
+			<p role="status">Couldn’t load Daily Mixes. {spotifyData.mixesError}</p>
+			<Button variant="secondary" onclick={() => spotifyData.refresh()}>Retry</Button>
 		</div>
+	{/if}
+	{#if spotifyData.dailyMixes.length || spotifyData.loading}
+		<section class={section}>
+			{@render heading("Made for you")}
+			<div class="grid grid-cols-3 gap-3 @2xl:grid-cols-6 @3xl:gap-4">
+				{#each spotifyData.dailyMixes as playlist (playlist.uri)}
+					<PlaylistCard {playlist} />
+				{:else}
+					{#each { length: 6 }, i (i)}<Skeleton class="aspect-square rounded-lg" />{/each}
+				{/each}
+			</div>
+		</section>
+	{/if}
+{/snippet}
+
+{#snippet fresh()}
+	{#if releases.list.length}
+		<section class={section}>
+			<h2 class="mb-1 text-xl font-semibold tracking-tight">New from artists you follow</h2>
+			<OneLine items={releases.list}>{#snippet tile(album)}<AlbumTile {album} by />{/snippet}</OneLine>
+		</section>
+	{/if}
+{/snippet}
+
+{#snippet songs()}
+	{#if spotifyData.songs.length}
+		<section class={section}>
+			{@render heading("Songs for you")}
+			<div class="grid grid-cols-1 gap-2 @lg:grid-cols-2 @3xl:grid-cols-3 @6xl:grid-cols-4">
+				{#each spotifyData.songs as track, i (track.uri)}
+					<SongCard {track} onclick={() => playSong(i)} />
+				{/each}
+			</div>
+		</section>
+	{/if}
+{/snippet}
+
+{#snippet played()}
+	<section class={section}>
+		{#if recent.length}
+			<h2 class="mb-1 text-xl font-semibold tracking-tight">
+				<a href="/recent" class="group focus-visible:ring-ring/50 inline-flex items-center gap-1 rounded-md outline-none focus-visible:ring-3">
+					Recently played
+					<ChevronRight class="text-muted-foreground group-hover:text-foreground size-5 transition duration-200 group-hover:translate-x-0.5" />
+				</a>
+			</h2>
+			<OneLine items={recent}>{#snippet tile(entry)}<RecentCard {entry} />{/snippet}</OneLine>
+		{:else}
+			{@render heading("Recently played")}
+			<p class="text-muted-foreground text-sm">
+				{#if player.signedIn}
+					Search for a song and play it. It’ll show up here.
+				{:else}
+					Sign in to Spotify at the top right to get started.
+				{/if}
+			</p>
+		{/if}
 	</section>
-{/if}
+{/snippet}
+
+{#snippet more()}
+	{#if rest.length}
+		<section class={section}>
+			<h2 class="mb-1 text-xl font-semibold tracking-tight">More of your playlists</h2>
+			<OneLine items={rest} lines={2}>{#snippet tile(playlist)}<PlaylistTile {playlist} />{/snippet}</OneLine>
+		</section>
+	{/if}
+{/snippet}
+
+{#each home.shown as id (id)}{@render parts[id]()}{/each}
+
+<div class="mt-8 flex justify-center">
+	<Button variant="ghost" class="text-muted-foreground" onclick={() => (home.editing = true)}>Edit Home</Button>
+</div>
+<HomeEditor />

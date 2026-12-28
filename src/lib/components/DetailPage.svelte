@@ -53,7 +53,7 @@
 	{@render children(data)}
 {:else}
 	<div role="status" aria-label="Loading {name}">
-		<div class="flex items-end gap-4 @lg:gap-5 @lg:pt-6 [@media(max-height:44rem)]:pt-0">
+		<div class="flex items-end gap-4 @lg:gap-5 @lg:pt-6 short:pt-0">
 			<Skeleton class="{PICTURE} shrink-0 {round ? 'rounded-full' : 'rounded-lg'}" />
 			<div class="flex-1 space-y-3"><Skeleton class="h-10 w-1/2" /><Skeleton class="h-4 w-1/3" /></div>
 		</div>

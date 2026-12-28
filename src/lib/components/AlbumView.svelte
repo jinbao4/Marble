@@ -27,7 +27,7 @@
 </DetailHeader>
 
 {#if detail.tracks.length}
-	<PlayAll {set} name={album.name}><PageActions uri={album.uri} name={album.name} /></PlayAll>
+	<PlayAll {set} name={album.name}><PageActions uri={album.uri} name={album.name} item={album} /></PlayAll>
 	<TrackRows {set} album />
 {:else}
 	<p class="text-muted-foreground mt-6">No playable songs on this {album.kind.toLowerCase()}.</p>

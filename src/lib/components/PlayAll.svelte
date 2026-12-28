@@ -8,7 +8,7 @@
 	let { set, name, children }: { set: TrackSet; name: string; children?: Snippet } = $props();
 </script>
 
-<div class="my-5 flex items-start gap-4 [@media(max-height:44rem)]:my-4">
+<div class="my-5 flex items-start gap-4 short:my-4">
 	<button
 		class="bg-primary text-primary-foreground hover:bg-primary-active focus-visible:ring-ring/50 grid size-13 shrink-0 place-items-center rounded-xl transition duration-200 outline-none focus-visible:ring-3 active:scale-95"
 		{@attach prepareTrack(set.current ? undefined : set.tracks[0])}

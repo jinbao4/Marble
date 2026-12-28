@@ -7,11 +7,13 @@
 	let { entry }: { entry: Track | Playlist } = $props();
 </script>
 
-{#if "name" in entry}
-	<PlaylistTile
-		playlist={entry}
-		subtitle={spotifyData.dailyMixes.some((mix) => mix.uri === entry.uri) ? "Made for you" : "Playlist"}
-	/>
-{:else}
-	<TrackCard track={entry} />
-{/if}
+<div class="min-w-0" data-recent={entry.uri}>
+	{#if "name" in entry}
+		<PlaylistTile
+			playlist={entry}
+			subtitle={spotifyData.dailyMixes.some((mix) => mix.uri === entry.uri) ? "Made for you" : "Playlist"}
+		/>
+	{:else}
+		<TrackCard track={entry} />
+	{/if}
+</div>

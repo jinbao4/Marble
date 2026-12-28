@@ -2,7 +2,9 @@
 	import Artwork from "$lib/components/Artwork.svelte";
 	import type { Album } from "$lib/types";
 
-	let { album }: { album: Album } = $props();
+	/** `by` names the artists, for where albums by different people are mixed. */
+	let { album, by = false }: { album: Album; by?: boolean } = $props();
+	const facts = $derived(by ? album.artists.map(({ name }) => name).join(", ") : [album.year, album.kind].filter(Boolean).join(" · "));
 </script>
 
 <a
@@ -12,6 +14,6 @@
 	<Artwork src={album.image} class="w-full rounded-lg" />
 	<span class="min-w-0">
 		<span class="block truncate text-sm font-medium">{album.name}</span>
-		<span class="text-muted-foreground mt-0.5 block truncate text-xs">{[album.year, album.kind].filter(Boolean).join(" · ")}</span>
+		<span class="text-muted-foreground mt-0.5 block truncate text-xs">{facts}</span>
 	</span>
 </a>

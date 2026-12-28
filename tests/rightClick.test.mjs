@@ -15,7 +15,7 @@ test("a song's row wins over the links in it, then links, then the page", () => 
 	const page = { parentElement: null };
 	const element = (parentElement, link, main = true) => ({
 		parentElement,
-		closest: (what) => (what === "main" ? main : link ? { getAttribute: () => link } : null),
+		closest: (what) => (what === "main" ? main : what === "a[href]" && link ? { getAttribute: () => link } : null),
 	});
 	const row = element(page), name = element(row, album), other = element(page, album), blank = element(page), outside = element(page, null, false);
 	const forget = songMenu(() => ({ track: { uri: "one" }, at: 2 }))(row);
@@ -28,4 +28,10 @@ test("a song's row wins over the links in it, then links, then the page", () => 
 	expect(clicked(outside, base + album)).toBeNull();
 	forget();
 	expect(clicked(name, base)).toEqual({ uri: "spotify:album:4uLU6hMCjMI75M1A2tKUQC", href: album });
+});
+
+test("folders and recently played things are recognised", () => {
+	const marked = (marks) => ({ parentElement: null, closest: (what) => (marks[what] ? { getAttribute: () => marks[what] } : null) });
+	expect(clicked(marked({ "[data-folder]": "spotify:user:me:folder:1" }), base)).toEqual({ folder: "spotify:user:me:folder:1" });
+	expect(clicked(marked({ "a[href]": album, "[data-recent]": "one" }), base)).toEqual({ uri: "spotify:album:4uLU6hMCjMI75M1A2tKUQC", href: album, recent: "one" });
 });

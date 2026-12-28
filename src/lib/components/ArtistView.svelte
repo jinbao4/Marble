@@ -1,5 +1,7 @@
 <script lang="ts">
 	import AlbumTile from "$lib/components/AlbumTile.svelte";
+	import ArtistTile from "$lib/components/ArtistTile.svelte";
+	import OneLine from "$lib/components/OneLine.svelte";
 	import DetailHeader from "$lib/components/DetailHeader.svelte";
 	import PageActions from "$lib/components/PageActions.svelte";
 	import PlayAll from "$lib/components/PlayAll.svelte";
@@ -16,16 +18,18 @@
 		{ title: "Singles and EPs", albums: detail.albums.filter((a) => a.kind === "Single" || a.kind === "EP") },
 	]);
 	let all = $state(false);
+	let more = $state(false);
 </script>
 
 <DetailHeader image={detail.artist.image} kind="Artist" title={detail.artist.name} round>
 	{#if detail.monthlyListeners !== null}
 		<p class="text-sm font-medium">{detail.monthlyListeners.toLocaleString()} monthly listeners</p>
 	{/if}
+	{#if detail.ai}<p class="text-muted-foreground mt-1 text-sm">{detail.ai === "confirmed" ? "Spotify says this artist is AI." : "Spotify says this artist is likely AI."}</p>{/if}
 </DetailHeader>
 
 {#if detail.popular.length}
-	<PlayAll {set} name={detail.artist.name}><PageActions uri={detail.artist.uri} name={detail.artist.name} /></PlayAll>
+	<PlayAll {set} name={detail.artist.name}><PageActions uri={detail.artist.uri} name={detail.artist.name} item={detail.artist} /></PlayAll>
 	<h2 class="mb-3 text-xl font-semibold tracking-tight">Popular</h2>
 	<TrackRows {set} limit={all ? 10 : 5} />
 	{#if detail.popular.length > 5}
@@ -45,6 +49,28 @@
 		</section>
 	{/if}
 {/each}
+
+{#if detail.appearsOn?.length}
+	<section class="mt-8 @3xl:mt-10">
+		<h2 class="mb-1 text-xl font-semibold tracking-tight">Appears on</h2>
+		<OneLine items={detail.appearsOn}>{#snippet tile(album)}<AlbumTile {album} by />{/snippet}</OneLine>
+	</section>
+{/if}
+
+{#if detail.related?.length}
+	<section class="mt-8 @3xl:mt-10">
+		<h2 class="mb-1 text-xl font-semibold tracking-tight">Similar artists</h2>
+		<OneLine items={detail.related}>{#snippet tile(artist)}<ArtistTile {artist} />{/snippet}</OneLine>
+	</section>
+{/if}
+
+{#if detail.about}
+	<section class="mt-8 max-w-prose @3xl:mt-10">
+		<h2 class="mb-2 text-xl font-semibold tracking-tight">About</h2>
+		<p class="text-muted-foreground text-sm leading-relaxed whitespace-pre-line {more ? '' : 'line-clamp-4'}">{detail.about}</p>
+		{#if detail.about.length > 280}<Button variant="ghost" class="text-muted-foreground mt-2 -ml-2.5" onclick={() => (more = !more)}>{more ? "Show less" : "Read more"}</Button>{/if}
+	</section>
+{/if}
 
 {#if !detail.popular.length && !detail.albums.length}
 	<p class="text-muted-foreground mt-6">Nothing from this artist to play yet.</p>
