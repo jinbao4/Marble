@@ -224,16 +224,14 @@ impl PlaybackLimit {
         }
     }
 
-    /// Only a wait that Spotify gave is enforced. Marble's own is advice for the listener.
+    /// Nothing is asked for during a wait, whether Spotify gave it or Marble chose it.
     pub fn check(&self) -> Result<()> {
         self.begin_license().map(|_| ())
     }
 
     pub fn begin_license(&self) -> Result<u64> {
         let wait = self.lock()?;
-        if !wait.estimated {
-            wait.check(SystemTime::now())?;
-        }
+        wait.check(SystemTime::now())?;
         Ok(wait.revision)
     }
 
@@ -362,9 +360,9 @@ impl PlaybackLimit {
         if supplied.is_none() && !wait.estimated && now_ms < wait.until_ms {
             return wait.check(now);
         }
-        // Spotify doesn't usually say how long to wait. Suggest 30 seconds, then twice as
-        // long each time that turns out to be too short, up to 8 minutes.
-        let fallback = 30 << (wait.failures.clamp(1, 5) - 1);
+        // Spotify doesn't usually say how long to wait. In the calls logged so far, every
+        // try within 5 minutes of a refusal was refused too, and most later ones worked.
+        let fallback = if wait.failures > 1 { 600 } else { 300 };
         let delay = supplied.unwrap_or(Duration::from_secs(fallback));
         let until_ms = millis(now + delay);
         // Spotify's own wait always replaces one that Marble suggested.
@@ -434,12 +432,12 @@ mod tests {
         let limit = PlaybackLimit::new(None);
         let before = limit.begin_license().unwrap();
         let now = SystemTime::now();
-        assert_eq!(limited(&limit, License, now, None), 30);
+        assert_eq!(limited(&limit, License, now, None), 300);
         limit
             .record(License, StatusCode::OK, None, now, Some(before))
             .unwrap();
         assert_eq!(limit.lock().unwrap().failures, 1);
-        let retry = limit.begin_license().unwrap();
+        let retry = limit.lock().unwrap().revision;
         limit
             .record(License, StatusCode::OK, None, now, Some(retry))
             .unwrap();
@@ -455,7 +453,7 @@ mod tests {
     fn consecutive_refusals_back_off_until_a_license_succeeds() {
         let limit = PlaybackLimit::new(None);
         let mut now = SystemTime::now();
-        for seconds in [30, 60, 120, 240, 480, 480] {
+        for seconds in [300, 600, 600] {
             assert_eq!(limited(&limit, License, now, None), seconds);
             assert!(limit.lock().unwrap().estimated);
             now += Duration::from_secs(seconds + 1);
@@ -466,10 +464,10 @@ mod tests {
         limit
             .record(License, StatusCode::OK, None, now, None)
             .unwrap();
-        assert_eq!(limited(&limit, License, now, Some("invalid")), 30);
+        assert_eq!(limited(&limit, License, now, Some("invalid")), 300);
         assert_eq!(
-            limited(&limit, License, now + Duration::from_secs(1900), Some("0")),
-            30
+            limited(&limit, License, now + Duration::from_secs(2200), Some("0")),
+            300
         );
     }
 
@@ -535,8 +533,8 @@ mod tests {
     fn spotifys_own_wait_replaces_a_suggested_one() {
         let limit = PlaybackLimit::new(None);
         let now = SystemTime::now();
-        assert_eq!(limited(&limit, License, now, None), 30);
-        assert!(limit.check().is_ok());
+        assert_eq!(limited(&limit, License, now, None), 300);
+        assert!(limit.check().is_err());
         assert_eq!(limited(&limit, License, now, Some("12")), 12);
         assert_eq!(limited(&limit, License, now, None), 12);
         assert!(limit.check().is_err());
@@ -595,7 +593,7 @@ mod tests {
         limit.unlock_sent(12, &refusal);
         let refused = block_on(limit.observe(License, refusal));
         assert!(matches!(refused, Err(Error::PlaybackLimited { .. })));
-        assert!(limit.check().is_ok());
+        assert!(limit.check().is_err());
         let text = std::fs::read_to_string(dir.join("playback-calls.log")).unwrap();
         let lines: Vec<_> = text.lines().collect();
         assert_eq!(lines.len(), 5);
@@ -613,18 +611,18 @@ mod tests {
         let path = dir.join("wait.json");
         let open = || PlaybackLimit::new(Some(path.clone()));
         let now = SystemTime::now();
-        assert_eq!(limited(&open(), License, now, None), 30);
-        assert!(open().check().is_ok());
+        assert_eq!(limited(&open(), License, now, None), 300);
+        assert!(open().check().is_err());
         assert_eq!(
-            limited(&open(), License, now + Duration::from_secs(31), None),
-            60
+            limited(&open(), License, now + Duration::from_secs(301), None),
+            600
         );
         open()
             .record(
                 License,
                 StatusCode::OK,
                 None,
-                now + Duration::from_secs(40),
+                now + Duration::from_secs(310),
                 None,
             )
             .unwrap();

@@ -283,12 +283,12 @@ class Player {
 	#missedKey = false;
 	#restoreSeek = false;
 
-	get retrySeconds() { return this.#waiting && !this.#estimated ? this.#remainingWait : 0; }
-	get readyToTry() { return this.#estimated && this.#waiting === "paused"; }
+	get retrySeconds() { return this.#waiting ? this.#remainingWait : 0; }
+	get readyToTry() { return this.#estimated && this.#waiting === "paused" && !this.#remainingWait; }
 	get autoResume() { return this.#waiting === "auto"; }
 
-	// Rust enforces a wait that Spotify gave, even across restarts. Check it here
-	// too, before changing the queue or pausing a loaded song.
+	// Rust enforces the wait, even across restarts. Check it here too, before
+	// changing the queue or pausing a loaded song.
 	#rememberLimit(error: unknown) {
 		const reason = toAppError(error);
 		if (reason.kind !== "playback_limited") return;
@@ -324,7 +324,7 @@ class Player {
 		if (this.#estimated && this.#track) {
 			this.#interruptedSong = { uri: this.#track.uri, positionMs: this.positionMs };
 		}
-		// Trying again by itself has never worked without a wait from Spotify, so leave it to the user.
+		// Without a wait from Spotify, each press of Play is worth one try, once Marble's own wait is over.
 		this.#waiting = this.#estimated || this.#pausedByUser || this.#automaticAttempts >= 3 ? "paused" : "auto";
 		const message = this.#estimated ? ""
 			: this.autoResume ? " Playback will resume automatically." : " Press Play after the wait.";
@@ -428,6 +428,12 @@ class Player {
 	#hasSong(uri: string) {
 		const song = this.#recent.get(uri);
 		return !!song && !song.audio.error && !!song.audio.src;
+	}
+
+	/** Whether a song can start without asking Spotify for anything. */
+	#playable({ uri }: Track) {
+		const loaded = this.#track?.uri === uri && !this.#failed && !this.#parked && !!this.#audio?.src && !this.#audio.error;
+		return loaded || isLocal(uri) || episode(uri) || this.#hasSong(uri);
 	}
 
 	#release(uri: string) {
@@ -749,7 +755,7 @@ class Player {
 		this.stopAfterSong = false;
 		const direction = start === undefined ? 1 : 0;
 		// Selecting another song during an undated refusal should be as cheap as
-		// skipping. Play on the selected song still retries immediately.
+		// skipping. Play on the selected song starts it once the wait is over.
 		if (this.#estimated && Date.now() < this.#retryAt && tracks[index].uri !== this.#track?.uri) {
 			return this.#navigate(direction, false);
 		}
@@ -785,7 +791,7 @@ class Player {
 		// Shown on the other device at once, while the song loads.
 		this.#invited = track;
 		this.#taken = false;
-		// As with songs picked here, only Play tries again during an undated refusal.
+		// As with songs picked here, only Play lines a song up during an undated refusal.
 		const waiting = !paused && this.#estimated && Date.now() < this.#retryAt
 			&& track.uri !== this.#track?.uri && !this.#hasSong(track.uri);
 		if (waiting) this.#waiting = "paused";
@@ -889,13 +895,11 @@ class Player {
 
 	#navigate(direction: -1 | 0 | 1, quick: boolean) {
 		const track = this.#queue.current.track;
-		const loaded = this.#track?.uri === track.uri && !this.#failed && !this.#parked
-			&& this.#audio?.src && !this.#audio.error;
-		if (!this.#estimated || loaded || isLocal(track.uri) || episode(track.uri) || this.#hasSong(track.uri)) {
+		if (!this.#estimated || Date.now() >= this.#retryAt || this.#playable(track)) {
 			return this.#playCurrent(direction, undefined, 0, quick);
 		}
 
-		// A skip selects a song. Only Play may try an unconfirmed unlock.
+		// During the wait a skip only selects a song. Play lines it up.
 		this.#waiting = "paused";
 		this.#park(track, this.#interruptedSong?.uri === track.uri ? this.#interruptedSong.positionMs : 0);
 	}
@@ -1015,6 +1019,16 @@ class Player {
 	async #playCurrent(direction: -1 | 0 | 1 = 0, remaining = this.#queue.items.length - 1, fade = 0, quick = false): Promise<void> {
 		const track = this.#queue.current?.track;
 		if (!track || this.#needsSignIn(track)) return;
+		if (this.#estimated && Date.now() < this.#retryAt && !this.#playable(track)) {
+			// Nothing is asked for yet. The song starts once, when the wait is over.
+			if (this.#track?.uri !== track.uri) this.#park(track, 0);
+			this.#automaticAttempts = 0;
+			this.#waiting = "auto";
+			this.error = null;
+			this.#updateWait();
+			this.#publish(false);
+			return;
+		}
 		const restoring = (this.#parked || this.#waiting !== null) && this.#track?.uri === track.uri;
 		this.#parked = false;
 		if (!restoring) this.#automaticAttempts = 0;
@@ -1165,7 +1179,7 @@ class Player {
 				if (this.autoResume) {
 					this.#waiting = "paused";
 					this.error = null;
-				} else if (Date.now() < this.#retryAt && !this.#estimated) {
+				} else if (Date.now() < this.#retryAt) {
 					this.#waiting = "auto";
 				} else void this.#playCurrent();
 				return;
@@ -1198,7 +1212,7 @@ class Player {
 				audio.currentTime = Math.max(0, action.value / 1000);
 				this.positionMs = Math.max(0, Math.round(action.value));
 			}
-			if (this.readyToTry) this.#interruptedSong = { uri: this.#track.uri, positionMs: this.positionMs };
+			if (this.#estimated && this.#waiting) this.#interruptedSong = { uri: this.#track.uri, positionMs: this.positionMs };
 			this.#save(true);
 		} else if (action.action === "volume" && action.value !== undefined) {
 			this.#volume = Math.max(0, Math.min(100, action.value));

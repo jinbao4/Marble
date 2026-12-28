@@ -8,7 +8,16 @@ function needKey(audio) {
 	audio.dispatchEvent(Object.assign(new Event("webkitneedkey"), { initData }));
 }
 
+// Marble's clock moves past the wait, and the once-a-second check runs.
+async function waitOver(counts, ms = 61_000) {
+	const now = Date.now;
+	Date.now = () => now() + ms;
+	counts.tick();
+	await Bun.sleep(0);
+}
+
 async function withPlayer(run) {
+	const clock = Date.now;
 	let audio, session, attempts = 0;
 	const ramps = [];
 	const node = () => ({
@@ -93,6 +102,7 @@ async function withPlayer(run) {
 		cleanup = player.start();
 		await run(player, audio, () => session, () => attempts, counts);
 	} finally {
+		Date.now = clock;
 		cleanup?.();
 		for (const [key, value] of previous) {
 			if (value === undefined) delete globalThis[key];
@@ -611,17 +621,16 @@ test("a song ending moves on without the skip pause", () =>
 		expect(counts.pauses).toBeUndefined();
 	}));
 
-test("a 429 only gives a time when Spotify did", async () => {
+test("a 429 says whose wait it is", async () => {
 	const { errorText } = await import("../src/lib/api.ts");
 	const text = (estimated) => errorText({ kind: "playback_limited", message: { seconds: 900, estimated } });
-	expect(text(true)).toContain("didn’t say how long to wait. Press Play");
-	expect(text(true)).not.toMatch(/minute|second/);
+	expect(text(true)).toContain("didn’t say how long to wait");
+	expect(text(true)).toContain("Marble is waiting until");
 	expect(text(false)).toContain("asked Marble to wait until");
 });
 
-test("without a wait from Spotify, only the user tries again", () =>
+test("without a wait from Spotify, each press of Play tries once when Marble's wait is over", () =>
 	withPlayer(async (player, audio, session, attempts, counts) => {
-		const original = Date.now;
 		const ipc = window.__TAURI_INTERNALS__;
 		const invoke = ipc.invoke;
 		let refuse = true;
@@ -634,30 +643,48 @@ test("without a wait from Spotify, only the user tries again", () =>
 		};
 		await player.playList("mix", [{ uri: "A" }, { uri: "B" }]);
 		expect(player.autoResume).toBe(false);
-		expect(player.retrySeconds).toBe(0);
+		expect(player.retrySeconds).toBe(30);
 		expect(player.error).toContain("429");
-		// Nothing is asked for until the user does, however long that takes.
-		try {
-			Date.now = () => original() + 3_600_000;
+		player.send({ action: "seek", value: 8000 });
+		// Pressing Play again and again sends nothing. It only lines the song up, or takes it back.
+		for (const lined of [true, false, true]) {
+			player.send({ action: "toggle" });
 			counts.tick();
 			await Bun.sleep(0);
-		} finally { Date.now = original; }
+			expect(player.autoResume).toBe(lined);
+		}
+		await player.playList("mix", [{ uri: "A" }, { uri: "B" }]);
+		expect(player.autoResume).toBe(true);
 		expect(attempts()).toBe(1);
-		player.send({ action: "seek", value: 8000 });
-		player.send({ action: "toggle" });
-		await Bun.sleep(0);
+		await waitOver(counts);
 		expect(attempts()).toBe(2);
 		expect(player.positionMs).toBe(8000);
-		// Selecting a different song waits for another explicit Play.
-		await player.step(1);
+		// Refused again: that press is used up, however long it takes.
+		expect(player.autoResume).toBe(false);
+		await waitOver(counts, 3_600_000);
 		expect(attempts()).toBe(2);
 		expect(player.readyToTry).toBe(true);
-		expect(player.now.track.uri).toBe("B");
 		refuse = false;
 		player.send({ action: "toggle" });
 		await Bun.sleep(0);
 		expect(attempts()).toBe(3);
 		expect(player.error).toBeNull();
+	}));
+
+test("once the wait is over, picking or skipping to a song plays it", () =>
+	withPlayer(async (player, audio, session, attempts, counts) => {
+		const gate = refuseUnlock(counts, session);
+		await player.playList("mix", [{ uri: "A" }, { uri: "B" }, { uri: "C" }]);
+		await playThrough(counts, session, gate.answer);
+		await player.skip();
+		expect(attempts()).toBe(1);
+		await waitOver(counts);
+		// Nothing was lined up, so nothing starts by itself.
+		expect(attempts()).toBe(1);
+		gate.refuse(false);
+		await player.skip();
+		expect(player.now.track.uri).toBe("C");
+		expect(attempts()).toBe(2);
 	}));
 
 function refuseUnlock(counts, session, estimated = true) {
@@ -681,7 +708,7 @@ test("five Next presses after a 429 select silently, then Play tries exactly onc
 		const tracks = Array.from({ length: 7 }, (_, i) => ({ uri: "T" + i }));
 		await player.playList("mix", tracks);
 		await playThrough(counts, session, gate.answer);
-		expect(player.readyToTry).toBe(true);
+		expect(player.retrySeconds).toBeGreaterThan(0);
 		for (let i = 1; i <= 5; i++) {
 			await player.skip();
 			expect(player.index).toBe(i);
@@ -696,7 +723,8 @@ test("five Next presses after a 429 select silently, then Play tries exactly onc
 		expect(counts.sessions).toBe(1);
 		gate.refuse(false);
 		player.send({ action: "toggle" });
-		await Bun.sleep(0);
+		expect(player.autoResume).toBe(true);
+		await waitOver(counts);
 		await playThrough(counts, session, gate.answer);
 		expect(counts.licenses).toBe(2);
 		expect(attempts()).toBe(2);
@@ -715,12 +743,12 @@ test("switching playlists after an undated licence 429 waits for Play but reuses
 		gate.refuse(true);
 		await player.play({ uri: "refused" });
 		await playThrough(counts, session, gate.answer);
-		expect(player.readyToTry).toBe(true);
+		expect(player.retrySeconds).toBeGreaterThan(0);
 		await player.playList("other", [{ uri: "C" }, { uri: "D" }], 1);
 		expect(player.parked).toBe(true);
 		expect(player.now.track.uri).toBe("D");
 		await player.play({ uri: "E" });
-		expect(player.readyToTry).toBe(true);
+		expect(player.retrySeconds).toBeGreaterThan(0);
 		expect(attempts()).toBe(2);
 		expect(counts.licenses).toBe(2);
 		await player.play({ uri: "loaded" });
@@ -730,7 +758,8 @@ test("switching playlists after an undated licence 429 waits for Play but reuses
 		expect(attempts()).toBe(2);
 		gate.refuse(false);
 		player.send({ action: "toggle" });
-		await Bun.sleep(0);
+		expect(player.autoResume).toBe(true);
+		await waitOver(counts);
 		await playThrough(counts, session, gate.answer);
 		expect(attempts()).toBe(3);
 		expect(counts.licenses).toBe(3);
@@ -742,17 +771,18 @@ test("a song picked on another device during an undated licence 429 waits for Pl
 		const gate = refuseUnlock(counts, session);
 		await player.play({ uri: "refused" });
 		await playThrough(counts, session, gate.answer);
-		expect(player.readyToTry).toBe(true);
+		expect(player.retrySeconds).toBeGreaterThan(0);
 		await player.playFrom({ uri: "", tracks: [{ uri: "picked" }], index: 0, playlist: null, positionMs: 7000, paused: false, shuffle: false, repeat: false });
 		expect(player.now.track.uri).toBe("picked");
 		expect(player.parked).toBe(true);
-		expect(player.readyToTry).toBe(true);
+		expect(player.retrySeconds).toBeGreaterThan(0);
 		expect(player.positionMs).toBe(7000);
 		expect(attempts()).toBe(1);
 		expect(counts.licenses).toBe(1);
 		gate.refuse(false);
 		player.send({ action: "toggle" });
-		await Bun.sleep(0);
+		expect(player.autoResume).toBe(true);
+		await waitOver(counts);
 		await playThrough(counts, session, gate.answer);
 		expect(attempts()).toBe(2);
 	}));
@@ -781,12 +811,13 @@ test("Previous and auto-advance keep a refused song ready at its saved position"
 		await Bun.sleep(0);
 		expect(player.now.track.uri).toBe("B");
 		expect(player.positionMs).toBe(42_345);
-		expect(player.readyToTry).toBe(true);
+		expect(player.retrySeconds).toBeGreaterThan(0);
 		expect(attempts()).toBe(2);
 		expect(counts.licenses).toBe(2);
 		gate.refuse(false);
 		player.send({ action: "toggle" });
-		await Bun.sleep(0);
+		expect(player.autoResume).toBe(true);
+		await waitOver(counts);
 		counts.audio().dispatchEvent(new Event("loadedmetadata"));
 		expect(counts.audio().currentTime).toBe(42.345);
 	}));
@@ -1533,7 +1564,8 @@ test("pressing Play after a refusal can unlock the song", () =>
 		expect(player.autoResume).toBe(false);
 		refuse = false;
 		player.send({ action: "toggle" });
-		await Bun.sleep(0);
+		expect(player.autoResume).toBe(true);
+		await waitOver(counts);
 		needKey(audio);
 		await Bun.sleep(0);
 		await answer();
@@ -1785,7 +1817,7 @@ test("coming back from another device picks up its song and position", () =>
 	}));
 
 test("other Spotify apps keep Marble between songs, and see a song they moved here while it loads", () =>
-	withPlayer(async (player, audio, session, attempts) => {
+	withPlayer(async (player, audio, session, attempts, counts) => {
 		const { preferences } = await import("../src/lib/preferences.svelte.ts");
 		const ipc = window.__TAURI_INTERNALS__;
 		const invoke = ipc.invoke;
@@ -1819,12 +1851,12 @@ test("other Spotify apps keep Marble between songs, and see a song they moved he
 			// A 429 leaves Marble picked there, showing the song as paused.
 			refused = tracks[3].uri;
 			await player.playFrom({ uri: "", tracks, index: 3, playlist: null, positionMs: 0, paused: false, shuffle: false, repeat: false });
-			expect(player.readyToTry).toBe(true);
+			expect(player.retrySeconds).toBeGreaterThan(0);
 			expect(sent.at(-1)).toMatchObject({ uri: refused, playing: false, invited: true });
 			const tried = attempts();
 			refused = undefined;
 			player.send({ action: "toggle" });
-			await Bun.sleep(0);
+			await waitOver(counts);
 			expect(attempts()).toBe(tried + 1);
 			player.pauseForConnect();
 			player.updateConnect();
