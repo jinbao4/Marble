@@ -15,7 +15,7 @@
 <aside
 	aria-label={ui.queueOpen ? "Play queue" : "Now playing"}
 	data-part="now-playing"
-	class="bg-background [--muted-foreground:color-mix(in_oklab,var(--foreground)_80%,transparent)] relative isolate grid w-80 shrink-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] overflow-hidden rounded-(--panel-radius)"
+	class="bg-background [--muted-foreground:color-mix(in_oklab,var(--foreground)_80%,transparent)] relative isolate grid w-72 min-[900px]:w-80 shrink-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] overflow-hidden rounded-(--panel-radius)"
 >
 	<Ambience shape="panel" />
 	{#if ui.queueOpen}

@@ -13,6 +13,7 @@
 	import * as Tooltip from "$lib/components/ui/tooltip";
 	import IconButton from "$lib/components/IconButton.svelte";
 	import ProfileMenu from "$lib/components/ProfileMenu.svelte";
+	import { isSlim, makesRoom } from "$lib/components/Sidebar.svelte";
 	import ThemeMenu from "$lib/components/ThemeMenu.svelte";
 	import { Button } from "$lib/components/ui/button";
 	import { preferences } from "$lib/preferences.svelte";
@@ -35,6 +36,14 @@
 		return () => void stop.then((unlisten) => unlisten(), () => {});
 	});
 
+	function toggleLibrary() {
+		if (!makesRoom()) return preferences.toggle("slimLibrary");
+		// The panel is what keeps the library slim here, so it closes to make room.
+		if (preferences.values.slimLibrary) preferences.toggle("slimLibrary");
+		ui.queueOpen = false;
+		if (ui.panel) ui.toggleNowPlaying();
+	}
+
 	function openSearch() {
 		if (page.url.pathname !== "/search") void goto("/search", { keepFocus: true });
 	}
@@ -53,13 +62,13 @@
 <header
 	data-tauri-drag-region="deep"
 	style:padding-left={mac && !fullscreen ? `${9200 / preferences.values.zoom}px` : undefined}
-	class="grid grid-cols-[minmax(max-content,1fr)_minmax(0,28rem)_minmax(max-content,1fr)] items-center gap-4 px-4 py-2.5 select-none"
+	class="grid grid-cols-[minmax(max-content,1fr)_minmax(0,28rem)_minmax(max-content,1fr)] items-center gap-4 px-4 py-2.5 short:py-1.5 select-none"
 >
 	<div class="flex items-center gap-1">
 		<IconButton
-			label={preferences.values.slimLibrary ? "Expand library" : "Shrink library"}
-			aria-expanded={!preferences.values.slimLibrary}
-			onclick={() => preferences.toggle("slimLibrary")}
+			label={isSlim() ? "Expand library" : "Shrink library"}
+			aria-expanded={!isSlim()}
+			onclick={toggleLibrary}
 		>
 			<PanelLeft />
 		</IconButton>
@@ -92,7 +101,7 @@
 				oninput={openSearch}
 				placeholder="What do you want to play?"
 				aria-label="Search"
-				class="placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent text-sm outline-none"
+				class="placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent text-sm text-ellipsis outline-none"
 			/>
 			{#if ui.query}
 				<IconButton

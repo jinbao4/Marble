@@ -24,17 +24,20 @@
 
 <div class="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4">
 	<!-- Sits on a faded video and scrolls away with it. The shade keeps the name readable on bright ones. -->
-	<div class="relative z-10 -mx-4 flex h-14 shrink-0 items-center justify-between pr-2 pl-4 {fade ? 'from-background/70 bg-gradient-to-b to-transparent' : ''}">
+	<div class="relative z-10 -mx-4 flex h-14 short:h-12 shrink-0 items-center justify-between pr-2 pl-4 {fade ? 'from-background/70 bg-gradient-to-b to-transparent' : ''}">
 		<p class="truncate text-sm font-semibold">{playlist?.name ?? "Now playing"}</p>
 		<IconButton label="Close" onclick={() => ui.toggleNowPlaying()}><X /></IconButton>
 	</div>
 
 	{#if track}
-		<CoverVideo
-			bind:showing={video}
-			class="rounded-lg"
-			videoClass="aspect-[3/4] shrink-0 {fade ? '-mx-4 -mt-14 -mb-8 rounded-none bg-transparent [mask-repeat:no-repeat] [mask-image:linear-gradient(#000_50%,#000b_70%,#0005_85%,#0000)]' : 'w-full'}"
-		/>
+		<!-- The artwork leaves room for the song's name under it. A video keeps the full width and is cut shorter. -->
+		<div class={video ? "contents" : "w-full max-w-[max(6rem,100dvh-22rem)] shrink-0"}>
+			<CoverVideo
+				bind:showing={video}
+				class="rounded-lg"
+				videoClass="aspect-[3/4] max-h-[max(10rem,100dvh-22rem)] shrink-0 {fade ? '-mx-4 -mt-14 short:-mt-12 -mb-8 rounded-none bg-transparent [mask-repeat:no-repeat] [mask-image:linear-gradient(#000_50%,#000b_70%,#0005_85%,#0000)]' : 'w-full'}"
+			/>
+		</div>
 
 		<div class="relative mt-4">
 			<div class="flex items-center justify-between gap-2">

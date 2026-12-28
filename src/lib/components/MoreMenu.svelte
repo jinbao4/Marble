@@ -3,6 +3,7 @@
 	import MonitorUp from "@lucide/svelte/icons/monitor-up";
 	import Moon from "@lucide/svelte/icons/moon";
 	import Music from "@lucide/svelte/icons/music";
+	import type { Snippet } from "svelte";
 	import Radio from "@lucide/svelte/icons/radio";
 	import ScrollText from "@lucide/svelte/icons/scroll-text";
 	import { goto } from "$app/navigation";
@@ -14,6 +15,9 @@
 	import { screen } from "$lib/screen.svelte";
 	import { SLEEP_MINUTES, sleepTimer } from "$lib/sleepTimer.svelte";
 	import { ui } from "$lib/ui.svelte";
+
+	/** What the player bar has no room for goes first. */
+	let { children, brief = false }: { children?: Snippet; brief?: boolean } = $props();
 
 	const track = $derived(player.now?.track);
 	const song = $derived(track?.uri.startsWith("spotify:track:") ? track : undefined);
@@ -31,13 +35,14 @@
 	<Menu.Trigger
 		title={sleep ? `Sleep timer: ${sleep}` : "More"}
 		aria-label={sleep ? `More, sleep timer: ${sleep}` : "More"}
-		class="hover:bg-foreground/10 hover:text-foreground focus-visible:ring-ring/50 data-[state=open]:bg-foreground/10 flex h-8 min-w-8 shrink-0 items-center justify-center gap-1.5 rounded-lg text-xs whitespace-nowrap tabular-nums outline-none focus-visible:ring-3 {sleep ? 'text-primary px-2' : 'text-muted-foreground'}"
+		class="hover:bg-foreground/10 hover:text-foreground focus-visible:ring-ring/50 data-[state=open]:bg-foreground/10 flex h-8 min-w-8 shrink-0 items-center justify-center gap-1.5 rounded-lg text-xs whitespace-nowrap tabular-nums outline-none focus-visible:ring-3 {sleep ? `text-primary ${brief ? '' : 'px-2'}` : 'text-muted-foreground'}"
 	>
-		{#if sleep}<Moon class="size-4" />{sleep}{:else}<Ellipsis class="size-4.5" />{/if}
+		{#if sleep}<Moon class="size-4" />{#if !brief}{sleep}{/if}{:else}<Ellipsis class="size-4.5" />{/if}
 	</Menu.Trigger>
-	<Menu.Content align="end" side="top" class="min-w-52">
+	<Menu.Content align="end" side="top" class="min-w-56">
+		{@render children?.()}
 		<Menu.Sub>
-			<Menu.SubTrigger><Moon />Sleep timer</Menu.SubTrigger>
+			<Menu.SubTrigger><Moon /><span class="whitespace-nowrap">Sleep timer</span>{#if sleep}<span class="text-primary text-xs whitespace-nowrap">{sleep}</span>{/if}</Menu.SubTrigger>
 			<Menu.SubContent class="min-w-44">
 				{#if sleepTimer.on}
 					<Menu.Item onSelect={() => sleepTimer.stop()}>Turn off</Menu.Item>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { MediaQuery } from "svelte/reactivity";
 	import LikeButton from "$lib/components/LikeButton.svelte";
 	import SongBadges from "$lib/components/SongBadges.svelte";
 	import ArtistLinks from "$lib/components/ArtistLinks.svelte";
@@ -23,6 +24,7 @@
 	import DeviceMenu from "$lib/components/DeviceMenu.svelte";
 	import MoreMenu from "$lib/components/MoreMenu.svelte";
 	import IconButton from "$lib/components/IconButton.svelte";
+	import * as Menu from "$lib/components/ui/dropdown-menu";
 	import { Slider } from "$lib/components/ui/slider";
 	import { formatTime } from "$lib/lrc";
 	import { player } from "$lib/player.svelte";
@@ -56,12 +58,21 @@
 	const volume = $derived(Math.round(now?.volume ?? player.volume));
 	let unmuted = 50;
 
+	const setVolume = (value: number) => player.send({ action: "volume", value });
+
 	function toggleMute() {
 		if (volume) unmuted = volume;
-		player.send({ action: "volume", value: volume ? 0 : unmuted });
+		setVolume(volume ? 0 : unmuted);
 	}
 
 	const onLyrics = $derived(page.url.pathname === "/lyrics");
+	const noLyrics = $derived(!onLyrics && now?.track.uri.startsWith("spotify:episode:"));
+	const toggleLyrics = () => (onLyrics ? history.back() : goto("/lyrics"));
+	const toggleQueue = () => (ui.queueOpen = ui.panel !== "queue");
+
+	// From what window width each control has a place in the bar. Below it, it's in the More menu.
+	const wide = (px: number) => new MediaQuery(`width >= ${px}px`);
+	const fits = { stage: wide(1140), lyrics: wide(960), volume: wide(840), panel: wide(720), queue: wide(560) };
 </script>
 
 {#snippet upNext()}
@@ -77,16 +88,29 @@
 	{/if}
 {/snippet}
 
-<footer class="bg-player relative isolate grid grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_minmax(0,1fr)] items-center gap-4 px-4 py-3">
+{#snippet volumeSlider(size: string)}
+	<Slider
+		type="single"
+		aria-label="Volume"
+		class="{size} py-1.5"
+		disabled={off}
+		max={100}
+		value={volume}
+		onValueChange={setVolume}
+	/>
+{/snippet}
+
+<footer class="bg-player relative isolate grid grid-cols-[minmax(0,1fr)_minmax(13rem,1.2fr)_minmax(0,1fr)] items-center gap-4 px-4 py-3 short:py-2 min-[1140px]:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1fr)] xl:gap-6">
 	<Ambience shape="bar" />
 	<div class="flex min-w-0 items-center gap-3" {@attach now && songMenu(() => ({ track: now.track }))}>
 		{#if now}
-			<Artwork src={now.track.artwork} class="size-14" />
+			<Artwork src={now.track.artwork} class="size-14 max-[960px]:size-12" />
 			<div class="min-w-0">
 				<p class="truncate text-sm font-medium">{now.track.title}</p>
 				<p class="text-muted-foreground truncate text-xs"><SongBadges track={now.track} /><ArtistLinks track={now.track} /></p>
 			</div>
-			<LikeButton track={now.track} />
+			<!-- With this little room the name matters more. Saving is also in the song's own menu. -->
+			<span class="shrink-0 max-[640px]:hidden"><LikeButton track={now.track} /></span>
 		{/if}
 	</div>
 
@@ -151,35 +175,48 @@
 		</div>
 	</div>
 
-	<div class="flex items-center justify-end gap-1">
-		<IconButton
-			label="Lyrics"
-			disabled={!onLyrics && now?.track.uri.startsWith("spotify:episode:")}
-			aria-pressed={onLyrics}
-			onclick={() => (onLyrics ? history.back() : goto("/lyrics"))}><MicVocal /></IconButton
-		>
-		<IconButton label="Queue" aria-pressed={ui.panel === "queue"} onclick={() => ui.queueOpen = ui.panel !== "queue"}>
-			<ListMusic />
-		</IconButton>
-		<IconButton
-			label="Now playing view"
-			aria-pressed={ui.panel === "playing"}
-			onclick={() => ui.toggleNowPlaying()}><PanelRight /></IconButton
-		>
-		<IconButton label="Full screen" disabled={off} onclick={() => (ui.stage = "open")}><Maximize2 /></IconButton>
+	<div class="flex min-w-0 items-center justify-end gap-1">
+		{#if fits.lyrics.current}
+			<IconButton label="Lyrics" disabled={noLyrics} aria-pressed={onLyrics} onclick={toggleLyrics}><MicVocal /></IconButton>
+		{/if}
+		{#if fits.queue.current}
+			<IconButton label="Queue" aria-pressed={ui.panel === "queue"} onclick={toggleQueue}><ListMusic /></IconButton>
+		{/if}
+		{#if fits.panel.current}
+			<IconButton label="Now playing view" aria-pressed={ui.panel === "playing"} onclick={() => ui.toggleNowPlaying()}>
+				<PanelRight />
+			</IconButton>
+		{/if}
+		{#if fits.stage.current}
+			<IconButton label="Full screen" disabled={off} onclick={() => (ui.stage = "open")}><Maximize2 /></IconButton>
+		{/if}
 		{#if ready("devices")}<DeviceMenu />{/if}
-		<MoreMenu />
+		<MoreMenu brief={!fits.stage.current}>
+			{#if !fits.queue.current}<Menu.Item onSelect={toggleQueue}><ListMusic />Queue</Menu.Item>{/if}
+			{#if !fits.panel.current}<Menu.Item onSelect={() => ui.toggleNowPlaying()}><PanelRight />Now playing view</Menu.Item>{/if}
+			{#if !fits.lyrics.current}<Menu.Item disabled={noLyrics} onSelect={toggleLyrics}><MicVocal />Lyrics</Menu.Item>{/if}
+			{#if !fits.stage.current}
+				<Menu.Item disabled={off} onSelect={() => (ui.stage = "open")}><Maximize2 />Full screen</Menu.Item>
+			{/if}
+			{#if !fits.volume.current}
+				<!-- The arrow keys move between menu items, so left and right change the volume from the item itself. -->
+				<Menu.Item
+					closeOnSelect={false}
+					disabled={off}
+					aria-label={`Volume ${volume}%`}
+					onkeydown={(event) => {
+						const step = { ArrowLeft: -5, ArrowRight: 5 }[event.key];
+						if (step) setVolume(Math.max(0, Math.min(100, volume + step)));
+					}}
+				>
+					<Volume2 />{@render volumeSlider("flex-1")}
+				</Menu.Item>
+			{/if}
+			{#if !fits.stage.current}<Menu.Separator />{/if}
+		</MoreMenu>
 		<IconButton label={volume ? "Mute" : "Unmute"} disabled={off} onclick={toggleMute}>
 			{#if volume}<Volume2 />{:else}<VolumeX />{/if}
 		</IconButton>
-		<Slider
-			type="single"
-			aria-label="Volume"
-			class="w-24 py-1.5 max-[950px]:w-16 max-[830px]:hidden"
-			disabled={off}
-			max={100}
-			value={volume}
-			onValueChange={(value: number) => player.send({ action: "volume", value })}
-		/>
+		{#if fits.volume.current}{@render volumeSlider("w-16 xl:w-24")}{/if}
 	</div>
 </footer>

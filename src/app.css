@@ -6,6 +6,8 @@
 @import "./themes.css";
 
 @custom-variant dark (&:is(.dark *));
+/* A window without much height, where rows and bars sit a little closer. */
+@custom-variant short (@media (height < 40rem));
 
 :root {
 	--background: oklch(1 0 0);
