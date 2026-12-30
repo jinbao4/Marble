@@ -1,3 +1,4 @@
+import { mac } from "./api";
 import type { Segments } from "./types";
 
 // Plays Spotify's protected songs where Apple's copy protection doesn't exist. The
@@ -8,6 +9,9 @@ const AHEAD_S = 120;
 
 export const hasWidevine = () => typeof MediaSource !== "undefined" && typeof navigator !== "undefined"
 	&& "requestMediaKeySystemAccess" in navigator;
+
+/** Whether the equalizer reaches Spotify songs. Apple's protected player never lets go of its sound. */
+export const shapesStreams = () => !mac && hasWidevine();
 
 let access: Promise<MediaKeySystemAccess> | undefined;
 

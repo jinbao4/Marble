@@ -16,7 +16,7 @@ import {
 } from "./api";
 import { ConnectReporter } from "./connect";
 import { inFolder, isLocal } from "./localFiles.svelte";
-import { LocalAudio } from "./localAudio";
+import { LocalAudio, StreamAudio } from "./localAudio";
 import { blocks } from "./blocks.svelte";
 import { preferences, type Quality } from "./preferences.svelte";
 import { playlistPlays } from "./playlistPlays";
@@ -24,7 +24,7 @@ import { recents } from "./recents.svelte";
 import { Queue } from "./queue";
 import { keepPlaying, PlaybackMemory, wasPlaying } from "./resume";
 import type { NowPlaying, Playlist, Segments, Track } from "./types";
-import { feed, hasWidevine, widevineKeys } from "./widevine";
+import { feed, hasWidevine, shapesStreams, widevineKeys } from "./widevine";
 
 export type PlayerAction = { action: "toggle" | "seek" | "volume"; value?: number };
 
@@ -220,6 +220,7 @@ class Player {
 	#audio?: WebKitAudio;
 	#stream?: WebKitAudio;
 	#local?: LocalAudio;
+	#shaped?: StreamAudio;
 	#outgoing?: LocalAudio;
 	#slowUntil = 0;
 
@@ -241,7 +242,23 @@ class Player {
 		const volume = Math.min(1, this.#volume / 100 * gain) * this.#softness;
 		if (this.#audio) this.#audio.volume = volume;
 		if (this.#outgoing) this.#outgoing.audio.volume = volume;
-		this.#local?.update({ mono, normalize, sound: preferences.sound });
+		const settings = { mono, normalize, sound: preferences.sound };
+		this.#local?.update(settings);
+		this.#shapeStream(settings);
+	}
+
+	/** Spotify songs and podcasts play untouched until a sound setting is first used. */
+	#shapeStream(settings: Parameters<StreamAudio["update"]>[0]) {
+		const { mono, normalize, sound } = settings;
+		const wanted = mono || normalize || sound.boost !== 0 || sound.bands.some((level) => level !== 0);
+		if (!this.#stream || !shapesStreams() || (!wanted && !this.#shaped)) return;
+		try {
+			this.#shaped ??= new StreamAudio();
+			this.#shaped.connect(this.#stream);
+			this.#shaped.update(settings);
+		} catch {
+			// The song still plays, only without the sound settings.
+		}
 	}
 
 	/** Turns playback down without touching the volume you chose. 1 is normal. */
@@ -432,6 +449,8 @@ class Player {
 	#newStream() {
 		const audio = new Audio() as WebKitAudio;
 		audio.preload = "auto";
+		// Without this the browser hands over silence for a podcast.
+		if (shapesStreams()) audio.crossOrigin = "anonymous";
 		audio.addEventListener("webkitneedkey", (event) => {
 			void this.#onNeedKey(audio, event as WebKitNeedKeyEvent);
 		});
@@ -457,6 +476,7 @@ class Player {
 		for (const session of song.sessions) closeSession(session);
 		song.audio.removeAttribute("src");
 		song.audio.load();
+		this.#shaped?.release(song.audio);
 	}
 
 	#clearRecent() {
@@ -490,6 +510,7 @@ class Player {
 			stream.pause();
 			stream.removeAttribute("src");
 			stream.load();
+			this.#shaped?.release(stream);
 		}
 		this.#resetSessions();
 		if (back) {
@@ -676,6 +697,8 @@ class Player {
 			this.signedIn = false;
 			this.#resetPlayback();
 			if (this.#stream) this.#listen(this.#stream, false);
+			this.#shaped?.close();
+			this.#shaped = undefined;
 			this.#stream = undefined;
 			this.#audio = undefined;
 		};

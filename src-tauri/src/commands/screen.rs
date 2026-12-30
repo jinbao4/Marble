@@ -94,7 +94,12 @@ fn seen(window: windows_sys::Win32::Foundation::HWND) -> bool {
         }
         // Windows on another desktop are "cloaked".
         let size = size_of::<u32>() as u32;
-        DwmGetWindowAttribute(window, DWMWA_CLOAKED as u32, (&raw mut cloaked).cast(), size);
+        DwmGetWindowAttribute(
+            window,
+            DWMWA_CLOAKED as u32,
+            (&raw mut cloaked).cast(),
+            size,
+        );
         if cloaked != 0 {
             return false;
         }

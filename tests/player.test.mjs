@@ -1983,3 +1983,61 @@ test("Windows unlocks a song with Widevine, once, and closes it when it moves on
 			URL.createObjectURL = before.make;
 		}
 	}));
+
+test("Windows runs Spotify songs through the equalizer once it's used, and rests it while paused", () =>
+	withPlayer(async (player, audio) => {
+		const { preferences } = await import("../src/lib/preferences.svelte.ts");
+		const before = { ...preferences.values };
+		const { MediaSource, AudioContext } = globalThis;
+		const seen = { contexts: 0, sources: [], disconnected: 0, state: "", gains: [] };
+		globalThis.AudioContext = class extends AudioContext {
+			constructor() { super(); seen.contexts++; }
+			destination = {};
+			currentTime = 0;
+			createMediaElementSource = (element) => {
+				seen.sources.push(element);
+				return { connect: (next) => next, disconnect: () => { seen.disconnected++; } };
+			};
+			createBiquadFilter = () => {
+				const bar = new AudioContext().createBiquadFilter();
+				bar.gain.setTargetAtTime = (value) => { seen.gains.push(value); };
+				return bar;
+			};
+			async resume() { seen.state = "running"; }
+			async suspend() { seen.state = "suspended"; }
+			async close() { seen.state = "closed"; }
+		};
+		try {
+			// A Mac's player keeps its sound to itself.
+			preferences.values.equalizer = "Bass boost";
+			player.applyAudioSettings();
+			expect(seen.contexts).toBe(0);
+			globalThis.MediaSource = class extends EventTarget {};
+			navigator.requestMediaKeySystemAccess = async () => { throw Error("unused"); };
+			// Nothing is touched while every sound setting is off.
+			preferences.values.equalizer = "Off";
+			player.applyAudioSettings();
+			expect(seen.contexts).toBe(0);
+			preferences.values.equalizer = "Bass boost";
+			player.applyAudioSettings();
+			expect(seen.sources).toEqual([audio]);
+			expect(seen.gains).toEqual([6, 5, 2, 0, 0, 0, 0]);
+			expect(seen.state).toBe("suspended");
+			await audio.play();
+			expect(seen.state).toBe("running");
+			audio.pause();
+			expect(seen.state).toBe("suspended");
+			// Off again: the element can't be let go, so its bars go flat.
+			seen.gains.length = 0;
+			preferences.values.equalizer = "Off";
+			player.applyAudioSettings();
+			expect(seen.gains).toEqual([0, 0, 0, 0, 0, 0, 0]);
+			expect(seen.sources.length).toBe(1);
+			expect(seen.contexts).toBe(1);
+		} finally {
+			delete navigator.requestMediaKeySystemAccess;
+			Object.assign(preferences.values, before);
+			Object.assign(globalThis, { MediaSource });
+			if (!MediaSource) delete globalThis.MediaSource;
+		}
+	}));

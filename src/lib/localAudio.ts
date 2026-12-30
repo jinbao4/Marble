@@ -51,8 +51,55 @@ export class SoundChain {
 	}
 }
 
-// Only user-selected files are routed through Web Audio. The WebKit streaming
-// element keeps its own native output and is never connected to this graph.
+/**
+ * The sound settings for Spotify songs and podcasts, where the browser hands their sound over.
+ * A Mac never does. An element stays connected for good, so it's only connected once it's needed.
+ */
+export class StreamAudio {
+	#context = new AudioContext();
+	#chain = new SoundChain(this.#context);
+	#connected = new Map<HTMLAudioElement, MediaElementAudioSourceNode>();
+
+	constructor() {
+		this.#chain.output.connect(this.#context.destination);
+	}
+
+	connect(audio: HTMLAudioElement) {
+		if (this.#connected.has(audio)) return;
+		const source = this.#context.createMediaElementSource(audio);
+		source.connect(this.#chain.input);
+		this.#connected.set(audio, source);
+		audio.addEventListener("play", this.#rest);
+		audio.addEventListener("pause", this.#rest);
+		this.#rest();
+	}
+
+	/** For an element that won't play again. */
+	release(audio: HTMLAudioElement) {
+		this.#connected.get(audio)?.disconnect();
+		this.#connected.delete(audio);
+		audio.removeEventListener("play", this.#rest);
+		audio.removeEventListener("pause", this.#rest);
+		this.#rest();
+	}
+
+	// Left running, it would keep the computer awake while nothing plays.
+	#rest = () => {
+		const playing = [...this.#connected.keys()].some((audio) => !audio.paused);
+		void (playing ? this.#context.resume() : this.#context.suspend());
+	};
+
+	update(settings: Settings) {
+		this.#chain.update(settings);
+	}
+
+	close() {
+		for (const audio of [...this.#connected.keys()]) this.release(audio);
+		void this.#context.close();
+	}
+}
+
+// Every file of your own gets its own graph, so two can overlap in a crossfade.
 export class LocalAudio {
 	#context = new AudioContext();
 	#chain = new SoundChain(this.#context);

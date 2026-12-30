@@ -16,6 +16,7 @@
 	import { screen } from "$lib/screen.svelte";
 	import { SLEEP_MINUTES, sleepTimer } from "$lib/sleepTimer.svelte";
 	import { ui } from "$lib/ui.svelte";
+	import { shapesStreams } from "$lib/widevine";
 
 	/** What the player bar has no room for goes first. */
 	let { children, brief = false }: { children?: Snippet; brief?: boolean } = $props();
@@ -56,7 +57,7 @@
 				<Menu.Item disabled={!track} onSelect={() => set(() => sleepTimer.setAfterSong(), "Music stops when this song ends")}>End of this song</Menu.Item>
 			</Menu.SubContent>
 		</Menu.Sub>
-		{#if local}<Menu.Item onSelect={() => (ui.equalizer = true)}><SlidersVertical />Equalizer</Menu.Item>{/if}
+		{#if local || shapesStreams()}<Menu.Item onSelect={() => (ui.equalizer = true)}><SlidersVertical />Equalizer</Menu.Item>{/if}
 		<Menu.Item disabled={!desktop()} onSelect={() => void screen.toggle().catch((error) => toast.error(errorText(error)))}>
 			<MonitorUp />{screen.open ? "Close lyrics window" : "Open lyrics window"}
 		</Menu.Item>

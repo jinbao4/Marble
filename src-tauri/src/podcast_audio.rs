@@ -306,6 +306,7 @@ fn audio_type(source: &reqwest::Response) -> Option<String> {
 
 // Keep WebKit's media policy narrow. A random local path exposes one audio
 // enclosure, streams it without buffering the full episode, and supports seeks.
+// The equalizer needs the open origin, and the random path still keeps others out.
 fn failure(code: StatusCode) -> Response<Body> {
     Response::builder()
         .status(code)
@@ -353,6 +354,7 @@ fn audio_response(source: reqwest::Response) -> Response<Body> {
     let mut response = Response::builder()
         .status(status)
         .header(header::CACHE_CONTROL, "no-store")
+        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
         .header(
             header::CONTENT_TYPE,
             mime.as_deref().unwrap_or("audio/mpeg"),
@@ -391,6 +393,7 @@ async fn downloaded(
     let size = file.metadata().await?.len();
     let mut response = Response::builder()
         .header(header::CACHE_CONTROL, "no-store")
+        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
         .header(header::ACCEPT_RANGES, "bytes")
         .header(header::CONTENT_TYPE, mime);
     let (from, to) = match range {
@@ -515,6 +518,8 @@ mod tests {
             }
             let whole = client.get(&address).send().await.unwrap();
             assert_eq!(whole.headers()[header::CONTENT_TYPE], "audio/mp4");
+            // Without this the equalizer would only get silence.
+            assert_eq!(whole.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN], "*");
             assert_eq!(whole.content_length(), Some(10));
             assert_eq!(whole.text().await.unwrap(), "0123456789");
         });
@@ -535,6 +540,7 @@ mod tests {
         let response = audio_response(reqwest::Response::from(source));
         assert_eq!(response.status(), StatusCode::PARTIAL_CONTENT);
         assert_eq!(response.headers()[header::CONTENT_RANGE], "bytes 4-6/7");
+        assert_eq!(response.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN], "*");
         assert!(response.headers().get(header::SET_COOKIE).is_none());
         let body = tauri::async_runtime::block_on(response.into_body().collect()).unwrap();
         assert_eq!(body.to_bytes().as_ref(), &[4, 5, 6]);

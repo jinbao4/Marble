@@ -24,6 +24,7 @@
 	import { spotifyData } from "$lib/spotifyData.svelte";
 	import { themes } from "$lib/themes.svelte";
 	import { updates } from "$lib/updates.svelte";
+	import { shapesStreams } from "$lib/widevine";
 
 	const local = $derived(page.url.searchParams.get("tab") === "ssc");
 	const card = "bg-card divide-border divide-y rounded-xl px-4 @lg:px-5";
@@ -182,7 +183,7 @@
 			<SettingRow setting={{ preference: "menuBar", label: mac ? "Menu bar icon" : "Taskbar icon", detail: "Play, pause and skip without opening Marble." }} />
 		</section>
 		<h2 class="mt-8 mb-3 text-lg font-semibold tracking-tight">Sound</h2>
-		<p class="text-muted-foreground -mt-2 mb-3 text-sm text-pretty">For your local files. Spotify songs use a protected player that Marble can’t change.</p>
+		<p class="text-muted-foreground -mt-2 mb-3 text-sm text-pretty">{shapesStreams() ? "For Spotify songs, podcasts and your local files. Crossfade is only for local files." : "For your local files. Spotify songs use a protected player that Marble can’t change."}</p>
 		<section class={card}>
 			<SettingRow setting={{ choice: "equalizer", label: "Equalizer", detail: "Pick a sound, or set the bars yourself." }} />
 			<SettingRow setting={{ preference: "normalize", label: "Even out volume", detail: "Reduce the difference between loud and quiet passages." }} />

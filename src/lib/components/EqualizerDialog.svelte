@@ -7,11 +7,13 @@
 	import { player } from "$lib/player.svelte";
 	import { preferences } from "$lib/preferences.svelte";
 	import { ui } from "$lib/ui.svelte";
+	import { shapesStreams } from "$lib/widevine";
 
 	const chosen = $derived(preferences.values.equalizer);
 	const sound = $derived(preferences.sound);
-	// Spotify songs and podcasts never reach the bars, so moving one would seem broken.
-	const unchanged = $derived(player.now !== null && !isLocal(player.now.track.uri));
+	const everything = shapesStreams();
+	// On a Mac, Spotify songs and podcasts never reach the bars, so moving one would seem broken.
+	const unchanged = $derived(!everything && player.now !== null && !isLocal(player.now.track.uri));
 	// A smooth line through the bars. Each bar sits in the middle of its column.
 	const line = $derived.by(() => {
 		const x = (i: number) => ((i + 0.5) / bands.length) * 100;
@@ -33,7 +35,7 @@
 		<Dialog.Content class="data-open:animate-in data-closed:animate-out data-open:fade-in-0 data-closed:fade-out-0 data-open:zoom-in-95 data-closed:zoom-out-95 bg-popover text-popover-foreground ring-foreground/10 fixed top-1/2 left-1/2 z-50 flex max-h-[90vh] w-[min(37rem,calc(100vw-2rem))] -translate-1/2 flex-col overflow-hidden rounded-2xl shadow-2xl ring-1 shadow-black/50 duration-150 outline-none">
 			<div class="min-h-0 flex-1 overflow-y-auto px-6 pt-6 short:pt-4">
 				<Dialog.Title class="text-xl font-bold tracking-tight">Equalizer</Dialog.Title>
-				<Dialog.Description class="text-muted-foreground mt-1 text-sm text-pretty">For your local files. Spotify songs use a protected player that Marble can’t change.</Dialog.Description>
+				<Dialog.Description class="text-muted-foreground mt-1 text-sm text-pretty">{everything ? "Changes Spotify songs, podcasts and your local files." : "For your local files. Spotify songs use a protected player that Marble can’t change."}</Dialog.Description>
 				<div class="mt-4 flex flex-wrap gap-1.5" role="group" aria-label="Presets">
 					{#each presetNames as name (name)}
 						<button aria-pressed={chosen === name} onclick={() => preferences.choose("equalizer", name)}
