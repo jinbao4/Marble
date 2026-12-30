@@ -1929,3 +1929,55 @@ test("a podcast episode carries on from where it was left", () =>
 		expect(audio.currentTime).toBe(900);
 		expect(player.now.track.uri).toBe(track.uri);
 	}));
+
+test("Windows unlocks a song with Widevine, once, and closes it when it moves on", () =>
+	withPlayer(async (player, audio, session, attempts, counts) => {
+		const keys = [];
+		const licensed = [];
+		const before = { MediaSource: globalThis.MediaSource, make: URL.createObjectURL };
+		class KeySession extends EventTarget {
+			constructor() { super(); keys.push(this); }
+			async generateRequest(type, data) {
+				this.asked = [type, ...data];
+				this.dispatchEvent(Object.assign(new Event("message"), { message: new Uint8Array([7]).buffer }));
+			}
+			async update(data) { this.key = [...data]; }
+			async close() { this.closed = true; throw new Error("never opened"); }
+		}
+		const made = { setServerCertificate: async (data) => { made.certificate = [...data]; }, createSession: () => new KeySession() };
+		const ipc = window.__TAURI_INTERNALS__;
+		const invoke = ipc.invoke;
+		ipc.invoke = async (command, args) => {
+			if (command === "resolve_media" && args.uri !== "missing") {
+				return { segments: { urls: ["https://a.test"], pssh: "AQI=", start: 1, timescale: 1, segments: [[1, 1]] } };
+			}
+			if (command === "widevine_certificate") return [9];
+			if (command === "widevine_license") { licensed.push(args.challenge); return [8]; }
+			return invoke(command, args);
+		};
+		delete window.WebKitMediaKeys;
+		globalThis.MediaSource = class extends EventTarget {};
+		URL.createObjectURL = () => "blob:song";
+		navigator.requestMediaKeySystemAccess = async () => ({ createMediaKeys: async () => made });
+		audio.setMediaKeys = async (value) => { audio.mediaKeys = value; };
+		try {
+			await player.play({ uri: "A" });
+			await Bun.sleep(5);
+			expect(player.error).toBeNull();
+			expect(audio.src).toBe("blob:song");
+			expect(audio.paused).toBe(false);
+			expect(made.certificate).toEqual([9]);
+			expect(keys[0].asked).toEqual(["cenc", 1, 2]);
+			expect(licensed).toEqual([[7]]);
+			expect(keys[0].key).toEqual([8]);
+			expect(counts.licenses).toBe(0);
+			await player.play({ uri: "missing" });
+			await Bun.sleep(5);
+			expect(keys[0].closed).toBe(true);
+			expect(keys.length).toBe(1);
+		} finally {
+			delete navigator.requestMediaKeySystemAccess;
+			globalThis.MediaSource = before.MediaSource;
+			URL.createObjectURL = before.make;
+		}
+	}));

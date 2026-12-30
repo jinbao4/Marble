@@ -15,7 +15,7 @@ const defaults = {
 	slimLibrary: false,
 	openNowPlaying: false,
 	ambience: true,
-	restWhenAway: true,
+	restWhenAway: false,
 	autoQuality: true,
 	showLocalFiles: false,
 	mediaOverlay: true,

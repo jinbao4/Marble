@@ -15,6 +15,7 @@
 	import ProfileMenu from "$lib/components/ProfileMenu.svelte";
 	import { isSlim, makesRoom } from "$lib/components/Sidebar.svelte";
 	import ThemeMenu from "$lib/components/ThemeMenu.svelte";
+	import WindowButtons from "$lib/components/WindowButtons.svelte";
 	import { Button } from "$lib/components/ui/button";
 	import { preferences } from "$lib/preferences.svelte";
 	import { player } from "$lib/player.svelte";
@@ -143,5 +144,7 @@
 			{/if}
 		{/if}
 		<ProfileMenu />
+		<!-- Elsewhere Marble has no title bar, so it draws the buttons itself. -->
+		{#if desktop() && !onMac}<WindowButtons />{/if}
 	</div>
 </header>

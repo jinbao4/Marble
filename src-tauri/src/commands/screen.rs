@@ -61,6 +61,57 @@ pub fn lyrics_screen(app: AppHandle, window: WebviewWindow, on: bool) -> Result<
     Ok(())
 }
 
+/// Whether any of the window can be seen. Windows' web view doesn't say when it's minimized or
+/// behind something, so this asks Windows. A Mac already tells the page.
+#[tauri::command(async)]
+pub fn window_shown(window: WebviewWindow) -> bool {
+    #[cfg(windows)]
+    return window.hwnd().map_or(true, |handle| seen(handle.0));
+    #[cfg(not(windows))]
+    {
+        let _ = window;
+        true
+    }
+}
+
+#[cfg(windows)]
+fn seen(window: windows_sys::Win32::Foundation::HWND) -> bool {
+    use windows_sys::Win32::{
+        Foundation::{POINT, RECT},
+        Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute},
+        UI::WindowsAndMessaging::{
+            GA_ROOT, GetAncestor, GetWindowRect, IsIconic, IsWindowVisible, WindowFromPoint,
+        },
+    };
+    // Enough to notice a strip of Marble beside another window.
+    const ACROSS: i32 = 12;
+    let mut cloaked = 0u32;
+    let mut area = RECT::default();
+    // SAFETY: these only read, into values that outlive the calls. A closed window makes them fail.
+    unsafe {
+        if IsWindowVisible(window) == 0 || IsIconic(window) != 0 {
+            return false;
+        }
+        // Windows on another desktop are "cloaked".
+        let size = size_of::<u32>() as u32;
+        DwmGetWindowAttribute(window, DWMWA_CLOAKED as u32, (&raw mut cloaked).cast(), size);
+        if cloaked != 0 {
+            return false;
+        }
+        if GetWindowRect(window, &mut area) == 0 {
+            return true;
+        }
+        let (width, height) = (area.right - area.left, area.bottom - area.top);
+        (0..ACROSS * ACROSS).any(|i| {
+            let point = POINT {
+                x: area.left + width * (2 * (i % ACROSS) + 1) / (2 * ACROSS),
+                y: area.top + height * (2 * (i / ACROSS) + 1) / (2 * ACROSS),
+            };
+            GetAncestor(WindowFromPoint(point), GA_ROOT) == window
+        })
+    }
+}
+
 pub fn window_event(window: &Window, event: &WindowEvent) {
     if !matches!(event, WindowEvent::Destroyed) {
         return;

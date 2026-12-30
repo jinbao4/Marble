@@ -21,7 +21,20 @@ fn login_start() -> bool {
     std::env::args_os().any(|arg| arg == "--login")
 }
 
+/// Marble's own fades and scrolling are part of how it looks, so they stay on even when
+/// Windows' animation effects are off. Every window has to start with the same switches.
+#[cfg(windows)]
+fn keep_moving() {
+    const NAME: &str = "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS";
+    let mut switches = std::env::var(NAME).unwrap_or_default();
+    switches.push_str(" --force-prefers-no-reduced-motion --enable-smooth-scrolling");
+    // SAFETY: nothing else is running yet, so nothing can be reading the environment.
+    unsafe { std::env::set_var(NAME, switches.trim_start()) };
+}
+
 pub fn run() {
+    #[cfg(windows)]
+    keep_moving();
     tauri::Builder::default()
         .plugin(
             tauri_plugin_autostart::Builder::new()
@@ -79,6 +92,8 @@ pub fn run() {
             media::resolve_media,
             media::fairplay_certificate,
             media::fairplay_license,
+            media::widevine_certificate,
+            media::widevine_license,
             lyrics::get_lyrics,
             catalog::search,
             catalog::songs,
@@ -103,6 +118,7 @@ pub fn run() {
             library::recently_played,
             library::daily_mixes,
             commands::screen::lyrics_screen,
+            commands::screen::window_shown,
             commands::remote::menu_bar,
             commands::remote::set_shortcuts,
             commands::discover::radio,

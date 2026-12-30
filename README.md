@@ -68,7 +68,7 @@ bun install --frozen-lockfile
 bun run tauri dev
 ```
 
-Same steps on Windows. Songs don't play there yet.
+Same steps on Windows, where songs play through Widevine. For an installer, run `bun run tauri build --bundles nsis`.
 
 ## Hopes and dreams
 
@@ -78,7 +78,7 @@ Same steps on Windows. Songs don't play there yet.
 - [x] Liked Songs
 - [x] Podcasts
 - [ ] Pick which device plays
-- [ ] Music on Windows
+- [x] Music on Windows
 
 ## Q&A
 

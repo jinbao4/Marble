@@ -164,3 +164,14 @@ export interface Device {
 	active: boolean;
 	here: boolean;
 }
+
+/** Where a protected song's audio is, for Widevine. Each segment is its size in bytes and its length in `timescale` units. */
+export interface Segments {
+	urls: string[];
+	/** Tells Widevine which key the song needs, in base64. */
+	pssh: string;
+	/** Where the first segment starts. What's before it describes the audio. */
+	start: number;
+	timescale: number;
+	segments: [size: number, duration: number][];
+}

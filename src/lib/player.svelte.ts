@@ -11,6 +11,8 @@ import {
 	songAddress,
 	search,
 	toAppError,
+	widevineCertificate,
+	widevineLicense,
 } from "./api";
 import { ConnectReporter } from "./connect";
 import { inFolder, isLocal } from "./localFiles.svelte";
@@ -21,7 +23,8 @@ import { playlistPlays } from "./playlistPlays";
 import { recents } from "./recents.svelte";
 import { Queue } from "./queue";
 import { keepPlaying, PlaybackMemory, wasPlaying } from "./resume";
-import type { NowPlaying, Playlist, Track } from "./types";
+import type { NowPlaying, Playlist, Segments, Track } from "./types";
+import { feed, hasWidevine, widevineKeys } from "./widevine";
 
 export type PlayerAction = { action: "toggle" | "seek" | "volume"; value?: number };
 
@@ -31,6 +34,14 @@ interface WebKitMediaSession extends EventTarget {
 	update(data: Uint8Array): void;
 	close(): void;
 }
+
+/** What unlocks a song: Apple's kind on a Mac, the standard one elsewhere. */
+type KeySession = WebKitMediaSession | MediaKeySession;
+
+const closeSession = (session: KeySession) => {
+	// A standard session can refuse to close when it never started. That's fine.
+	void Promise.resolve(session.close()).catch(() => {});
+};
 
 interface WebKitMediaKeys {
 	createSession(type: string, data: Uint8Array): WebKitMediaSession;
@@ -44,7 +55,7 @@ interface WebKitNeedKeyEvent extends Event {
 	initData: ArrayBuffer;
 }
 
-interface WebKitKeyMessageEvent extends Event {
+interface KeyMessageEvent extends Event {
 	message: ArrayBuffer;
 }
 
@@ -82,15 +93,16 @@ const SETTLED_MS = 5000;
 const PLAY_MS = 30_000;
 interface LoadedSong {
 	audio: WebKitAudio;
-	sessions: Set<WebKitMediaSession>;
+	sessions: Set<KeySession>;
 	assets: Set<string>;
 	source: number;
 }
 
 const SESSION_NOTICE = "Your Spotify session ended. Sign in again to continue.";
 
-/** Spotify songs need Apple's copy protection, which only a Mac has. Without it there's no point asking for them. */
-const canUnlock = () => typeof window !== "undefined" && !!window.WebKitMediaKeys;
+const canFairPlay = () => typeof window !== "undefined" && !!window.WebKitMediaKeys;
+/** Spotify songs need copy protection: Apple's on a Mac, Widevine on Windows. Without it there's no point asking for them. */
+const canUnlock = () => canFairPlay() || (!mac && hasWidevine());
 
 class Player {
 	now = $state<NowPlaying | null>(null);
@@ -268,7 +280,7 @@ class Player {
 	#recent = new Map<string, LoadedSong>();
 	#playedStream = false;
 	#counted = 0;
-	#sessions = new Set<WebKitMediaSession>();
+	#sessions = new Set<KeySession>();
 	#sessionAssets = new Set<string>();
 	#failed = $state(false);
 	#retryAt = 0;
@@ -369,7 +381,7 @@ class Player {
 
 	#getCertificate() {
 		if (!this.#certificate) {
-			const request = fairplayCertificate();
+			const request = canFairPlay() ? fairplayCertificate() : widevineCertificate();
 			this.#certificate = request;
 			void request.catch((error) => {
 				this.#rememberLimit(error);
@@ -442,7 +454,7 @@ class Player {
 		const song = this.#recent.get(uri);
 		if (!song) return;
 		this.#recent.delete(uri);
-		for (const session of song.sessions) session.close();
+		for (const session of song.sessions) closeSession(session);
 		song.audio.removeAttribute("src");
 		song.audio.load();
 	}
@@ -1115,13 +1127,16 @@ class Player {
 			if (!canUnlock()) {
 				throw new Error(mac
 					? "This Mac can’t play Spotify’s protected songs."
-					: "Spotify songs don’t play on Windows yet. Podcasts and your own files do.");
+					: "Spotify songs need Widevine, which this PC doesn’t have. Podcasts and your own files still play.");
 			}
 			const started = performance.now();
 			void this.#getCertificate();
 			const { result, prepared } = this.#lookup(track.uri);
 			const media = await result;
 			const resolved = performance.now();
+			if (request !== this.#request) return;
+			const audio = this.#audio;
+			const keys = media.segments ? await widevineKeys(audio, () => this.#getCertificate()) : null;
 			if (request !== this.#request) return;
 			this.#resolving = false;
 			// Setting src starts native HLS loading. play() can begin as soon as WebKit is ready.
@@ -1130,9 +1145,10 @@ class Player {
 				const oldest = this.#recent.keys().next().value;
 				if (oldest !== undefined) this.#release(oldest);
 			}
-			this.#audio.src = media.playlistUrl;
+			if (keys) this.#openWidevine(audio, keys, media.segments!);
+			else audio.src = media.playlistUrl!;
 			this.#publish(false);
-			await this.#audio.play();
+			await audio.play();
 			if (request === this.#request && !this.#failed) {
 				this.#played(track);
 				if (import.meta.env?.DEV && import.meta.env.MODE !== "test") {
@@ -1294,7 +1310,7 @@ class Player {
 		this.#playedStream = false;
 		this.#restoreSeek = false;
 		this.#source = ++this.#sources;
-		for (const session of this.#sessions) session.close();
+		for (const session of this.#sessions) closeSession(session);
 		this.#sessions.clear();
 		this.#sessionAssets.clear();
 	}
@@ -1334,6 +1350,54 @@ class Player {
 		if (!this.#inactive(audio)) return false;
 		if (audio === this.#audio && this.#pausedByUser) this.#missedKey = true;
 		return true;
+	}
+
+	// Passes the browser's request for a key to Spotify, and the answer back.
+	#answer(audio: WebKitAudio, session: KeySession, event: string, license: typeof fairplayLicense, name: string) {
+		const source = this.#source;
+		// WebKit can deliver the same message after update() returns. Keep
+		// a short per-session deduplication window only for successful sends.
+		const pending = new Set<Uint8Array>();
+		session.addEventListener(event, async (message) => {
+			if (source !== this.#source || this.#skipKey(audio)) return;
+			const challenge = new Uint8Array((message as KeyMessageEvent).message);
+			for (const sent of pending) {
+				if (sent.length === challenge.length && sent.every((value, i) => value === challenge[i])) return;
+			}
+			pending.add(challenge);
+			let applied = false;
+			try {
+				const key = new Uint8Array(await license(challenge));
+				if (source !== this.#source) return;
+				if (!key.length) throw new Error("Spotify returned an empty license.");
+				await session.update(key);
+				applied = true;
+				if (this.#estimated) {
+					this.#estimated = false;
+					this.#retryAt = 0;
+					this.#interruptedSong = undefined;
+				}
+			} catch (error) {
+				this.#rememberLimit(error);
+				if (source !== this.#source) return;
+				this.#requestFailed(error, `${name} license failed — `);
+			} finally {
+				if (applied) setTimeout(() => pending.delete(challenge), 2000);
+				else pending.delete(challenge);
+			}
+		});
+	}
+
+	#openWidevine(audio: WebKitAudio, keys: MediaKeys, segments: Segments) {
+		const source = this.#source;
+		const session = keys.createSession();
+		this.#sessions.add(session);
+		this.#answer(audio, session, "message", widevineLicense, "Widevine");
+		feed(audio, segments);
+		const pssh = Uint8Array.from(atob(segments.pssh), (letter) => letter.charCodeAt(0));
+		void session.generateRequest("cenc", pssh).catch((error) => {
+			if (source === this.#source) this.#requestFailed(error);
+		});
 	}
 
 	async #onNeedKey(audio: WebKitAudio, event: WebKitNeedKeyEvent) {
@@ -1377,37 +1441,7 @@ class Player {
 			const session = audio.webkitKeys?.createSession("video/mp4", data);
 			if (!session) throw new Error("WebKit could not create a FairPlay session.");
 			this.#sessions.add(session);
-			// WebKit can deliver the same message after update() returns. Keep
-			// a short per-session deduplication window only for successful sends.
-			const pending = new Set<Uint8Array>();
-			session.addEventListener("webkitkeymessage", async (message) => {
-				if (source !== this.#source || this.#skipKey(audio)) return;
-				const challenge = new Uint8Array((message as WebKitKeyMessageEvent).message);
-				for (const sent of pending) {
-					if (sent.length === challenge.length && sent.every((value, i) => value === challenge[i])) return;
-				}
-				pending.add(challenge);
-				let applied = false;
-				try {
-					const license = new Uint8Array(await fairplayLicense(challenge));
-					if (source !== this.#source) return;
-					if (!license.length) throw new Error("Spotify returned an empty license.");
-					session.update(license);
-					applied = true;
-					if (this.#estimated) {
-						this.#estimated = false;
-						this.#retryAt = 0;
-						this.#interruptedSong = undefined;
-					}
-				} catch (error) {
-					this.#rememberLimit(error);
-					if (source !== this.#source) return;
-					this.#requestFailed(error, "FairPlay license failed — ");
-				} finally {
-					if (applied) setTimeout(() => pending.delete(challenge), 2000);
-					else pending.delete(challenge);
-				}
-			});
+			this.#answer(audio, session, "webkitkeymessage", fairplayLicense, "FairPlay");
 			session.addEventListener("webkitkeyerror", () => {
 				if (source === this.#source) this.#fail("WebKit could not use the FairPlay key for this track.");
 			});

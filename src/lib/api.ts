@@ -1,7 +1,7 @@
 import { Channel, convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
 import { songType } from "./localFiles.svelte";
 import type { Quality } from "./preferences.svelte";
-import type { AlbumDetail, AppError, ArtistDetail, Credits, Device, EpisodePage, Genre, GenrePage, Library, Lyrics, Music, NewRelease, NowPlaying, Playlist, Podcast, Preview, Saved, SearchResults, Track } from "./types";
+import type { AlbumDetail, AppError, ArtistDetail, Credits, Device, EpisodePage, Genre, GenrePage, Library, Lyrics, Music, NewRelease, NowPlaying, Playlist, Podcast, Preview, Saved, SearchResults, Segments, Track } from "./types";
 
 export const signIn = () => invoke<void>("sign_in");
 
@@ -22,12 +22,17 @@ export const connectUpdate = (sequence: number, enabled: boolean, reconnect: boo
 export const songs = (uris: string[]) => invoke<Track[]>("songs", { uris });
 
 export const resolveMedia = (uri: string, quality: Quality) =>
-	invoke<{ playlistUrl: string; fileId: string; lastsMs?: number | null }>("resolve_media", { uri, quality });
+	invoke<{ playlistUrl?: string | null; segments?: Segments | null; fileId: string; lastsMs?: number | null }>("resolve_media", { uri, quality });
 
 export const fairplayCertificate = () => invoke<number[]>("fairplay_certificate");
 
 export const fairplayLicense = (challenge: Uint8Array) =>
 	invoke<number[]>("fairplay_license", { challenge: Array.from(challenge) });
+
+export const widevineCertificate = () => invoke<number[]>("widevine_certificate");
+
+export const widevineLicense = (challenge: Uint8Array) =>
+	invoke<number[]>("widevine_license", { challenge: Array.from(challenge) });
 
 export const getLyrics = ({ uri, title, artist, album, durationMs }: Track) =>
 	uri.startsWith("blob:") || uri.startsWith("spotify:episode:") ? Promise.resolve(null) : invoke<Lyrics | null>("get_lyrics", { title, artist, album, durationMs });
@@ -122,6 +127,8 @@ export const desktop = () => typeof window !== "undefined" && isTauri();
 export const mac = typeof navigator !== "undefined" && navigator.userAgent.includes("Mac");
 export const loginStart = () => invoke<boolean>("login_start");
 export const othersPlaying = () => invoke<number[]>("others_playing");
+/** Whether any of this window can be seen. Only Windows needs asking. */
+export const windowShown = () => (desktop() && !mac ? invoke<boolean>("window_shown") : Promise.resolve(true));
 export const keepAwake = (on: boolean) => (desktop() ? invoke<void>("keep_awake", { on }) : Promise.resolve());
 /** Opens or closes the lyrics window. With a second display, it fills that one. */
 export const lyricsScreen = (on: boolean) => invoke<void>("lyrics_screen", { on });

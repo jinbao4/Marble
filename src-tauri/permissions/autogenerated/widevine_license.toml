@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-widevine-license"
+description = "Enables the widevine_license command without any pre-configured scope."
+commands.allow = ["widevine_license"]
+
+[[permission]]
+identifier = "deny-widevine-license"
+description = "Denies the widevine_license command without any pre-configured scope."
+commands.deny = ["widevine_license"]

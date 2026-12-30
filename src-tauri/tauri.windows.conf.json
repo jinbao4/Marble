@@ -1,6 +1,22 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Marble",
+        "width": 1160,
+        "height": 780,
+        "minWidth": 760,
+        "minHeight": 420,
+        "decorations": false,
+        "backgroundColor": "#121212"
+      }
+    ]
+  },
   "bundle": {
-    "targets": ["nsis"]
+    "targets": [
+      "nsis"
+    ]
   }
 }

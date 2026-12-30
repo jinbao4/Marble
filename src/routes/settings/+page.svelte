@@ -259,7 +259,7 @@
 				</span>
 			</SettingRow>
 			<SettingRow setting={{ preference: "preload", label: "Prepare tracks in advance", detail: "Prepare songs when you point at or press them, and the next song while this one plays." }} />
-			<SettingRow setting={{ preference: "restWhenAway", label: "Rest when you switch apps", detail: "Lyrics and moving colours stop while you use something else, then catch up when you come back. The music keeps playing." }} />
+			<SettingRow setting={{ preference: "restWhenAway", label: "Rest when you switch apps", detail: "Lyrics and moving colours stop while you use something else, even if you can still see Marble. They always stop when you can’t. The music keeps playing." }} />
 			<SettingRow setting={{ action: "proxy", label: "Proxy type", detail: "Applies to Marble’s Spotify API requests. WebKit uses your system network settings." }} />
 			<SettingRow setting={{ value: "System", label: "Hardware acceleration", detail: "Managed by the system webview." }} />
 		</section>
