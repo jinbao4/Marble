@@ -42,7 +42,7 @@ Free Spotify client for Mac. Windows soon.
 - Pause when another app plays sound (Mac, off by default)
 - Podcasts that carry on where you left off
 - Never play a song or artist again, and tag or skip AI artists
-- Show what you play as your Spotify status, on Discord too (off by default)
+- Show what you play as your Spotify status, on Discord too (on by default, turn it off under History in Settings)
 - Auto updates
 
 ## Built with

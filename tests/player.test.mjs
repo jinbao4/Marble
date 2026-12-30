@@ -1356,6 +1356,8 @@ test("a session ending during use parks the exact position and notifies once, wi
 		let active = false;
 		const commands = [];
 		ipc.invoke = async (command, args) => {
+			// The only thing Spotify may hear is that Marble stopped sharing.
+			if (command === "connect_update" && !args.enabled && !args.playback) return true;
 			commands.push(command);
 			if (command === "auth_status") return active;
 			return invoke(command, args);

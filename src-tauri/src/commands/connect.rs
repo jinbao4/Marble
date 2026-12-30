@@ -1,4 +1,4 @@
-//! Opt-in Spotify Connect presence, completely separate from media acquisition.
+//! Spotify Connect presence, on unless turned off in Settings, completely separate from media acquisition.
 //! Protocol sources and limits: docs/connect.md.
 use std::{
     collections::HashSet,

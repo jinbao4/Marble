@@ -1,6 +1,6 @@
 # Spotify Connect presence
 
-Marble reports actual audio state only, with an opt-in setting. No Discord IPC,
+Marble reports actual audio state only, with a setting that is on by default. No Discord IPC,
 telemetry, licence or unlock request is used. Commands are only sent when you pick
 a device in **Play on**.
 
