@@ -6,6 +6,11 @@ import type { Segments } from "./types";
 const SYSTEM = "com.widevine.alpha";
 const TYPE = 'audio/mp4; codecs="mp4a.40.2"';
 const AHEAD_S = 120;
+/** One piece that takes longer than this is stuck. */
+const STUCK_MS = 30_000;
+/** How long a song may stand still without internet before Marble gives up. */
+const PATIENCE_MS = 60_000;
+const LONGEST_REST_MS = 8000;
 
 export const hasWidevine = () => typeof MediaSource !== "undefined" && typeof navigator !== "undefined"
 	&& "requestMediaKeySystemAccess" in navigator;
@@ -40,19 +45,39 @@ export async function widevineKeys(audio: HTMLAudioElement, certificate: () => P
 	return keys;
 }
 
+/** Every address said no, so asking again won't help. */
+class Refused extends Error {}
+
+/** Waits, or less when the internet comes back or the song is dropped. */
+const rest = (ms: number, signal: AbortSignal) => new Promise<void>((done) => {
+	const timer = setTimeout(finish, ms);
+	function finish() {
+		clearTimeout(timer);
+		globalThis.removeEventListener?.("online", finish);
+		signal.removeEventListener("abort", finish);
+		done();
+	}
+	globalThis.addEventListener?.("online", finish);
+	signal.addEventListener("abort", finish);
+});
+
 async function read(urls: string[], start: number, end: number, signal: AbortSignal) {
+	let refused = 0;
 	let problem: unknown;
 	for (const url of urls) {
 		try {
-			const response = await fetch(url, { headers: { Range: `bytes=${start}-${end}` }, signal });
+			const response = await fetch(url, {
+				headers: { Range: `bytes=${start}-${end}` }, signal: AbortSignal.any([signal, AbortSignal.timeout(STUCK_MS)]),
+			});
 			if (response.status === 206) return await response.arrayBuffer();
+			if (response.status < 500 && response.status !== 408 && response.status !== 429) refused++;
 			problem = new Error(`The audio server returned ${response.status}.`);
 		} catch (error) {
 			if (signal.aborted) throw error;
 			problem = error;
 		}
 	}
-	throw problem;
+	throw refused === urls.length ? new Refused() : problem;
 }
 
 /**
@@ -73,7 +98,6 @@ export function feed(audio: HTMLAudioElement, { urls, start, timescale, segments
 	const { signal } = stop;
 	let buffer: SourceBuffer;
 	let busy = false;
-	let last = -1;
 
 	const append = (data: ArrayBuffer) => new Promise<void>((done, failed) => {
 		buffer.addEventListener("updateend", () => done(), { once: true });
@@ -86,17 +110,31 @@ export function feed(audio: HTMLAudioElement, { urls, start, timescale, segments
 		}
 		return false;
 	};
+	/** Keeps trying while the internet is gone. What's already loaded plays on meanwhile. */
+	async function get(start: number, end: number) {
+		let still = 0;
+		for (let wait = 1000; ; wait = Math.min(wait * 2, LONGEST_REST_MS)) {
+			try {
+				return await read(urls, start, end, signal);
+			} catch (error) {
+				if (signal.aborted || error instanceof Refused || still >= PATIENCE_MS) throw error;
+				await rest(wait, signal);
+				still = audio.paused || loaded(audio.currentTime) ? 0 : still + wait;
+			}
+		}
+	}
 	const wanted = () => parts.findIndex(({ from, to }) =>
 		to > audio.currentTime && from <= audio.currentTime + AHEAD_S && !loaded((from + to) / 2));
 
 	async function fill() {
 		if (busy || signal.aborted) return;
 		busy = true;
+		let last = -1;
 		try {
 			for (let next = wanted(); next >= 0; next = wanted()) {
 				// Asking for the same piece forever would never play anything.
 				if (next === last) throw new Error("The audio didn’t match its index.");
-				const data = await read(urls, parts[next].start, parts[next].end, signal);
+				const data = await get(parts[next].start, parts[next].end);
 				if (signal.aborted) return;
 				await append(data);
 				last = next;
@@ -114,7 +152,7 @@ export function feed(audio: HTMLAudioElement, { urls, start, timescale, segments
 		try {
 			source.duration = time / timescale;
 			buffer = source.addSourceBuffer(TYPE);
-			const init = await read(urls, 0, start - 1, signal);
+			const init = await get(0, start - 1);
 			if (signal.aborted) return;
 			await append(init);
 		} catch {

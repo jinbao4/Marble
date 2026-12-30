@@ -99,3 +99,49 @@ test("nothing more loads once the player moves on", () => withSource(async (audi
 	expect(state.asked).toEqual(["a.test 0-49", "a.test 50-149"]);
 	expect(state.source().ended).toBeUndefined();
 }));
+
+test("a song rides out a dropped connection", () => withSource(async (audio, state) => {
+	const online = globalThis.fetch;
+	let drops = 2;
+	globalThis.fetch = async (url, options) => {
+		if (options.headers.Range === "bytes=150-249" && drops-- > 0) throw new TypeError("Failed to fetch");
+		return online(url, options);
+	};
+	feed(audio, song);
+	await state.open();
+	expect(state.source().ended).toBeUndefined();
+	await Bun.sleep(1100);
+	expect(state.source().ended).toBe("done");
+	expect(state.source().buffer.parts.length).toBe(4);
+}));
+
+test("a song without internet waits while there's something to play or it's paused, then gives up", () => withSource(async (audio, state) => {
+	const { setTimeout } = globalThis;
+	const waits = [];
+	globalThis.setTimeout = (done, ms, ...args) => {
+		if (ms >= 1000) waits.push(ms);
+		return setTimeout(done, ms >= 1000 ? 0 : ms, ...args);
+	};
+	const online = globalThis.fetch;
+	globalThis.fetch = async (url, options) => {
+		if (options.headers.Range !== "bytes=0-49" && options.headers.Range !== "bytes=50-149") throw new TypeError("Failed to fetch");
+		return online(url, options);
+	};
+	try {
+		feed(audio, song);
+		await state.open();
+		await Bun.sleep(50);
+		// Ten seconds are loaded, so there's no hurry.
+		expect(waits.slice(0, 5)).toEqual([1000, 2000, 4000, 8000, 8000]);
+		expect(state.source().ended).toBeUndefined();
+		audio.currentTime = 12;
+		audio.paused = true;
+		await Bun.sleep(50);
+		expect(state.source().ended).toBeUndefined();
+		waits.length = 0;
+		audio.paused = false;
+		await Bun.sleep(80);
+		expect(state.source().ended).toBe("network");
+		expect(waits.length).toBeLessThan(10);
+	} finally { globalThis.setTimeout = setTimeout; globalThis.fetch = online; }
+}));

@@ -2041,3 +2041,24 @@ test("Windows runs Spotify songs through the equalizer once it's used, and rests
 			if (!MediaSource) delete globalThis.MediaSource;
 		}
 	}));
+
+test("after a dropped connection, Play carries on where the song stopped", () =>
+	withPlayer(async (player, audio, session, attempts) => {
+		await player.play({ uri: "A" });
+		audio.readyState = 4;
+		audio.duration = 180;
+		audio.currentTime = 64;
+		audio.dispatchEvent(new Event("timeupdate"));
+		audio.error = { code: 2 };
+		audio.dispatchEvent(new Event("error"));
+		expect(player.error).toContain("connection dropped");
+		expect(player.now.playing).toBe(false);
+		player.send({ action: "toggle" });
+		await Bun.sleep(5);
+		expect(attempts()).toBe(2);
+		expect(player.error).toBeNull();
+		expect(player.positionMs).toBe(64000);
+		audio.currentTime = 0;
+		audio.dispatchEvent(new Event("loadedmetadata"));
+		expect(audio.currentTime).toBe(64);
+	}));

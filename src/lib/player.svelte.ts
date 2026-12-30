@@ -1356,6 +1356,11 @@ class Player {
 			this.#fail("The publisher’s audio couldn’t play. Open the episode in Spotify instead.");
 		} else if (code === 3 && this.#sessions.size && !this.positionMs) {
 			this.#fail("WebKit could not decode the protected audio during FairPlay startup (media error 3).");
+		} else if (code === 2 || code === 4) {
+			this.#fail(code === 2 ? "The internet connection dropped. Press Play to carry on from here."
+				: "This song’s audio couldn’t load. Press Play to try again.");
+			// Play picks it up where it stopped.
+			this.#parked = true;
 		} else if (code) {
 			this.#fail(`Audio playback failed (media error ${code}).`);
 		}
