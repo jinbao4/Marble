@@ -1,4 +1,5 @@
 use reqwest::StatusCode;
+use std::time::{Duration, SystemTime};
 use serde::Serialize;
 use tauri::{State, WebviewWindow};
 
@@ -164,26 +165,66 @@ pub async fn fairplay_license(
     Ok(response.bytes().await?.to_vec())
 }
 
+/// How many times a metadata lookup is tried before giving up.
+const LOOKUP_ATTEMPTS: u32 = 3;
+
+/// The wait before retrying a stumbled lookup: 600ms, then 1.2s, doubling
+/// up to a 5s ceiling. The first wait is the one Marble always used; the
+/// point is that a second stumble waits longer instead of asking again at
+/// the same rate that just failed.
+fn backoff_base(attempt: u32) -> Duration {
+    Duration::from_millis(600_u64.saturating_mul(1_u64 << attempt.min(4)))
+        .min(Duration::from_secs(5))
+}
+
+/// [`backoff_base`] plus up to 250ms of jitter, so retries from several
+/// lookups that stumbled together do not all land at the same instant.
+fn backoff_delay(attempt: u32) -> Duration {
+    let jitter = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map(|since| u64::from(since.subsec_nanos()) % 250)
+        .unwrap_or(0);
+    backoff_base(attempt) + Duration::from_millis(jitter)
+}
+
 /// Whether Spotify's own server failed, which is usually over a moment later.
 fn stumbled(status: StatusCode) -> bool {
     matches!(status.as_u16(), 500 | 502 | 504)
 }
 
-/// Looks something up, and once more if Spotify's server stumbles. Lookups only:
-/// Spotify counts unlocks, so those are never repeated.
+/// Looks something up, retrying with backoff if Spotify's server stumbles
+/// or the request never lands. Lookups only: Spotify counts unlocks, so
+/// those are never repeated, and a 429 is never retried either — `observe`
+/// turns it into the wait the player already honours.
 async fn look_up(
     limit: &PlaybackLimit,
     stage: Stage,
     request: reqwest::RequestBuilder,
 ) -> Result<reqwest::Response> {
-    let again = request.try_clone();
-    let response = limit.observe(stage, request.send().await?).await?;
-    let Some(again) = again.filter(|_| stumbled(response.status())) else {
-        return Ok(response);
-    };
-    tokio::time::sleep(std::time::Duration::from_millis(600)).await;
-    limit.check()?;
-    limit.observe(stage, again.send().await?).await
+    let mut request = request;
+    let mut attempt = 0;
+    loop {
+        let again = request.try_clone();
+        let last = attempt + 1 >= LOOKUP_ATTEMPTS;
+        match request.send().await {
+            Ok(response) => {
+                let response = limit.observe(stage, response).await?;
+                let Some(next) = again.filter(|_| !last && stumbled(response.status())) else {
+                    return Ok(response);
+                };
+                request = next;
+            }
+            Err(error) => {
+                let Some(next) = again.filter(|_| !last) else {
+                    return Err(error.into());
+                };
+                request = next;
+            }
+        }
+        tokio::time::sleep(backoff_delay(attempt)).await;
+        limit.check()?;
+        attempt += 1;
+    }
 }
 
 fn lookup_failed(what: &str, status: StatusCode) -> Error {
@@ -375,7 +416,7 @@ mod tests {
     }
 
     #[test]
-    fn looks_up_once_more_only_when_spotifys_server_stumbles() {
+    fn looks_up_again_only_when_spotifys_server_stumbles() {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -384,7 +425,9 @@ mod tests {
                 let (result, asked) = look_up_with(&[502, 200]).await;
                 assert_eq!((result.ok(), asked), (Some(200), 2));
                 let (result, asked) = look_up_with(&[502, 502, 200]).await;
-                assert_eq!((result.ok(), asked), (Some(502), 2));
+                assert_eq!((result.ok(), asked), (Some(200), 3));
+                let (result, asked) = look_up_with(&[502, 502, 502, 200]).await;
+                assert_eq!((result.ok(), asked), (Some(502), 3));
                 // Being refused or not found isn't a hiccup.
                 let (result, asked) = look_up_with(&[429, 200]).await;
                 assert!(matches!(result, Err(Error::PlaybackLimited { .. })));
@@ -392,6 +435,17 @@ mod tests {
                 let (result, asked) = look_up_with(&[404, 200]).await;
                 assert_eq!((result.ok(), asked), (Some(404), 1));
             });
+    }
+
+    #[test]
+    fn backs_off_longer_after_each_stumble() {
+        assert_eq!(backoff_base(0), Duration::from_millis(600));
+        assert_eq!(backoff_base(1), Duration::from_millis(1_200));
+        assert_eq!(backoff_base(2), Duration::from_millis(2_400));
+        assert_eq!(backoff_base(9), Duration::from_secs(5));
+        let delay = backoff_delay(1);
+        assert!(delay >= backoff_base(1));
+        assert!(delay < backoff_base(1) + Duration::from_millis(250));
     }
 
     #[test]
